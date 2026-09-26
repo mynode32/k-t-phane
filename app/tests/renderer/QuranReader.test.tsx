@@ -14,7 +14,8 @@ beforeEach(() => {
       { surah: 1, ayah: 2, text_uthmani: 'الرَّحْمَٰنِ', text_simple: 'الرحمن' }
     ]),
     getReadingProgress: vi.fn().mockResolvedValue(null),
-    setReadingProgress: vi.fn().mockResolvedValue(undefined)
+    setReadingProgress: vi.fn().mockResolvedValue(undefined),
+    searchAyahs: vi.fn().mockResolvedValue([])
   })
 })
 
@@ -60,5 +61,28 @@ describe('QuranReader', () => {
     })
     render(<QuranReader selected={null} onAyahSelect={onAyahSelect} />)
     await waitFor(() => expect(onAyahSelect).toHaveBeenCalledWith(1, 2))
+  })
+
+  it('searches ayahs and jumps to the picked result', async () => {
+    const onAyahSelect = vi.fn()
+    const searchAyahs = vi.fn().mockResolvedValue([{ surah: 2, ayah: 1, text_uthmani: 'الٓمٓ' }])
+    vi.stubGlobal('api', {
+      listSurahs: vi.fn().mockResolvedValue([
+        { number: 1, name_ar: 'الفاتحة', name_tr: 'Fatiha', ayah_count: 2, revelation_place: 'Mekki' },
+        { number: 2, name_ar: 'البقرة', name_tr: 'Bakara', ayah_count: 1, revelation_place: 'Medeni' }
+      ]),
+      getAyahs: vi.fn().mockResolvedValue([]),
+      getReadingProgress: vi.fn().mockResolvedValue(null),
+      setReadingProgress: vi.fn().mockResolvedValue(undefined),
+      searchAyahs
+    })
+    render(<QuranReader selected={null} onAyahSelect={onAyahSelect} />)
+
+    fireEvent.change(await screen.findByPlaceholderText('Kur\'an\'da ara…'), { target: { value: 'الم' } })
+    expect(await screen.findByText('الٓمٓ')).toBeInTheDocument()
+    expect(searchAyahs).toHaveBeenCalledWith('الم')
+
+    fireEvent.click(screen.getByText('الٓمٓ'))
+    expect(onAyahSelect).toHaveBeenCalledWith(2, 1)
   })
 })

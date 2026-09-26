@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { TafsirEntry } from '../../../main/db/queries'
 
 interface TafsirCompareProps {
@@ -24,8 +24,36 @@ function Header({ selected }: { selected: { surah: number; ayah: number } | null
   )
 }
 
+function MezhepFilter({
+  mezheps,
+  hidden,
+  onToggle
+}: {
+  mezheps: string[]
+  hidden: Set<string>
+  onToggle: (mezhep: string) => void
+}): React.JSX.Element | null {
+  if (mezheps.length < 2) return null
+  return (
+    <div className="mb-5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-500">
+      {mezheps.map((m) => (
+        <label key={m} className="flex items-center gap-1.5">
+          <input
+            type="checkbox"
+            checked={!hidden.has(m)}
+            onChange={() => onToggle(m)}
+            className="accent-rubric-600"
+          />
+          {m}
+        </label>
+      ))}
+    </div>
+  )
+}
+
 export function TafsirCompare({ selected }: TafsirCompareProps): React.JSX.Element {
   const [tafsirs, setTafsirs] = useState<TafsirEntry[] | null>(null)
+  const [hiddenMezheps, setHiddenMezheps] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     if (!selected) {
@@ -34,6 +62,21 @@ export function TafsirCompare({ selected }: TafsirCompareProps): React.JSX.Eleme
     }
     window.api.getTafsirsForAyah(selected.surah, selected.ayah).then(setTafsirs)
   }, [selected])
+
+  const mezheps = useMemo(
+    () => Array.from(new Set((tafsirs ?? []).map((t) => t.mezhep).filter((m): m is string => Boolean(m)))),
+    [tafsirs]
+  )
+  const visible = (tafsirs ?? []).filter((t) => !t.mezhep || !hiddenMezheps.has(t.mezhep))
+
+  function toggleMezhep(m: string): void {
+    setHiddenMezheps((prev) => {
+      const next = new Set(prev)
+      if (next.has(m)) next.delete(m)
+      else next.add(m)
+      return next
+    })
+  }
 
   if (!selected) {
     return (
@@ -65,11 +108,12 @@ export function TafsirCompare({ selected }: TafsirCompareProps): React.JSX.Eleme
   return (
     <div>
       <Header selected={selected} />
+      <MezhepFilter mezheps={mezheps} hidden={hiddenMezheps} onToggle={toggleMezhep} />
       {/* Single column: this pane is already half the window width, so a
           viewport-width breakpoint here would cram two narrow, hard-to-read
           columns into it instead of reacting to the pane's own width. */}
       <div className="flex flex-col gap-8">
-        {tafsirs.map((t) => (
+        {visible.map((t) => (
           <article key={t.source_id} className="border-t-2 border-stone-300 pt-3">
             <h3 className="mb-2 text-xs font-semibold tracking-wider text-rubric-700 uppercase">
               {t.title}

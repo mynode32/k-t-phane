@@ -12,6 +12,19 @@
 - [x] Amiri Naskh Arapça fontu gömüldü (aşağıdaki Faz 9 maddesini karşılıyor, sistem fontuna artık bağlı değil).
 - [x] Arapça yazı boyutu için yakınlaştırma kontrolü eklendi (kullanıcı geri bildirimi üzerine).
 
+## Faz 2 — Tefsir kataloğu (2026-09-27)
+- [x] Katalog 5'ten 15 tefsire çıkarıldı: spec §2.2'nin "hedef tefsir listesi"nden erişilebilir olanların tamamına
+      yakını eklendi (Beyzâvî, Nesefî, Âlûsî, Begavî, Suyûtî/Dürrü'l-Mensûr, İbn Atiyye, et-Tefsîrü'l-Müyesser,
+      Fahreddin Râzî, Ebüssuûd, Zemahşerî/el-Keşşâf — bkz. catalog.yaml).
+- [x] Mezhep etiketine göre filtre: karşılaştırma ekranında birden fazla mezhep varsa checkbox'larla gizle/göster.
+- [x] Kur'an içinde tam metin arama ekranı (okuma ekranının üstünde arama kutusu; sonuca tıklayınca o ayete gider).
+- [ ] Tefsir metinlerinde tam metin arama ekranı henüz yok (tafsir_entries_fts veritabanında hazır, arayüzü yok).
+- [ ] Şîa, İbâdiyye gibi mezheplerin ayet-hizalı tefsiri spa5k/tafsir_api'de bulunamadı; bunlar muhtemelen Faz 5'in
+      OpenITI/Şâmile + segmentasyon işiyle gelecek.
+- [ ] Bazı yeni tefsirlerin ham JSON'unda (`[[...]]` gibi) kritik-edisyon dipnot işaretleri metne karışmış
+      görünüyor (örn. İbn Kesîr). Kaynağın kendi verisi, "orijinali bozma" kuralı gereği elle temizlenmedi;
+      ileride görüntüleme katmanında (veri değil) gizlenmesi değerlendirilebilir.
+
 ## Faz 9 (not yet started) — carried over from Faz 1
 - [ ] Replace the placeholder app icon with real artwork.
 - [ ] Kur'an metni gösterim kaynağını değerlendir: `ara-quranuthmanihaf` (fawazahmed0/quran-api) 1735 ayette

@@ -46,6 +46,8 @@ function buildDbs(): Databases {
   catalog.exec(
     `INSERT INTO sources (id, title, author, language, type) VALUES ('ibnkathir', 'İbn Kesîr', 'İbn Kesîr', 'ar', 'tefsir')`
   )
+  catalog.exec(`INSERT INTO tags (id, group_name, name) VALUES (1, 'mezhep', 'Ehl-i Sünnet')`)
+  catalog.exec(`INSERT INTO source_tags (source_id, tag_id) VALUES ('ibnkathir', 1)`)
   tefsir.exec(
     `INSERT INTO tafsir_entries (source_id, surah, ayah, text) VALUES ('ibnkathir', 1, 1, 'Besmele tefsiri')`
   )
@@ -67,10 +69,16 @@ describe('queries', () => {
     ])
   })
 
-  it('returns tafsirs joined with source metadata for an ayah', () => {
+  it('returns tafsirs joined with source metadata and mezhep tag for an ayah', () => {
     const result = getTafsirsForAyah(dbs, 1, 1)
     expect(result).toEqual([
-      { source_id: 'ibnkathir', title: 'İbn Kesîr', author: 'İbn Kesîr', text: 'Besmele tefsiri' }
+      {
+        source_id: 'ibnkathir',
+        title: 'İbn Kesîr',
+        author: 'İbn Kesîr',
+        text: 'Besmele tefsiri',
+        mezhep: 'Ehl-i Sünnet'
+      }
     ])
   })
 

@@ -62,3 +62,136 @@
   tags:
     mezhep: "Ehl-i Sünnet"
     tur: "Muhtasar"
+
+# Faz 2 genişlemesi (2026-09-27): KUTUPHANEM_PROJE.md §2.2'deki "hedef tefsir
+# listesi"nden, spa5k/tafsir_api'de erişilebilir olduğu doğrulanan ek kaynaklar.
+
+- id: tafsir-al-baydawi
+  title: "Envârü't-Tenzîl ve Esrârü't-Te'vîl"
+  author: "Beyzâvî"
+  death_year_hijri: 685
+  language: ar
+  type: tefsir
+  origin_url: "https://github.com/spa5k/tafsir_api"
+  license: "serbest (klasik Arapça metin)"
+  source_slug: tafsir-al-baydawi
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Dirâyet"
+
+- id: tafsir-al-nasafi
+  title: "Medârikü't-Tenzîl ve Hakâiku't-Te'vîl"
+  author: "Nesefî"
+  death_year_hijri: 710
+  language: ar
+  type: tefsir
+  origin_url: "https://github.com/spa5k/tafsir_api"
+  license: "serbest (klasik Arapça metin)"
+  source_slug: tafsir-al-nasafi
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Muhtasar"
+
+- id: tafsir-al-alusi
+  title: "Rûhu'l-Meânî"
+  author: "Âlûsî"
+  death_year_hijri: 1270
+  language: ar
+  type: tefsir
+  origin_url: "https://github.com/spa5k/tafsir_api"
+  license: "serbest (klasik Arapça metin)"
+  source_slug: tafsir-al-alusi
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Dirâyet"
+
+- id: ar-tafsir-al-baghawi
+  title: "Meâlimü't-Tenzîl"
+  author: "Begavî"
+  death_year_hijri: 516
+  language: ar
+  type: tefsir
+  origin_url: "https://github.com/spa5k/tafsir_api"
+  license: "serbest (klasik Arapça metin)"
+  source_slug: ar-tafsir-al-baghawi
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Rivâyet"
+
+- id: al-durr-al-manthur
+  title: "ed-Dürrü'l-Mensûr fi't-Tefsîr bi'l-Me'sûr"
+  author: "Suyûtî"
+  death_year_hijri: 911
+  language: ar
+  type: tefsir
+  origin_url: "https://github.com/spa5k/tafsir_api"
+  license: "serbest (klasik Arapça metin)"
+  source_slug: al-durr-al-manthur
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Rivâyet"
+
+- id: al-muharrar-al-wajiz-ibn-atiyyah
+  title: "el-Muharrerü'l-Vecîz fî Tefsîri'l-Kitâbi'l-Azîz"
+  author: "İbn Atiyye"
+  death_year_hijri: 541
+  language: ar
+  type: tefsir
+  origin_url: "https://github.com/spa5k/tafsir_api"
+  license: "serbest (klasik Arapça metin)"
+  source_slug: al-muharrar-al-wajiz-ibn-atiyyah
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Dirâyet"
+
+- id: ar-tafsir-muyassar
+  title: "et-Tefsîrü'l-Müyesser"
+  author: "Suudi Arabistan Din İşleri Bakanlığı (heyet)"
+  death_year_hijri: null
+  language: ar
+  type: tefsir
+  origin_url: "https://github.com/spa5k/tafsir_api"
+  license: "serbest (klasik Arapça metin)"
+  source_slug: ar-tafsir-muyassar
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Muhtasar"
+
+- id: tafsir-al-razi
+  title: "Mefâtîhu'l-Gayb"
+  author: "Fahreddin er-Râzî"
+  death_year_hijri: 606
+  language: ar
+  type: tefsir
+  origin_url: "https://github.com/spa5k/tafsir_api"
+  license: "serbest (klasik Arapça metin)"
+  source_slug: tafsir-al-razi
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Dirâyet"
+
+- id: tafsir-abi-al-su-ood
+  title: "İrşâdü'l-Akli's-Selîm"
+  author: "Ebüssuûd Efendi"
+  death_year_hijri: 982
+  language: ar
+  type: tefsir
+  origin_url: "https://github.com/spa5k/tafsir_api"
+  license: "serbest (klasik Arapça metin)"
+  source_slug: tafsir-abi-al-su-ood
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Dirâyet"
+
+- id: al-kashshaf-al-zamakhshari
+  title: "el-Keşşâf"
+  author: "Zemahşerî"
+  death_year_hijri: 538
+  language: ar
+  type: tefsir
+  origin_url: "https://github.com/spa5k/tafsir_api"
+  license: "serbest (klasik Arapça metin)"
+  source_slug: al-kashshaf-al-zamakhshari
+  tags:
+    mezhep: "Mu'tezile"
+    tur: "Dirâyet"

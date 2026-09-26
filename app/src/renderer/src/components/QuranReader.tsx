@@ -10,6 +10,8 @@ export function QuranReader({ selected, onAyahSelect }: QuranReaderProps): React
   const [surahs, setSurahs] = useState<Surah[]>([])
   const [currentSurah, setCurrentSurah] = useState(1)
   const [ayahs, setAyahs] = useState<Ayah[]>([])
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<Ayah[]>([])
   const ayahRefs = useRef(new Map<number, HTMLLIElement>())
 
   useEffect(() => {
@@ -34,12 +36,56 @@ export function QuranReader({ selected, onAyahSelect }: QuranReaderProps): React
     ayahRefs.current.get(selected.ayah)?.scrollIntoView({ block: 'center' })
   }, [selected, currentSurah, ayahs])
 
+  useEffect(() => {
+    if (!query.trim()) {
+      setResults([])
+      return
+    }
+    window.api.searchAyahs(query).then(setResults)
+  }, [query])
+
+  function jumpTo(ayah: Ayah): void {
+    setQuery('')
+    setCurrentSurah(ayah.surah)
+    onAyahSelect(ayah.surah, ayah.ayah)
+    window.api.setReadingProgress(ayah.surah, ayah.ayah)
+  }
+
   const canGoPrev = currentSurah > 1
   const canGoNext = currentSurah < surahs.length
   const current = surahs.find((s) => s.number === currentSurah)
 
   return (
     <div>
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Kur'an'da ara…"
+        dir="rtl"
+        className="mb-4 w-full rounded-sm border border-stone-300 bg-stone-50 px-3 py-1.5 text-right font-arabic text-lg text-stone-800"
+      />
+
+      {query.trim() ? (
+        <ul dir="rtl" className="space-y-2 text-right font-arabic text-xl">
+          {results.length === 0 ? (
+            <li className="text-sm text-stone-500" dir="ltr">
+              Sonuç bulunamadı.
+            </li>
+          ) : (
+            results.map((a) => (
+              <li
+                key={`${a.surah}:${a.ayah}`}
+                onClick={() => jumpTo(a)}
+                className="cursor-pointer rounded-sm px-3 py-1.5 text-stone-950 hover:bg-mushaf-100"
+              >
+                {a.text_uthmani} <span className="text-sm text-stone-400">({a.surah}:{a.ayah})</span>
+              </li>
+            ))
+          )}
+        </ul>
+      ) : (
+        <>
       <div className="mb-6 flex items-start justify-between gap-4 border-b border-stone-300 pb-4">
         <div>
           <p className="text-xs tracking-wider text-stone-400">
@@ -111,6 +157,8 @@ export function QuranReader({ selected, onAyahSelect }: QuranReaderProps): React
           </li>
         ))}
       </ul>
+        </>
+      )}
     </div>
   )
 }

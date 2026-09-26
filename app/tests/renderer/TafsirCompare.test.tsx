@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { TafsirCompare } from '../../src/renderer/src/components/TafsirCompare'
 
@@ -12,8 +12,20 @@ describe('TafsirCompare', () => {
   it('renders each tafsir side by side once an ayah is selected', async () => {
     vi.stubGlobal('api', {
       getTafsirsForAyah: vi.fn().mockResolvedValue([
-        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî tefsiri metni' },
-        { source_id: 'ibnkathir', title: 'Tefsîru\'l-Kur\'âni\'l-Azîm', author: 'İbn Kesîr', text: 'İbn Kesîr tefsiri metni' }
+        {
+          source_id: 'tabari',
+          title: "Câmiu'l-Beyân",
+          author: 'Taberî',
+          text: 'Taberî tefsiri metni',
+          mezhep: 'Ehl-i Sünnet'
+        },
+        {
+          source_id: 'ibnkathir',
+          title: "Tefsîru'l-Kur'âni'l-Azîm",
+          author: 'İbn Kesîr',
+          text: 'İbn Kesîr tefsiri metni',
+          mezhep: 'Ehl-i Sünnet'
+        }
       ])
     })
     render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
@@ -31,5 +43,34 @@ describe('TafsirCompare', () => {
     await waitFor(() =>
       expect(screen.getByText('Bu ayet için seçili kaynaklarda tefsir bulunamadı.')).toBeInTheDocument()
     )
+  })
+
+  it('filters tafsirs by mezhep using the tag checkboxes', async () => {
+    vi.stubGlobal('api', {
+      getTafsirsForAyah: vi.fn().mockResolvedValue([
+        {
+          source_id: 'tabari',
+          title: "Câmiu'l-Beyân",
+          author: 'Taberî',
+          text: 'Taberî tefsiri metni',
+          mezhep: 'Ehl-i Sünnet'
+        },
+        {
+          source_id: 'zamakhshari',
+          title: 'el-Keşşâf',
+          author: 'Zemahşerî',
+          text: 'Zemahşerî tefsiri metni',
+          mezhep: "Mu'tezile"
+        }
+      ])
+    })
+    render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
+    await screen.findByText('Taberî tefsiri metni')
+    expect(screen.getByText('Zemahşerî tefsiri metni')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: "Mu'tezile" }))
+
+    expect(screen.queryByText('Zemahşerî tefsiri metni')).not.toBeInTheDocument()
+    expect(screen.getByText('Taberî tefsiri metni')).toBeInTheDocument()
   })
 })
