@@ -6,9 +6,13 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { attachCatalog } from '../src/main/db/attachCatalog'
 import { runMigrations } from '../src/main/db/migrate'
 import {
+  getHadithByNumber,
+  getHadiths,
+  getHadithSections,
   getReadingProgress,
   getTafsirsForAyah,
   isLibraryEmpty,
+  listHadithBooks,
   listSurahs,
   searchAyahs,
   setReadingProgress,
@@ -25,11 +29,13 @@ function buildDbs(): Databases {
   const catalog = new Database(join(dir, 'catalog.db'))
   const quran = new Database(join(dir, 'quran.db'))
   const tefsir = new Database(join(dir, 'tefsir.db'))
+  const hadis = new Database(join(dir, 'hadis.db'))
   const user = new Database(join(dir, 'user.db'))
 
   runMigrations(catalog, join(MIGRATIONS_ROOT, 'catalog'))
   runMigrations(quran, join(MIGRATIONS_ROOT, 'quran'))
   runMigrations(tefsir, join(MIGRATIONS_ROOT, 'tefsir'))
+  runMigrations(hadis, join(MIGRATIONS_ROOT, 'hadis'))
   runMigrations(user, join(MIGRATIONS_ROOT, 'user'))
 
   quran.exec(`INSERT INTO surahs VALUES (1, 'سُورَةُ ٱلْفَاتِحَةِ', 'Fatiha', 2, 'Mekki')`)
@@ -53,7 +59,21 @@ function buildDbs(): Databases {
   )
   attachCatalog(tefsir, catalog.name)
 
-  return { catalog, quran, tefsir, user }
+  hadis.exec(
+    `INSERT INTO hadith_books (id, title, author, death_year_hijri, total_hadiths) VALUES
+     ('bukhari', 'Sahîh-i Buhârî', 'İmam Buhârî', 256, 2)`
+  )
+  hadis.exec(
+    `INSERT INTO hadith_sections (book_id, section_number, name, hadith_first, hadith_last) VALUES
+     ('bukhari', 1, 'Revelation', 1, 2)`
+  )
+  hadis.exec(
+    `INSERT INTO hadiths (book_id, hadith_number, section_number, text_ar) VALUES
+     ('bukhari', 1, 1, 'حديث الأول'),
+     ('bukhari', 2, 1, 'حديث الثاني')`
+  )
+
+  return { catalog, quran, tefsir, hadis, user }
 }
 
 describe('queries', () => {
@@ -105,30 +125,58 @@ describe('queries', () => {
     dbs.catalog.close()
     dbs.quran.close()
     dbs.tefsir.close()
+    dbs.hadis.close()
     dbs.user.close()
     rmSync(join(dir, 'catalog.db'))
     rmSync(join(dir, 'quran.db'))
     rmSync(join(dir, 'tefsir.db'))
+    rmSync(join(dir, 'hadis.db'))
     // user.db is deliberately left on disk, untouched, exactly as the real
     // app's re-import flow only ever regenerates library.db content.
 
     const rebuiltCatalog = new Database(join(dir, 'catalog.db'))
     const rebuiltQuran = new Database(join(dir, 'quran.db'))
     const rebuiltTefsir = new Database(join(dir, 'tefsir.db'))
+    const rebuiltHadis = new Database(join(dir, 'hadis.db'))
     const reopenedUser = new Database(userPath)
     runMigrations(rebuiltCatalog, join(MIGRATIONS_ROOT, 'catalog'))
     runMigrations(rebuiltQuran, join(MIGRATIONS_ROOT, 'quran'))
     runMigrations(rebuiltTefsir, join(MIGRATIONS_ROOT, 'tefsir'))
+    runMigrations(rebuiltHadis, join(MIGRATIONS_ROOT, 'hadis'))
     attachCatalog(rebuiltTefsir, rebuiltCatalog.name)
 
     const rebuilt: Databases = {
       catalog: rebuiltCatalog,
       quran: rebuiltQuran,
       tefsir: rebuiltTefsir,
+      hadis: rebuiltHadis,
       user: reopenedUser
     }
     expect(isLibraryEmpty(rebuilt)).toBe(true) // content really was wiped
     expect(getReadingProgress(rebuilt)).toEqual({ surah: 2, ayah: 5 })
+  })
+
+  it('lists hadith books, sections, and hadiths for a section', () => {
+    expect(listHadithBooks(dbs)).toEqual([
+      { id: 'bukhari', title: 'Sahîh-i Buhârî', author: 'İmam Buhârî', death_year_hijri: 256, total_hadiths: 2 }
+    ])
+    expect(getHadithSections(dbs, 'bukhari')).toEqual([
+      { section_number: 1, name: 'Revelation', hadith_first: 1, hadith_last: 2 }
+    ])
+    expect(getHadiths(dbs, 'bukhari', 1)).toEqual([
+      { book_id: 'bukhari', hadith_number: 1, section_number: 1, text_ar: 'حديث الأول' },
+      { book_id: 'bukhari', hadith_number: 2, section_number: 1, text_ar: 'حديث الثاني' }
+    ])
+  })
+
+  it('looks up a single hadith directly by number, per the spec\'s "hadis numarasıyla erişim"', () => {
+    expect(getHadithByNumber(dbs, 'bukhari', 2)).toEqual({
+      book_id: 'bukhari',
+      hadith_number: 2,
+      section_number: 1,
+      text_ar: 'حديث الثاني'
+    })
+    expect(getHadithByNumber(dbs, 'bukhari', 999)).toBeNull()
   })
 
   it('reports the library as empty until surahs are imported', () => {

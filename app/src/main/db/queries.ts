@@ -5,6 +5,7 @@ export interface Databases {
   catalog: Database.Database
   quran: Database.Database
   tefsir: Database.Database
+  hadis: Database.Database
   user: Database.Database
 }
 
@@ -85,6 +86,59 @@ export function setReadingProgress(dbs: Databases, surah: number, ayah: number):
        ON CONFLICT(book_id) DO UPDATE SET position = excluded.position, updated_at = excluded.updated_at`
     )
     .run(JSON.stringify({ surah, ayah }), new Date().toISOString())
+}
+
+export interface HadithBook {
+  id: string
+  title: string
+  author: string | null
+  death_year_hijri: number | null
+  total_hadiths: number
+}
+
+export interface HadithSection {
+  section_number: number
+  name: string
+  hadith_first: number
+  hadith_last: number
+}
+
+export interface Hadith {
+  book_id: string
+  hadith_number: number
+  section_number: number
+  text_ar: string
+}
+
+export function listHadithBooks(dbs: Databases): HadithBook[] {
+  return dbs.hadis
+    .prepare('SELECT id, title, author, death_year_hijri, total_hadiths FROM hadith_books ORDER BY title')
+    .all() as HadithBook[]
+}
+
+export function getHadithSections(dbs: Databases, bookId: string): HadithSection[] {
+  return dbs.hadis
+    .prepare(
+      `SELECT section_number, name, hadith_first, hadith_last FROM hadith_sections
+       WHERE book_id = ? ORDER BY section_number`
+    )
+    .all(bookId) as HadithSection[]
+}
+
+export function getHadiths(dbs: Databases, bookId: string, sectionNumber: number): Hadith[] {
+  return dbs.hadis
+    .prepare(
+      `SELECT book_id, hadith_number, section_number, text_ar FROM hadiths
+       WHERE book_id = ? AND section_number = ? ORDER BY hadith_number`
+    )
+    .all(bookId, sectionNumber) as Hadith[]
+}
+
+export function getHadithByNumber(dbs: Databases, bookId: string, hadithNumber: number): Hadith | null {
+  const row = dbs.hadis
+    .prepare('SELECT book_id, hadith_number, section_number, text_ar FROM hadiths WHERE book_id = ? AND hadith_number = ?')
+    .get(bookId, hadithNumber) as Hadith | undefined
+  return row ?? null
 }
 
 export function isLibraryEmpty(dbs: Databases): boolean {

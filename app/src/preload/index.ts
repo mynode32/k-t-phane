@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Ayah, Surah, TafsirEntry } from '../main/db/queries'
+import type { Ayah, Hadith, HadithBook, HadithSection, Surah, TafsirEntry } from '../main/db/queries'
 
 const api = {
   listSurahs: (): Promise<Surah[]> => ipcRenderer.invoke('quran:list-surahs'),
@@ -12,7 +12,14 @@ const api = {
   setReadingProgress: (surah: number, ayah: number): Promise<void> =>
     ipcRenderer.invoke('progress:set', surah, ayah),
   isLibraryEmpty: (): Promise<boolean> => ipcRenderer.invoke('library:is-empty'),
-  getDataDir: (): Promise<string> => ipcRenderer.invoke('library:get-data-dir')
+  getDataDir: (): Promise<string> => ipcRenderer.invoke('library:get-data-dir'),
+  listHadithBooks: (): Promise<HadithBook[]> => ipcRenderer.invoke('hadis:list-books'),
+  getHadithSections: (bookId: string): Promise<HadithSection[]> =>
+    ipcRenderer.invoke('hadis:get-sections', bookId),
+  getHadiths: (bookId: string, sectionNumber: number): Promise<Hadith[]> =>
+    ipcRenderer.invoke('hadis:get-hadiths', bookId, sectionNumber),
+  getHadithByNumber: (bookId: string, hadithNumber: number): Promise<Hadith | null> =>
+    ipcRenderer.invoke('hadis:get-by-number', bookId, hadithNumber)
 }
 
 contextBridge.exposeInMainWorld('api', api)

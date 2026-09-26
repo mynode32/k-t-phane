@@ -25,6 +25,17 @@
       görünüyor (örn. İbn Kesîr). Kaynağın kendi verisi, "orijinali bozma" kuralı gereği elle temizlenmedi;
       ileride görüntüleme katmanında (veri değil) gizlenmesi değerlendirilebilir.
 
+## Faz 3 — Hadis (2026-09-27)
+- [x] Kütüb-i Sitte'nin tamamı içe aktarıldı: Buhârî (7589), Müslim (7563), Ebû Dâvûd (5274), Tirmizî (3998),
+      Nesâî (5765), İbn Mâce (4343) — kaynak: fawazahmed0/hadith-api, Arapça (hareke korunmuş) baskı.
+- [x] Kitap → Bölüm (kitâb/bâb) → Hadis gezinme ekranı.
+- [x] Hadis numarasıyla doğrudan erişim (spec §2.3).
+- [ ] Aynı hadisin farklı kitaplardaki rivayetlerini bulma (spec "ileride" diyor, henüz yapılmadı).
+- [ ] Ayet ↔ hadis bağlantıları (spec "ileride" diyor, henüz yapılmadı).
+- [ ] Hadis tam metin arama arayüzü yok (hadiths_fts veritabanında hazır, Kur'an aramasındaki gibi arayüz eklenmedi).
+- [ ] Şîa hadisleri (Kütüb-i Erbaa) bu kaynakta yok; ayrı bir kaynak/importer gerekecek.
+- [ ] Bölüm (bâb) adları kaynakta sadece İngilizce mevcut (ör. "Revelation") — Arapça/Türkçe karşılığı yok.
+
 ## Faz 9 (not yet started) — carried over from Faz 1
 - [ ] Replace the placeholder app icon with real artwork.
 - [ ] Kur'an metni gösterim kaynağını değerlendir: `ara-quranuthmanihaf` (fawazahmed0/quran-api) 1735 ayette

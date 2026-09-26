@@ -1,0 +1,50 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { HadithReader } from '../../src/renderer/src/components/HadithReader'
+
+beforeEach(() => {
+  vi.stubGlobal('api', {
+    listHadithBooks: vi.fn().mockResolvedValue([
+      { id: 'bukhari', title: 'Sahîh-i Buhârî', author: 'İmam Buhârî', death_year_hijri: 256, total_hadiths: 2 },
+      { id: 'muslim', title: 'Sahîh-i Müslim', author: 'İmam Müslim', death_year_hijri: 261, total_hadiths: 1 }
+    ]),
+    getHadithSections: vi.fn().mockResolvedValue([{ section_number: 1, name: 'Revelation', hadith_first: 1, hadith_last: 2 }]),
+    getHadiths: vi
+      .fn()
+      .mockResolvedValue([{ book_id: 'bukhari', hadith_number: 1, section_number: 1, text_ar: 'حديث الأول' }]),
+    getHadithByNumber: vi.fn()
+  })
+})
+
+describe('HadithReader', () => {
+  it('loads the first book, its first section, and lists its hadiths', async () => {
+    render(<HadithReader />)
+    expect(await screen.findByText('Sahîh-i Buhârî', { exact: false })).toBeInTheDocument()
+    expect(await screen.findByText('حديث الأول')).toBeInTheDocument()
+  })
+
+  it('jumps directly to a hadith by number', async () => {
+    const getHadithByNumber = vi.fn().mockResolvedValue({
+      book_id: 'bukhari',
+      hadith_number: 7,
+      section_number: 1,
+      text_ar: 'yedinci hadis metni'
+    })
+    vi.stubGlobal('api', {
+      listHadithBooks: vi.fn().mockResolvedValue([
+        { id: 'bukhari', title: 'Sahîh-i Buhârî', author: 'İmam Buhârî', death_year_hijri: 256, total_hadiths: 2 }
+      ]),
+      getHadithSections: vi.fn().mockResolvedValue([]),
+      getHadiths: vi.fn().mockResolvedValue([]),
+      getHadithByNumber
+    })
+    render(<HadithReader />)
+
+    fireEvent.change(await screen.findByPlaceholderText('Hadis no'), { target: { value: '7' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Git' }))
+
+    expect(await screen.findByText('yedinci hadis metni')).toBeInTheDocument()
+    expect(getHadithByNumber).toHaveBeenCalledWith('bukhari', 7)
+  })
+})

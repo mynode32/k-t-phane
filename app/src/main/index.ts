@@ -4,9 +4,13 @@ import { is } from '@electron-toolkit/utils'
 import { closeDatabases, getDataDir, openDatabases } from './db/connection'
 import {
   getAyahs,
+  getHadithByNumber,
+  getHadiths,
+  getHadithSections,
   getReadingProgress,
   getTafsirsForAyah,
   isLibraryEmpty,
+  listHadithBooks,
   listSurahs,
   searchAyahs,
   setReadingProgress
@@ -58,6 +62,14 @@ app.whenReady().then(() => {
   ipcMain.handle('progress:set', (_e, surah: number, ayah: number) => setReadingProgress(dbs, surah, ayah))
   ipcMain.handle('library:is-empty', () => isLibraryEmpty(dbs))
   ipcMain.handle('library:get-data-dir', () => getDataDir())
+  ipcMain.handle('hadis:list-books', () => listHadithBooks(dbs))
+  ipcMain.handle('hadis:get-sections', (_e, bookId: string) => getHadithSections(dbs, bookId))
+  ipcMain.handle('hadis:get-hadiths', (_e, bookId: string, sectionNumber: number) =>
+    getHadiths(dbs, bookId, sectionNumber)
+  )
+  ipcMain.handle('hadis:get-by-number', (_e, bookId: string, hadithNumber: number) =>
+    getHadithByNumber(dbs, bookId, hadithNumber)
+  )
 
   createWindow()
   app.on('activate', () => {

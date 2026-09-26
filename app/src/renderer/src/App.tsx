@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react'
 import { Sidebar } from './components/Sidebar'
 import { QuranReader } from './components/QuranReader'
 import { TafsirCompare } from './components/TafsirCompare'
+import { HadithReader } from './components/HadithReader'
 import { EmptyLibraryNotice } from './components/EmptyLibraryNotice'
 import { useArabicZoom } from './useArabicZoom'
 import type { Section } from './types'
 
 const SECTIONS: Section[] = [
   { id: 'quran', title: "Kur'an-ı Kerim", icon: 'book-open', screen: 'ayet_karsilastirma' },
-  { id: 'tefsir', title: 'Tefsir', icon: 'layers', screen: 'ayet_karsilastirma' }
+  { id: 'tefsir', title: 'Tefsir', icon: 'layers', screen: 'ayet_karsilastirma' },
+  { id: 'hadis', title: 'Hadis', icon: 'book', screen: 'genel_okuyucu' }
 ]
 
 export default function App(): React.JSX.Element {
@@ -63,13 +65,21 @@ export default function App(): React.JSX.Element {
         {libraryEmpty === null ? null : libraryEmpty ? (
           <EmptyLibraryNotice dataDir={dataDir} />
         ) : (
-          <main className="flex flex-1 divide-x divide-stone-300 overflow-hidden">
-            <section className="w-1/2 overflow-auto bg-mushaf-50 p-8">
-              <QuranReader selected={selected} onAyahSelect={(surah, ayah) => setSelected({ surah, ayah })} />
-            </section>
-            <section className="w-1/2 overflow-auto p-8">
-              <TafsirCompare selected={selected} />
-            </section>
+          <main className="flex flex-1 overflow-hidden">
+            {activeId === 'hadis' ? (
+              <section className="w-full overflow-auto p-8">
+                <HadithReader />
+              </section>
+            ) : (
+              <div className="flex flex-1 divide-x divide-stone-300 overflow-hidden">
+                <section className="w-1/2 overflow-auto bg-mushaf-50 p-8">
+                  <QuranReader selected={selected} onAyahSelect={(surah, ayah) => setSelected({ surah, ayah })} />
+                </section>
+                <section className="w-1/2 overflow-auto p-8">
+                  <TafsirCompare selected={selected} />
+                </section>
+              </div>
+            )}
           </main>
         )}
       </div>
