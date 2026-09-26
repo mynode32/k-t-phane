@@ -1,1 +1,8 @@
-[]
+- id: quran
+  title: "Kur'an-ı Kerim"
+  icon: book-open
+  screen: ayet_karsilastirma
+- id: tefsir
+  title: Tefsir
+  icon: layers
+  screen: ayet_karsilastirma
