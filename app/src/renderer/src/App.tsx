@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Sidebar } from './components/Sidebar'
 import { QuranReader } from './components/QuranReader'
+import { TafsirCompare } from './components/TafsirCompare'
 import type { Section } from './types'
 
 const SECTIONS: Section[] = [
@@ -19,8 +20,13 @@ export default function App(): React.JSX.Element {
       </header>
       <div className="flex flex-1 overflow-hidden">
         <Sidebar sections={SECTIONS} activeId={activeId} onSelect={setActiveId} />
-        <main className="flex-1 overflow-auto p-6">
-          <QuranReader selected={selected} onAyahSelect={(surah, ayah) => setSelected({ surah, ayah })} />
+        <main className="flex flex-1 divide-x divide-stone-200 overflow-hidden">
+          <section className="w-1/2 overflow-auto p-6">
+            <QuranReader selected={selected} onAyahSelect={(surah, ayah) => setSelected({ surah, ayah })} />
+          </section>
+          <section className="w-1/2 overflow-auto p-6">
+            <TafsirCompare selected={selected} />
+          </section>
         </main>
       </div>
     </div>
