@@ -1,0 +1,41 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { QuranReader } from '../../src/renderer/src/components/QuranReader'
+
+beforeEach(() => {
+  vi.stubGlobal('api', {
+    listSurahs: vi.fn().mockResolvedValue([
+      { number: 1, name_ar: 'الفاتحة', name_tr: 'Fatiha', ayah_count: 2, revelation_place: 'Mekki' },
+      { number: 2, name_ar: 'البقرة', name_tr: 'Bakara', ayah_count: 1, revelation_place: 'Medeni' }
+    ]),
+    getAyahs: vi.fn().mockResolvedValue([
+      { surah: 1, ayah: 1, text_uthmani: 'بِسْمِ اللَّهِ', text_simple: 'بسم الله' },
+      { surah: 1, ayah: 2, text_uthmani: 'الرَّحْمَٰنِ', text_simple: 'الرحمن' }
+    ]),
+    getReadingProgress: vi.fn().mockResolvedValue(null),
+    setReadingProgress: vi.fn().mockResolvedValue(undefined)
+  })
+})
+
+describe('QuranReader', () => {
+  it('loads surah 1 by default and lists its ayahs', async () => {
+    render(<QuranReader selected={null} onAyahSelect={() => {}} />)
+    expect(await screen.findByText('بِسْمِ اللَّهِ')).toBeInTheDocument()
+    expect(screen.getByText('الرَّحْمَٰنِ')).toBeInTheDocument()
+  })
+
+  it('calls onAyahSelect when an ayah is clicked', async () => {
+    const onAyahSelect = vi.fn()
+    render(<QuranReader selected={null} onAyahSelect={onAyahSelect} />)
+    fireEvent.click(await screen.findByText('بِسْمِ اللَّهِ'))
+    expect(onAyahSelect).toHaveBeenCalledWith(1, 1)
+  })
+
+  it('disables "previous surah" on surah 1 and "next surah" on the last surah', async () => {
+    render(<QuranReader selected={null} onAyahSelect={() => {}} />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Önceki sure' })).toBeDisabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Sonraki sure' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Sonraki sure' })).toBeDisabled())
+  })
+})

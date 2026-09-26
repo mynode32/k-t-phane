@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Sidebar } from './components/Sidebar'
+import { QuranReader } from './components/QuranReader'
 import type { Section } from './types'
 
 const SECTIONS: Section[] = [
@@ -9,13 +10,19 @@ const SECTIONS: Section[] = [
 
 export default function App(): React.JSX.Element {
   const [activeId, setActiveId] = useState('quran')
+  const [selected, setSelected] = useState<{ surah: number; ayah: number } | null>(null)
 
   return (
-    <div className="flex h-screen bg-stone-50 text-stone-900">
-      <Sidebar sections={SECTIONS} activeId={activeId} onSelect={setActiveId} />
-      <main className="flex-1 overflow-auto p-6">
-        <h1 className="text-2xl font-semibold">Kütüphanem</h1>
-      </main>
+    <div className="flex h-screen flex-col bg-stone-50 text-stone-900">
+      <header className="border-b border-stone-200 px-4 py-2">
+        <h1 className="text-lg font-semibold">Kütüphanem</h1>
+      </header>
+      <div className="flex flex-1 overflow-hidden">
+        <Sidebar sections={SECTIONS} activeId={activeId} onSelect={setActiveId} />
+        <main className="flex-1 overflow-auto p-6">
+          <QuranReader selected={selected} onAyahSelect={(surah, ayah) => setSelected({ surah, ayah })} />
+        </main>
+      </div>
     </div>
   )
 }
