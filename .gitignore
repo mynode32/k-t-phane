@@ -6,3 +6,6 @@ data/library/
 data/user.db
 data/*.db
 .scratch_test/
+__pycache__/
+.pytest_cache/
+*.pyc
