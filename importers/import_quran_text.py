@@ -1,0 +1,52 @@
+import re
+
+import requests
+
+from common import open_db
+
+UTHMANI_URL = "https://cdn.jsdelivr.net/gh/fawazahmed0/quran-api@1/editions/ara-quranuthmanihaf.json"
+SIMPLE_URL = "https://cdn.jsdelivr.net/gh/fawazahmed0/quran-api@1/editions/ara-quransimple.json"
+
+_DIACRITICS = re.compile(r"[ؐ-ًؚ-ٰٟۖ-ۜ۟-۪ۨ-ۭ]")
+_TATWEEL = "ـ"
+_ALIF_VARIANTS = re.compile(r"[إأآٱ]")
+
+
+def normalize_arabic(text: str) -> str:
+    # keep in sync with app/src/main/db/arabicNormalize.ts
+    text = _DIACRITICS.sub("", text)
+    text = text.replace(_TATWEEL, "")
+    text = _ALIF_VARIANTS.sub("ا", text)
+    text = text.replace("ى", "ي").replace("ة", "ه")
+    return text.strip()
+
+
+def fetch_edition(url: str) -> dict[tuple[int, int], str]:
+    resp = requests.get(url, timeout=60)
+    resp.raise_for_status()
+    return {(v["chapter"], v["verse"]): v["text"] for v in resp.json()["quran"]}
+
+
+def main() -> None:
+    conn = open_db("quran")
+    uthmani = fetch_edition(UTHMANI_URL)
+    simple = fetch_edition(SIMPLE_URL)
+    for (surah, ayah), text_uthmani in uthmani.items():
+        text_simple = simple.get((surah, ayah), text_uthmani)
+        normalized = normalize_arabic(text_uthmani)
+        conn.execute(
+            """INSERT OR REPLACE INTO ayahs (surah, ayah, text_uthmani, text_simple, text_normalized)
+               VALUES (?, ?, ?, ?, ?)""",
+            (surah, ayah, text_uthmani, text_simple, normalized),
+        )
+        conn.execute("DELETE FROM ayahs_fts WHERE surah = ? AND ayah = ?", (surah, ayah))
+        conn.execute(
+            "INSERT INTO ayahs_fts (surah, ayah, text_normalized) VALUES (?, ?, ?)",
+            (surah, ayah, normalized),
+        )
+    conn.commit()
+    print(f"{len(uthmani)} ayet içe aktarıldı")
+
+
+if __name__ == "__main__":
+    main()
