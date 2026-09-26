@@ -1,1 +1,64 @@
 @import "tailwindcss";
+
+@font-face {
+  font-family: "Amiri";
+  src: url("./assets/fonts/Amiri-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Amiri";
+  src: url("./assets/fonts/Amiri-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --font-arabic: "Amiri", "Traditional Arabic", serif;
+
+  /* Rubrication: the deep ink-red classical manuscripts used for section
+     headers and emphasis, never a bright/alert red. Used sparingly. */
+  --color-rubric-50: #f7ede9;
+  --color-rubric-100: #ecd6cd;
+  --color-rubric-600: #8b3626;
+  --color-rubric-700: #722a1d;
+  --color-rubric-900: #3d1610;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-stone-100);
+  }
+
+  ::selection {
+    background-color: var(--color-rubric-100);
+    color: var(--color-rubric-900);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-rubric-600);
+    outline-offset: 2px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--color-stone-300);
+    border-radius: 9999px;
+    border: 2px solid var(--color-stone-100);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-stone-400);
+  }
+}

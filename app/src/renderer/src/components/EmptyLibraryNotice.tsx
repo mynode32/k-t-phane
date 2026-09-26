@@ -4,13 +4,13 @@ interface EmptyLibraryNoticeProps {
 
 export function EmptyLibraryNotice({ dataDir }: EmptyLibraryNoticeProps): React.JSX.Element {
   return (
-    <div className="m-6 rounded border border-amber-300 bg-amber-50 p-6">
-      <p className="mb-2 font-semibold">Kütüphane henüz içe aktarılmamış.</p>
-      <p className="mb-2 text-sm text-stone-700">
+    <div className="m-8 max-w-xl border border-rubric-100 bg-rubric-50/60 p-6">
+      <p className="mb-2 font-semibold text-rubric-900">Kütüphane henüz içe aktarılmamış.</p>
+      <p className="mb-3 text-sm text-stone-700">
         Uygulamayı kullanmadan önce <code>importers/</code> klasöründeki script'leri, bu uygulamanın veri
         klasörünü hedefleyecek şekilde sırayla çalıştırın:
       </p>
-      <pre className="mb-2 overflow-x-auto rounded bg-stone-900 p-2 text-xs text-stone-100">
+      <pre className="mb-3 overflow-x-auto rounded-sm bg-stone-900 p-3 text-xs text-stone-100">
         {`KUTUPHANEM_DATA_DIR=${dataDir}`}
       </pre>
       <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-700">

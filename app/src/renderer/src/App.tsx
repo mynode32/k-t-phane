@@ -3,6 +3,7 @@ import { Sidebar } from './components/Sidebar'
 import { QuranReader } from './components/QuranReader'
 import { TafsirCompare } from './components/TafsirCompare'
 import { EmptyLibraryNotice } from './components/EmptyLibraryNotice'
+import { useArabicZoom } from './useArabicZoom'
 import type { Section } from './types'
 
 const SECTIONS: Section[] = [
@@ -15,6 +16,7 @@ export default function App(): React.JSX.Element {
   const [selected, setSelected] = useState<{ surah: number; ayah: number } | null>(null)
   const [libraryEmpty, setLibraryEmpty] = useState<boolean | null>(null)
   const [dataDir, setDataDir] = useState('')
+  const { zoom, zoomIn, zoomOut, reset } = useArabicZoom()
 
   useEffect(() => {
     window.api.isLibraryEmpty().then(setLibraryEmpty)
@@ -22,20 +24,50 @@ export default function App(): React.JSX.Element {
   }, [])
 
   return (
-    <div className="flex h-screen flex-col bg-stone-50 text-stone-900">
-      <header className="border-b border-stone-200 px-4 py-2">
-        <h1 className="text-lg font-semibold">Kütüphanem</h1>
+    <div className="flex h-screen flex-col bg-stone-100 text-stone-900">
+      <header className="flex items-baseline justify-between gap-3 border-b border-stone-300 bg-stone-50 px-5 py-3">
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-[15px] font-semibold tracking-tight text-stone-900">Kütüphanem</h1>
+          <span className="text-xs text-stone-400">kişisel ilim kütüphanesi</span>
+        </div>
+        <div className="flex items-center gap-1 text-sm text-stone-500">
+          <span className="mr-1 text-xs tracking-wide text-stone-400">ARAPÇA YAZI BOYUTU</span>
+          <button
+            type="button"
+            onClick={zoomOut}
+            aria-label="Arapça yazıyı küçült"
+            className="h-6 w-6 rounded-sm border border-stone-300 leading-none hover:bg-stone-200"
+          >
+            −
+          </button>
+          <button
+            type="button"
+            onClick={reset}
+            aria-label="Yazı boyutunu sıfırla"
+            className="px-1 tabular-nums hover:text-stone-800"
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+          <button
+            type="button"
+            onClick={zoomIn}
+            aria-label="Arapça yazıyı büyüt"
+            className="h-6 w-6 rounded-sm border border-stone-300 leading-none hover:bg-stone-200"
+          >
+            +
+          </button>
+        </div>
       </header>
       <div className="flex flex-1 overflow-hidden">
         <Sidebar sections={SECTIONS} activeId={activeId} onSelect={setActiveId} />
         {libraryEmpty === null ? null : libraryEmpty ? (
           <EmptyLibraryNotice dataDir={dataDir} />
         ) : (
-          <main className="flex flex-1 divide-x divide-stone-200 overflow-hidden">
-            <section className="w-1/2 overflow-auto p-6">
+          <main className="flex flex-1 divide-x divide-stone-300 overflow-hidden">
+            <section className="w-1/2 overflow-auto bg-stone-50 p-8">
               <QuranReader selected={selected} onAyahSelect={(surah, ayah) => setSelected({ surah, ayah })} />
             </section>
-            <section className="w-1/2 overflow-auto p-6">
+            <section className="w-1/2 overflow-auto p-8">
               <TafsirCompare selected={selected} />
             </section>
           </main>

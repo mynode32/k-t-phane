@@ -36,22 +36,23 @@ export function QuranReader({ selected, onAyahSelect }: QuranReaderProps): React
 
   const canGoPrev = currentSurah > 1
   const canGoNext = currentSurah < surahs.length
+  const current = surahs.find((s) => s.number === currentSurah)
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between">
-        <button
-          type="button"
-          disabled={!canGoPrev}
-          onClick={() => setCurrentSurah((s) => s - 1)}
-          className="rounded border px-3 py-1 text-sm disabled:opacity-40"
-        >
-          Önceki sure
-        </button>
+      <div className="mb-6 flex items-start justify-between gap-4 border-b border-stone-300 pb-4">
+        <div>
+          <p className="text-xs tracking-wider text-stone-400">
+            {current ? `${current.number}. SURE · ${current.revelation_place === 'Mekki' ? 'Mekkî' : 'Medenî'}` : ''}
+          </p>
+          <h2 className="mt-1 font-arabic text-3xl text-stone-900">{current?.name_ar ?? ''}</h2>
+          <p className="text-sm text-stone-500">{current?.name_tr ?? ''}</p>
+        </div>
         <select
+          aria-label="Sure seç"
           value={currentSurah}
           onChange={(e) => setCurrentSurah(Number(e.target.value))}
-          className="rounded border px-2 py-1"
+          className="mt-1 rounded-sm border border-stone-300 bg-stone-50 px-2 py-1 text-sm text-stone-700"
         >
           {surahs.map((s) => (
             <option key={s.number} value={s.number}>
@@ -59,16 +60,32 @@ export function QuranReader({ selected, onAyahSelect }: QuranReaderProps): React
             </option>
           ))}
         </select>
+      </div>
+
+      <div className="mb-6 flex items-center justify-between text-xs tracking-wide text-stone-500">
+        <button
+          type="button"
+          disabled={!canGoPrev}
+          onClick={() => setCurrentSurah((s) => s - 1)}
+          className="uppercase transition-colors hover:text-rubric-700 disabled:pointer-events-none disabled:opacity-30"
+        >
+          Önceki sure
+        </button>
         <button
           type="button"
           disabled={!canGoNext}
           onClick={() => setCurrentSurah((s) => s + 1)}
-          className="rounded border px-3 py-1 text-sm disabled:opacity-40"
+          className="uppercase transition-colors hover:text-rubric-700 disabled:pointer-events-none disabled:opacity-30"
         >
           Sonraki sure
         </button>
       </div>
-      <ul dir="rtl" className="space-y-3 text-right font-serif text-2xl leading-loose">
+
+      <ul
+        dir="rtl"
+        className="space-y-4 text-right font-arabic leading-[2.15]"
+        style={{ fontSize: 'calc(1.75rem * var(--arabic-scale, 1.2))' }}
+      >
         {ayahs.map((a) => (
           <li
             key={a.ayah}
@@ -80,11 +97,14 @@ export function QuranReader({ selected, onAyahSelect }: QuranReaderProps): React
               onAyahSelect(a.surah, a.ayah)
               window.api.setReadingProgress(a.surah, a.ayah)
             }}
-            className={`cursor-pointer rounded p-2 hover:bg-amber-50 ${
-              selected?.surah === a.surah && selected.ayah === a.ayah ? 'bg-amber-100' : ''
+            className={`cursor-pointer rounded-sm px-3 py-1.5 transition-colors hover:bg-stone-200/50 ${
+              selected?.surah === a.surah && selected.ayah === a.ayah ? 'bg-rubric-50' : ''
             }`}
           >
-            {a.text_uthmani} <span className="text-base text-stone-400">﴿{a.ayah}﴾</span>
+            {a.text_uthmani}{' '}
+            <span className="text-lg text-rubric-600" aria-hidden="true">
+              ﴿{a.ayah}﴾
+            </span>
           </li>
         ))}
       </ul>

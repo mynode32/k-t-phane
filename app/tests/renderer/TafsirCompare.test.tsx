@@ -6,7 +6,7 @@ import { TafsirCompare } from '../../src/renderer/src/components/TafsirCompare'
 describe('TafsirCompare', () => {
   it('prompts to pick an ayah when nothing is selected', () => {
     render(<TafsirCompare selected={null} />)
-    expect(screen.getByText('Karşılaştırmak için bir ayet seçin.')).toBeInTheDocument()
+    expect(screen.getByText('Karşılaştırmak için sol taraftan bir ayet seçin.')).toBeInTheDocument()
   })
 
   it('renders each tafsir side by side once an ayah is selected', async () => {
