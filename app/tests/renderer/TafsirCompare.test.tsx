@@ -17,8 +17,12 @@ describe('TafsirCompare', () => {
       ])
     })
     render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
-    expect(await screen.findByText('Taberî tefsiri metni')).toBeInTheDocument()
+    const first = await screen.findByText('Taberî tefsiri metni')
+    expect(first).toBeInTheDocument()
     expect(screen.getByText('İbn Kesîr tefsiri metni')).toBeInTheDocument()
+    // Tafsir entries carry \n paragraph breaks; without preserving whitespace
+    // they collapse into a single unreadable block of text.
+    expect(first).toHaveClass('whitespace-pre-line')
   })
 
   it('shows a not-found message when no source has this ayah', async () => {

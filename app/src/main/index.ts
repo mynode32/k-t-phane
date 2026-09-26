@@ -1,7 +1,7 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { join } from 'node:path'
 import { is } from '@electron-toolkit/utils'
-import { closeDatabases, openDatabases } from './db/connection'
+import { closeDatabases, getDataDir, openDatabases } from './db/connection'
 import {
   getAyahs,
   getReadingProgress,
@@ -38,7 +38,18 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
-  const dbs = openDatabases()
+  let dbs: ReturnType<typeof openDatabases>
+  try {
+    dbs = openDatabases()
+  } catch (error) {
+    dialog.showErrorBox(
+      'Kütüphanem başlatılamadı',
+      `Veritabanları açılırken bir hata oluştu:\n\n${error instanceof Error ? error.message : String(error)}`
+    )
+    app.quit()
+    return
+  }
+
   ipcMain.handle('quran:list-surahs', () => listSurahs(dbs))
   ipcMain.handle('quran:get-ayahs', (_e, surah: number) => getAyahs(dbs, surah))
   ipcMain.handle('tefsir:get-for-ayah', (_e, surah: number, ayah: number) => getTafsirsForAyah(dbs, surah, ayah))
@@ -46,6 +57,7 @@ app.whenReady().then(() => {
   ipcMain.handle('progress:get', () => getReadingProgress(dbs))
   ipcMain.handle('progress:set', (_e, surah: number, ayah: number) => setReadingProgress(dbs, surah, ayah))
   ipcMain.handle('library:is-empty', () => isLibraryEmpty(dbs))
+  ipcMain.handle('library:get-data-dir', () => getDataDir())
 
   createWindow()
   app.on('activate', () => {

@@ -17,7 +17,7 @@ def load_catalog() -> list[dict]:
         return yaml.safe_load(f) or []
 
 
-def fetch_surah(slug: str, surah: int) -> list[str]:
+def fetch_surah(slug: str, surah: int) -> list[tuple[int, str]]:
     cache_path = RAW_DIR / "tafsir" / slug / f"{surah}.json"
     if cache_path.exists():
         data = json.loads(cache_path.read_text(encoding="utf-8"))
@@ -27,7 +27,10 @@ def fetch_surah(slug: str, surah: int) -> list[str]:
         data = resp.json()
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         cache_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    return [entry["text"] for entry in data]
+    # Some tafsirs (e.g. Celaleyn) merge several ayahs into one entry and
+    # omit the merged-away ayah numbers, so entries are not one-per-position;
+    # always use the source's own "ayah" field, never the list position.
+    return [(entry["ayah"], entry["text"]) for entry in data]
 
 
 def import_source(catalog_conn, tefsir_conn, entry: dict) -> int:
@@ -50,10 +53,14 @@ def import_source(catalog_conn, tefsir_conn, entry: dict) -> int:
         )
     catalog_conn.commit()
 
+    # Re-importing a source must not leave stale rows behind at ayah
+    # numbers a corrected/updated run no longer writes to.
+    tefsir_conn.execute("DELETE FROM tafsir_entries WHERE source_id = ?", (entry["id"],))
+    tefsir_conn.commit()
+
     inserted = 0
     for surah in range(1, SURAH_COUNT + 1):
-        texts = fetch_surah(entry["source_slug"], surah)
-        for ayah, text in enumerate(texts, start=1):
+        for ayah, text in fetch_surah(entry["source_slug"], surah):
             tefsir_conn.execute(
                 """INSERT OR REPLACE INTO tafsir_entries (source_id, surah, ayah, text)
                    VALUES (?, ?, ?, ?)""",

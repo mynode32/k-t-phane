@@ -17,9 +17,21 @@ describe('normalizeArabic', () => {
     expect(normalizeArabic('رَحْمَة')).toBe('رحمه')
   })
 
+  it('unifies the wasla alif (ٱ), the most common Uthmani-script alif variant', () => {
+    expect(normalizeArabic('ٱلۡحَمۡدُ')).toBe(normalizeArabic('الحمد'))
+  })
+
+  it('strips left/right direction marks that some editions embed', () => {
+    expect(normalizeArabic('‏كتاب‎')).toBe('كتاب')
+  })
+
   it('does not mutate the original string', () => {
     const original = 'بِسْمِ اللَّهِ'
     normalizeArabic(original)
     expect(original).toBe('بِسْمِ اللَّهِ')
+  })
+
+  it('normalizes real Qur\'an text (1:2, simple edition) to a clean, mark-free string', () => {
+    expect(normalizeArabic('الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ')).toBe('الحمد لله رب العالمين')
   })
 })

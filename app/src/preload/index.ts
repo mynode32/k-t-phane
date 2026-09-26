@@ -11,7 +11,8 @@ const api = {
     ipcRenderer.invoke('progress:get'),
   setReadingProgress: (surah: number, ayah: number): Promise<void> =>
     ipcRenderer.invoke('progress:set', surah, ayah),
-  isLibraryEmpty: (): Promise<boolean> => ipcRenderer.invoke('library:is-empty')
+  isLibraryEmpty: (): Promise<boolean> => ipcRenderer.invoke('library:is-empty'),
+  getDataDir: (): Promise<string> => ipcRenderer.invoke('library:get-data-dir')
 }
 
 contextBridge.exposeInMainWorld('api', api)

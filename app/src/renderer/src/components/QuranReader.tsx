@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Ayah, Surah } from '../../../main/db/queries'
 
 interface QuranReaderProps {
@@ -10,17 +10,29 @@ export function QuranReader({ selected, onAyahSelect }: QuranReaderProps): React
   const [surahs, setSurahs] = useState<Surah[]>([])
   const [currentSurah, setCurrentSurah] = useState(1)
   const [ayahs, setAyahs] = useState<Ayah[]>([])
+  const ayahRefs = useRef(new Map<number, HTMLLIElement>())
 
   useEffect(() => {
     window.api.listSurahs().then(setSurahs)
     window.api.getReadingProgress().then((progress) => {
-      if (progress) setCurrentSurah(progress.surah)
+      if (progress) {
+        setCurrentSurah(progress.surah)
+        onAyahSelect(progress.surah, progress.ayah)
+      }
     })
+    // onAyahSelect is expected to be a stable setState-style callback from
+    // the parent; re-running this on every render would re-fire selection.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
     window.api.getAyahs(currentSurah).then(setAyahs)
   }, [currentSurah])
+
+  useEffect(() => {
+    if (!selected || selected.surah !== currentSurah) return
+    ayahRefs.current.get(selected.ayah)?.scrollIntoView({ block: 'center' })
+  }, [selected, currentSurah, ayahs])
 
   const canGoPrev = currentSurah > 1
   const canGoNext = currentSurah < surahs.length
@@ -60,6 +72,10 @@ export function QuranReader({ selected, onAyahSelect }: QuranReaderProps): React
         {ayahs.map((a) => (
           <li
             key={a.ayah}
+            ref={(el) => {
+              if (el) ayahRefs.current.set(a.ayah, el)
+              else ayahRefs.current.delete(a.ayah)
+            }}
             onClick={() => {
               onAyahSelect(a.surah, a.ayah)
               window.api.setReadingProgress(a.surah, a.ayah)

@@ -2,6 +2,7 @@ import { app } from 'electron'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
+import { attachCatalog } from './attachCatalog'
 import { runMigrations } from './migrate'
 import type { Databases } from './queries'
 
@@ -48,7 +49,7 @@ export function openDatabases(): Databases {
   runMigrations(tefsir, join(mdir, 'tefsir'))
   runMigrations(user, join(mdir, 'user'))
 
-  tefsir.exec(`ATTACH DATABASE '${catalog.name}' AS catalog`)
+  attachCatalog(tefsir, catalog.name)
 
   cached = { catalog, quran, tefsir, user }
   return cached

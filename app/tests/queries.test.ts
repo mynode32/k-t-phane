@@ -1,8 +1,9 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import Database from 'better-sqlite3'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { attachCatalog } from '../src/main/db/attachCatalog'
 import { runMigrations } from '../src/main/db/migrate'
 import {
   getReadingProgress,
@@ -48,7 +49,7 @@ function buildDbs(): Databases {
   tefsir.exec(
     `INSERT INTO tafsir_entries (source_id, surah, ayah, text) VALUES ('ibnkathir', 1, 1, 'Besmele tefsiri')`
   )
-  tefsir.exec(`ATTACH DATABASE '${catalog.name}' AS catalog`)
+  attachCatalog(tefsir, catalog.name)
 
   return { catalog, quran, tefsir, user }
 }
@@ -86,6 +87,40 @@ describe('queries', () => {
     expect(getReadingProgress(dbs)).toBeNull()
     setReadingProgress(dbs, 2, 5)
     expect(getReadingProgress(dbs)).toEqual({ surah: 2, ayah: 5 })
+  })
+
+  it('keeps reading progress in user.db after the content databases are deleted and rebuilt', () => {
+    setReadingProgress(dbs, 2, 5)
+    const dir = dirname(dbs.catalog.name)
+    const userPath = dbs.user.name
+
+    dbs.catalog.close()
+    dbs.quran.close()
+    dbs.tefsir.close()
+    dbs.user.close()
+    rmSync(join(dir, 'catalog.db'))
+    rmSync(join(dir, 'quran.db'))
+    rmSync(join(dir, 'tefsir.db'))
+    // user.db is deliberately left on disk, untouched, exactly as the real
+    // app's re-import flow only ever regenerates library.db content.
+
+    const rebuiltCatalog = new Database(join(dir, 'catalog.db'))
+    const rebuiltQuran = new Database(join(dir, 'quran.db'))
+    const rebuiltTefsir = new Database(join(dir, 'tefsir.db'))
+    const reopenedUser = new Database(userPath)
+    runMigrations(rebuiltCatalog, join(MIGRATIONS_ROOT, 'catalog'))
+    runMigrations(rebuiltQuran, join(MIGRATIONS_ROOT, 'quran'))
+    runMigrations(rebuiltTefsir, join(MIGRATIONS_ROOT, 'tefsir'))
+    attachCatalog(rebuiltTefsir, rebuiltCatalog.name)
+
+    const rebuilt: Databases = {
+      catalog: rebuiltCatalog,
+      quran: rebuiltQuran,
+      tefsir: rebuiltTefsir,
+      user: reopenedUser
+    }
+    expect(isLibraryEmpty(rebuilt)).toBe(true) // content really was wiped
+    expect(getReadingProgress(rebuilt)).toEqual({ surah: 2, ayah: 5 })
   })
 
   it('reports the library as empty until surahs are imported', () => {

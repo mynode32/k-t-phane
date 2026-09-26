@@ -1,9 +1,22 @@
+import os
 import sqlite3
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MIGRATIONS_DIR = REPO_ROOT / "app" / "migrations"
-DATA_DIR = REPO_ROOT / "data"
+
+
+def resolve_data_dir(env: dict[str, str] | None = None) -> Path:
+    """The importers must write into the same data directory the app reads
+    from. In dev that's the repo's data/ folder (the default below); a
+    packaged app's data directory is per-user (see connection.ts's
+    getDataDir), so KUTUPHANEM_DATA_DIR lets importers target that instead."""
+    env = os.environ if env is None else env
+    override = env.get("KUTUPHANEM_DATA_DIR")
+    return Path(override) if override else REPO_ROOT / "data"
+
+
+DATA_DIR = resolve_data_dir()
 LIBRARY_DIR = DATA_DIR / "library"
 RAW_DIR = DATA_DIR / "raw"
 

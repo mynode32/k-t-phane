@@ -14,9 +14,11 @@ export default function App(): React.JSX.Element {
   const [activeId, setActiveId] = useState('quran')
   const [selected, setSelected] = useState<{ surah: number; ayah: number } | null>(null)
   const [libraryEmpty, setLibraryEmpty] = useState<boolean | null>(null)
+  const [dataDir, setDataDir] = useState('')
 
   useEffect(() => {
     window.api.isLibraryEmpty().then(setLibraryEmpty)
+    window.api.getDataDir().then(setDataDir)
   }, [])
 
   return (
@@ -27,7 +29,7 @@ export default function App(): React.JSX.Element {
       <div className="flex flex-1 overflow-hidden">
         <Sidebar sections={SECTIONS} activeId={activeId} onSelect={setActiveId} />
         {libraryEmpty === null ? null : libraryEmpty ? (
-          <EmptyLibraryNotice />
+          <EmptyLibraryNotice dataDir={dataDir} />
         ) : (
           <main className="flex flex-1 divide-x divide-stone-200 overflow-hidden">
             <section className="w-1/2 overflow-auto p-6">

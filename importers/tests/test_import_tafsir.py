@@ -1,9 +1,6 @@
-def test_import_source_writes_sources_tags_and_entries(isolated_repo, monkeypatch):
-    import common
-    import import_tafsir as it
-
-    entry = {
-        "id": "test-tafsir",
+def _entry(source_id="test-tafsir", slug="test-tafsir-slug"):
+    return {
+        "id": source_id,
         "title": "Test Tefsiri",
         "author": "Test Müellif",
         "death_year_hijri": 500,
@@ -11,13 +8,20 @@ def test_import_source_writes_sources_tags_and_entries(isolated_repo, monkeypatc
         "type": "tefsir",
         "origin_url": "https://example.test",
         "license": "serbest",
-        "source_slug": "test-tafsir-slug",
+        "source_slug": slug,
         "tags": {"mezhep": "Ehl-i Sünnet", "tur": "Rivâyet"},
     }
 
+
+def test_import_source_writes_sources_tags_and_entries(isolated_repo, monkeypatch):
+    import common
+    import import_tafsir as it
+
+    entry = _entry()
+
     def fake_fetch_surah(slug, surah):
         if surah == 1:
-            return ["ayet 1 tefsiri", "ayet 2 tefsiri"]
+            return [(1, "ayet 1 tefsiri"), (2, "ayet 2 tefsiri")]
         return []
 
     monkeypatch.setattr(it, "fetch_surah", fake_fetch_surah)
@@ -44,3 +48,63 @@ def test_import_source_writes_sources_tags_and_entries(isolated_repo, monkeypatc
         "SELECT text FROM tafsir_entries WHERE source_id = 'test-tafsir' AND surah = 1 AND ayah = 2"
     ).fetchone()
     assert entry_row == ("ayet 2 tefsiri",)
+
+
+def test_import_source_uses_each_entrys_own_ayah_number_not_position(isolated_repo, monkeypatch):
+    """Regression test: some tafsirs (e.g. Celaleyn) merge commentary for
+    multiple ayahs into one entry and skip the merged-away ayah numbers in
+    their source JSON. Numbering entries by their position in the list
+    (rather than by the ayah number the source itself reports) silently
+    shifts every later entry onto the wrong ayah."""
+    import common
+    import import_tafsir as it
+
+    entry = _entry()
+
+    def fake_fetch_surah(slug, surah):
+        if surah == 1:
+            # ayah 2 is skipped in the source, as real merged-tafsir data does
+            return [(1, "tefsir of ayah 1"), (3, "tefsir of ayah 3")]
+        return []
+
+    monkeypatch.setattr(it, "fetch_surah", fake_fetch_surah)
+    monkeypatch.setattr(it, "SURAH_COUNT", 1)
+
+    catalog_conn = common.open_db("catalog")
+    tefsir_conn = common.open_db("tefsir")
+    it.import_source(catalog_conn, tefsir_conn, entry)
+
+    row_2 = tefsir_conn.execute(
+        "SELECT text FROM tafsir_entries WHERE source_id = 'test-tafsir' AND surah = 1 AND ayah = 2"
+    ).fetchone()
+    assert row_2 is None
+
+    row_3 = tefsir_conn.execute(
+        "SELECT text FROM tafsir_entries WHERE source_id = 'test-tafsir' AND surah = 1 AND ayah = 3"
+    ).fetchone()
+    assert row_3 == ("tefsir of ayah 3",)
+
+
+def test_reimporting_a_source_clears_stale_rows_from_a_previous_run(isolated_repo, monkeypatch):
+    """If a source is re-imported after its upstream numbering changed (or
+    after the C-1 bug above is fixed for data imported by the old code),
+    rows left over at ayah numbers the new run no longer writes must not
+    survive as stale leftovers."""
+    import common
+    import import_tafsir as it
+
+    entry = _entry()
+    catalog_conn = common.open_db("catalog")
+    tefsir_conn = common.open_db("tefsir")
+
+    monkeypatch.setattr(it, "fetch_surah", lambda slug, surah: [(1, "old"), (2, "old-2")] if surah == 1 else [])
+    monkeypatch.setattr(it, "SURAH_COUNT", 1)
+    it.import_source(catalog_conn, tefsir_conn, entry)
+
+    monkeypatch.setattr(it, "fetch_surah", lambda slug, surah: [(1, "new")] if surah == 1 else [])
+    it.import_source(catalog_conn, tefsir_conn, entry)
+
+    remaining = tefsir_conn.execute(
+        "SELECT ayah, text FROM tafsir_entries WHERE source_id = 'test-tafsir' ORDER BY ayah"
+    ).fetchall()
+    assert remaining == [(1, "new")]

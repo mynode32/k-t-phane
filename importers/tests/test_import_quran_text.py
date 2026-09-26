@@ -37,9 +37,24 @@ def test_main_writes_ayahs_and_keeps_original_text(isolated_repo, monkeypatch):
     ).fetchone()
     assert row[0] == "بِسْمِ اللَّهِ"  # original never mutated
     assert row[1] == "بسم الله"
-    assert row[2] == iqt.normalize_arabic("بِسْمِ اللَّهِ")
+    # The search index is built from text_simple, not text_uthmani: the
+    # Uthmani (rasm) edition embeds font-specific marks and even literal
+    # spaces inside words that make naive substring search miss real hits.
+    assert row[2] == iqt.normalize_arabic("بسم الله")
 
     fts_row = conn.execute(
         "SELECT text_normalized FROM ayahs_fts WHERE surah = 1 AND ayah = 1"
     ).fetchone()
-    assert fts_row[0] == iqt.normalize_arabic("بِسْمِ اللَّهِ")
+    assert fts_row[0] == iqt.normalize_arabic("بسم الله")
+
+
+def test_normalize_arabic_strips_directional_marks():
+    import import_quran_text as iqt
+
+    assert iqt.normalize_arabic("‏كتاب‎") == "كتاب"
+
+
+def test_normalize_arabic_on_real_quran_text_1_2_simple_edition():
+    import import_quran_text as iqt
+
+    assert iqt.normalize_arabic("الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ") == "الحمد لله رب العالمين"

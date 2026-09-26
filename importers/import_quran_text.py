@@ -8,6 +8,7 @@ UTHMANI_URL = "https://cdn.jsdelivr.net/gh/fawazahmed0/quran-api@1/editions/ara-
 SIMPLE_URL = "https://cdn.jsdelivr.net/gh/fawazahmed0/quran-api@1/editions/ara-quransimple.json"
 
 _DIACRITICS = re.compile(r"[ؐ-ًؚ-ٰٟۖ-ۜ۟-۪ۨ-ۭ]")
+_DIRECTIONAL_MARKS = re.compile("[‎‏؜]")
 _TATWEEL = "ـ"
 _ALIF_VARIANTS = re.compile(r"[إأآٱ]")
 
@@ -15,6 +16,7 @@ _ALIF_VARIANTS = re.compile(r"[إأآٱ]")
 def normalize_arabic(text: str) -> str:
     # keep in sync with app/src/main/db/arabicNormalize.ts
     text = _DIACRITICS.sub("", text)
+    text = _DIRECTIONAL_MARKS.sub("", text)
     text = text.replace(_TATWEEL, "")
     text = _ALIF_VARIANTS.sub("ا", text)
     text = text.replace("ى", "ي").replace("ة", "ه")
@@ -37,7 +39,10 @@ def main() -> None:
     conn.execute("DELETE FROM ayahs_fts")
     for (surah, ayah), text_uthmani in uthmani.items():
         text_simple = simple.get((surah, ayah), text_uthmani)
-        normalized = normalize_arabic(text_uthmani)
+        # Indexed from text_simple, not text_uthmani: the Uthmani (rasm)
+        # edition embeds font-specific marks and even literal spaces inside
+        # words that make search miss real hits (e.g. "hüdâ" in 2:2).
+        normalized = normalize_arabic(text_simple)
         conn.execute(
             """INSERT OR REPLACE INTO ayahs (surah, ayah, text_uthmani, text_simple, text_normalized)
                VALUES (?, ?, ?, ?, ?)""",

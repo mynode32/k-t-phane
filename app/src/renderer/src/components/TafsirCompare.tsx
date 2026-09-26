@@ -35,7 +35,7 @@ export function TafsirCompare({ selected }: TafsirCompareProps): React.JSX.Eleme
           <h3 className="mb-2 font-semibold">
             {t.title} {t.author ? `— ${t.author}` : ''}
           </h3>
-          <p dir="rtl" className="text-right font-serif text-lg leading-relaxed">
+          <p dir="rtl" className="whitespace-pre-line text-right font-serif text-lg leading-relaxed">
             {t.text}
           </p>
         </article>

@@ -38,4 +38,27 @@ describe('QuranReader', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sonraki sure' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Sonraki sure' })).toBeDisabled())
   })
+
+  it('enables "previous surah" once past the first surah', async () => {
+    render(<QuranReader selected={null} onAyahSelect={() => {}} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Sonraki sure' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Önceki sure' })).not.toBeDisabled())
+  })
+
+  it('restores the saved ayah selection on launch, not just the saved surah', async () => {
+    const onAyahSelect = vi.fn()
+    vi.stubGlobal('api', {
+      listSurahs: vi.fn().mockResolvedValue([
+        { number: 1, name_ar: 'الفاتحة', name_tr: 'Fatiha', ayah_count: 2, revelation_place: 'Mekki' }
+      ]),
+      getAyahs: vi.fn().mockResolvedValue([
+        { surah: 1, ayah: 1, text_uthmani: 'بِسْمِ اللَّهِ', text_simple: 'بسم الله' },
+        { surah: 1, ayah: 2, text_uthmani: 'الرَّحْمَٰنِ', text_simple: 'الرحمن' }
+      ]),
+      getReadingProgress: vi.fn().mockResolvedValue({ surah: 1, ayah: 2 }),
+      setReadingProgress: vi.fn().mockResolvedValue(undefined)
+    })
+    render(<QuranReader selected={null} onAyahSelect={onAyahSelect} />)
+    await waitFor(() => expect(onAyahSelect).toHaveBeenCalledWith(1, 2))
+  })
 })
