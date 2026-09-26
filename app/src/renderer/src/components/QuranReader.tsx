@@ -1,9 +1,59 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Ayah, Surah } from '../../../main/db/queries'
+import type { Ayah, Surah, WordInfo } from '../../../main/db/queries'
 
 interface QuranReaderProps {
   selected: { surah: number; ayah: number } | null
   onAyahSelect: (surah: number, ayah: number) => void
+}
+
+interface ActiveWord {
+  surah: number
+  ayah: number
+  position: number
+  info: WordInfo | null
+}
+
+const POS_TR: Record<string, string> = {
+  N: 'İsim',
+  V: 'Fiil',
+  P: 'Edat',
+  PN: 'Özel isim',
+  DET: 'Belirteç (el-)',
+  PRON: 'Zamir',
+  ADJ: 'Sıfat'
+}
+
+function WordInfoPanel({ word }: { word: ActiveWord }): React.JSX.Element {
+  if (!word.info) return <p className="text-xs text-stone-500">Yükleniyor…</p>
+  const { segments, gloss_en: glossEn, transliteration } = word.info
+  return (
+    <div dir="rtl" className="space-y-1 text-right text-sm text-stone-700">
+      {segments.map((s) => (
+        <p key={s.segment_position}>
+          <span className="font-arabic text-lg text-stone-950">{s.text_ar}</span>{' '}
+          <span className="text-xs text-stone-500">({POS_TR[s.pos] ?? s.pos})</span>
+          {s.lemma ? (
+            <>
+              {' '}
+              — lugat: <span className="font-arabic">{s.lemma}</span>
+            </>
+          ) : null}
+          {s.root ? (
+            <>
+              {' '}
+              — kök: <span className="font-arabic">{s.root}</span>
+            </>
+          ) : null}
+        </p>
+      ))}
+      {glossEn ? (
+        <p dir="ltr" className="text-left text-xs text-stone-500">
+          (İng.) {glossEn}
+          {transliteration ? ` · ${transliteration}` : ''}
+        </p>
+      ) : null}
+    </div>
+  )
 }
 
 export function QuranReader({ selected, onAyahSelect }: QuranReaderProps): React.JSX.Element {
@@ -12,7 +62,19 @@ export function QuranReader({ selected, onAyahSelect }: QuranReaderProps): React
   const [ayahs, setAyahs] = useState<Ayah[]>([])
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Ayah[]>([])
+  const [activeWord, setActiveWord] = useState<ActiveWord | null>(null)
   const ayahRefs = useRef(new Map<number, HTMLLIElement>())
+
+  function clickWord(surah: number, ayah: number, position: number): void {
+    setActiveWord({ surah, ayah, position, info: null })
+    window.api.getWordInfo(surah, ayah, position).then((info) => {
+      setActiveWord((current) =>
+        current && current.surah === surah && current.ayah === ayah && current.position === position
+          ? { ...current, info }
+          : current
+      )
+    })
+  }
 
   useEffect(() => {
     window.api.listSurahs().then(setSurahs)
@@ -133,27 +195,46 @@ export function QuranReader({ selected, onAyahSelect }: QuranReaderProps): React
         style={{ fontSize: 'calc(1.75rem * var(--arabic-scale, 1.2))' }}
       >
         {ayahs.map((a) => (
-          <li
-            key={a.ayah}
-            ref={(el) => {
-              if (el) ayahRefs.current.set(a.ayah, el)
-              else ayahRefs.current.delete(a.ayah)
-            }}
-            onClick={() => {
-              onAyahSelect(a.surah, a.ayah)
-              window.api.setReadingProgress(a.surah, a.ayah)
-            }}
-            className={`cursor-pointer rounded-sm px-3 py-1.5 font-bold text-stone-950 transition-colors hover:bg-mushaf-100 ${
-              selected?.surah === a.surah && selected.ayah === a.ayah ? 'bg-mushaf-200' : ''
-            }`}
-          >
-            {a.text_uthmani}{' '}
-            <span
-              aria-hidden="true"
-              className="mx-0.5 inline-flex h-[1.4em] w-[1.4em] items-center justify-center rounded-full border-2 border-gold-600 align-middle text-[0.5em] font-bold text-gold-700"
+          <li key={a.ayah}>
+            <div
+              ref={(el) => {
+                if (el) ayahRefs.current.set(a.ayah, el)
+                else ayahRefs.current.delete(a.ayah)
+              }}
+              onClick={() => {
+                onAyahSelect(a.surah, a.ayah)
+                window.api.setReadingProgress(a.surah, a.ayah)
+              }}
+              className={`cursor-pointer rounded-sm px-3 py-1.5 font-bold text-stone-950 transition-colors hover:bg-mushaf-100 ${
+                selected?.surah === a.surah && selected.ayah === a.ayah ? 'bg-mushaf-200' : ''
+              }`}
             >
-              {a.ayah}
-            </span>
+              {a.text_uthmani.split(/\s+/).map((word, i) => (
+                <span
+                  key={i}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onAyahSelect(a.surah, a.ayah)
+                    window.api.setReadingProgress(a.surah, a.ayah)
+                    clickWord(a.surah, a.ayah, i + 1)
+                  }}
+                  className="rounded-sm hover:bg-gold-600/20"
+                >
+                  {word}{' '}
+                </span>
+              ))}
+              <span
+                aria-hidden="true"
+                className="mx-0.5 inline-flex h-[1.4em] w-[1.4em] items-center justify-center rounded-full border-2 border-gold-600 align-middle text-[0.5em] font-bold text-gold-700"
+              >
+                {a.ayah}
+              </span>
+            </div>
+            {activeWord && activeWord.surah === a.surah && activeWord.ayah === a.ayah ? (
+              <div className="mb-2 rounded-sm border border-gold-600/40 bg-mushaf-100 px-3 py-2">
+                <WordInfoPanel word={activeWord} />
+              </div>
+            ) : null}
           </li>
         ))}
       </ul>

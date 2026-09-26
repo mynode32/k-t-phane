@@ -41,19 +41,21 @@ export function openDatabases(): Databases {
   const quran = new Database(join(libraryDir, 'quran.db'))
   const tefsir = new Database(join(libraryDir, 'tefsir.db'))
   const hadis = new Database(join(libraryDir, 'hadis.db'))
+  const lugat = new Database(join(libraryDir, 'lugat.db'))
   const user = new Database(join(getDataDir(), 'user.db'))
 
-  for (const db of [catalog, quran, tefsir, hadis, user]) db.pragma('journal_mode = WAL')
+  for (const db of [catalog, quran, tefsir, hadis, lugat, user]) db.pragma('journal_mode = WAL')
 
   runMigrations(catalog, join(mdir, 'catalog'))
   runMigrations(quran, join(mdir, 'quran'))
   runMigrations(tefsir, join(mdir, 'tefsir'))
   runMigrations(hadis, join(mdir, 'hadis'))
+  runMigrations(lugat, join(mdir, 'lugat'))
   runMigrations(user, join(mdir, 'user'))
 
   attachCatalog(tefsir, catalog.name)
 
-  cached = { catalog, quran, tefsir, hadis, user }
+  cached = { catalog, quran, tefsir, hadis, lugat, user }
   return cached
 }
 

@@ -6,6 +6,7 @@ export interface Databases {
   quran: Database.Database
   tefsir: Database.Database
   hadis: Database.Database
+  lugat: Database.Database
   user: Database.Database
 }
 
@@ -139,6 +140,49 @@ export function getHadithByNumber(dbs: Databases, bookId: string, hadithNumber: 
     .prepare('SELECT book_id, hadith_number, section_number, text_ar FROM hadiths WHERE book_id = ? AND hadith_number = ?')
     .get(bookId, hadithNumber) as Hadith | undefined
   return row ?? null
+}
+
+export interface WordSegment {
+  segment_position: number
+  text_ar: string
+  pos: string
+  root: string | null
+  lemma: string | null
+}
+
+export interface WordInfo {
+  segments: WordSegment[]
+  gloss_en: string | null
+  transliteration: string | null
+}
+
+export function getWordInfo(dbs: Databases, surah: number, ayah: number, wordPosition: number): WordInfo {
+  const segments = dbs.lugat
+    .prepare(
+      `SELECT segment_position, text_ar, pos, root, lemma FROM word_morphology
+       WHERE surah = ? AND ayah = ? AND word_position = ? ORDER BY segment_position`
+    )
+    .all(surah, ayah, wordPosition) as WordSegment[]
+  const gloss = dbs.lugat
+    .prepare('SELECT gloss_en, transliteration FROM word_glosses WHERE surah = ? AND ayah = ? AND word_position = ?')
+    .get(surah, ayah, wordPosition) as { gloss_en: string | null; transliteration: string | null } | undefined
+  return { segments, gloss_en: gloss?.gloss_en ?? null, transliteration: gloss?.transliteration ?? null }
+}
+
+export interface RootOccurrence {
+  surah: number
+  ayah: number
+  word_position: number
+  text_ar: string
+}
+
+export function searchByRoot(dbs: Databases, root: string): RootOccurrence[] {
+  return dbs.lugat
+    .prepare(
+      `SELECT DISTINCT surah, ayah, word_position, text_ar FROM word_morphology
+       WHERE root = ? ORDER BY surah, ayah, word_position LIMIT 200`
+    )
+    .all(root) as RootOccurrence[]
 }
 
 export function isLibraryEmpty(dbs: Databases): boolean {

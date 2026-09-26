@@ -11,10 +11,12 @@ import {
   getHadithSections,
   getReadingProgress,
   getTafsirsForAyah,
+  getWordInfo,
   isLibraryEmpty,
   listHadithBooks,
   listSurahs,
   searchAyahs,
+  searchByRoot,
   setReadingProgress,
   type Databases
 } from '../src/main/db/queries'
@@ -30,12 +32,14 @@ function buildDbs(): Databases {
   const quran = new Database(join(dir, 'quran.db'))
   const tefsir = new Database(join(dir, 'tefsir.db'))
   const hadis = new Database(join(dir, 'hadis.db'))
+  const lugat = new Database(join(dir, 'lugat.db'))
   const user = new Database(join(dir, 'user.db'))
 
   runMigrations(catalog, join(MIGRATIONS_ROOT, 'catalog'))
   runMigrations(quran, join(MIGRATIONS_ROOT, 'quran'))
   runMigrations(tefsir, join(MIGRATIONS_ROOT, 'tefsir'))
   runMigrations(hadis, join(MIGRATIONS_ROOT, 'hadis'))
+  runMigrations(lugat, join(MIGRATIONS_ROOT, 'lugat'))
   runMigrations(user, join(MIGRATIONS_ROOT, 'user'))
 
   quran.exec(`INSERT INTO surahs VALUES (1, 'سُورَةُ ٱلْفَاتِحَةِ', 'Fatiha', 2, 'Mekki')`)
@@ -73,7 +77,19 @@ function buildDbs(): Databases {
      ('bukhari', 2, 1, 'حديث الثاني')`
   )
 
-  return { catalog, quran, tefsir, hadis, user }
+  lugat.exec(
+    `INSERT INTO word_morphology (surah, ayah, word_position, segment_position, text_ar, pos, root, lemma, features) VALUES
+     (1, 1, 1, 1, 'بِ', 'P', NULL, 'ب', 'P|PREF|LEM:ب'),
+     (1, 1, 1, 2, 'سْمِ', 'N', 'سمو', 'اسْم', 'ROOT:سمو|LEM:اسْم|M|GEN'),
+     (1, 1, 2, 1, 'ٱللَّهِ', 'N', 'أله', 'اللَّه', 'PN|ROOT:أله|LEM:اللَّه|GEN')`
+  )
+  lugat.exec(
+    `INSERT INTO word_glosses (surah, ayah, word_position, text_ar, gloss_en, transliteration) VALUES
+     (1, 1, 1, 'بِسْمِ', 'In (the) name', 'bismi'),
+     (1, 1, 2, 'ٱللَّهِ', 'Allah', 'al-lahi')`
+  )
+
+  return { catalog, quran, tefsir, hadis, lugat, user }
 }
 
 describe('queries', () => {
@@ -150,6 +166,7 @@ describe('queries', () => {
       quran: rebuiltQuran,
       tefsir: rebuiltTefsir,
       hadis: rebuiltHadis,
+      lugat: dbs.lugat,
       user: reopenedUser
     }
     expect(isLibraryEmpty(rebuilt)).toBe(true) // content really was wiped
@@ -177,6 +194,22 @@ describe('queries', () => {
       text_ar: 'حديث الثاني'
     })
     expect(getHadithByNumber(dbs, 'bukhari', 999)).toBeNull()
+  })
+
+  it('returns a word\'s morphology segments and gloss for word-click lookup', () => {
+    expect(getWordInfo(dbs, 1, 1, 1)).toEqual({
+      segments: [
+        { segment_position: 1, text_ar: 'بِ', pos: 'P', root: null, lemma: 'ب' },
+        { segment_position: 2, text_ar: 'سْمِ', pos: 'N', root: 'سمو', lemma: 'اسْم' }
+      ],
+      gloss_en: 'In (the) name',
+      transliteration: 'bismi'
+    })
+  })
+
+  it('finds every Qur\'an occurrence of a given root', () => {
+    expect(searchByRoot(dbs, 'أله')).toEqual([{ surah: 1, ayah: 1, word_position: 2, text_ar: 'ٱللَّهِ' }])
+    expect(searchByRoot(dbs, 'xyz')).toEqual([])
   })
 
   it('reports the library as empty until surahs are imported', () => {

@@ -9,10 +9,12 @@ import {
   getHadithSections,
   getReadingProgress,
   getTafsirsForAyah,
+  getWordInfo,
   isLibraryEmpty,
   listHadithBooks,
   listSurahs,
   searchAyahs,
+  searchByRoot,
   setReadingProgress
 } from './db/queries'
 
@@ -70,6 +72,10 @@ app.whenReady().then(() => {
   ipcMain.handle('hadis:get-by-number', (_e, bookId: string, hadithNumber: number) =>
     getHadithByNumber(dbs, bookId, hadithNumber)
   )
+  ipcMain.handle('lugat:get-word-info', (_e, surah: number, ayah: number, wordPosition: number) =>
+    getWordInfo(dbs, surah, ayah, wordPosition)
+  )
+  ipcMain.handle('lugat:search-by-root', (_e, root: string) => searchByRoot(dbs, root))
 
   createWindow()
   app.on('activate', () => {

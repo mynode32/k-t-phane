@@ -36,6 +36,23 @@
 - [ ] Şîa hadisleri (Kütüb-i Erbaa) bu kaynakta yok; ayrı bir kaynak/importer gerekecek.
 - [ ] Bölüm (bâb) adları kaynakta sadece İngilizce mevcut (ör. "Revelation") — Arapça/Türkçe karşılığı yok.
 
+## Faz 4 — Lügat (2026-09-27)
+- [x] Kur'an'ın tamamı için kelime kelime sarf (morfoloji) verisi içe aktarıldı: 130.030 morfolojik parça,
+      1651 farklı kök — kaynak: Quranic Arabic Corpus (mustafa0x/quran-morphology mirror'ı).
+- [x] Kur'an okuma ekranında kelimeye tıkla → kök, sarf bilgisi (Türkçeleştirilmiş: İsim/Fiil/Edat/Özel isim vb.),
+      lügat (lemma) açılıyor (spec §2.4).
+- [x] `searchByRoot` sorgusu ve IPC'si hazır (bir kökün Kur'an'da geçtiği her yeri bulur) ama henüz kendi ekranı yok.
+- [ ] **Türkçe anlam eksik:** kelime paneli şu an sadece quran.com'un İngilizce kelime-kelime çevirisini
+      gösteriyor ("(İng.)" etiketiyle, Türkçe diye yutturulmuyor). Gerçek bir Türkçe Arapça-Kur'an kelime
+      sözlüğü verisi bulunamadı; Faz 8'in yerel yapay zekâsı bunu üretebilir, ya da ayrı bir Türkçe sözlük
+      kaynağı araştırılmalı.
+- [ ] Klasik sözlüklerin (Lisânü'l-Arab, el-Kâmûsü'l-Muhît, Tâcü'l-Arûs, es-Sıhâh, Müfredât, Lane's Lexicon)
+      tam metni henüz içe aktarılmadı — bunlar temiz/yapılandırılmış veri olarak kolayca bulunamadı, ayrı bir
+      araştırma gerektiriyor (muhtemelen Şâmile kaynaklı, Faz 5'in kapsamına daha yakın).
+- [ ] Kelime tıklama sadece `text_uthmani`'nin boşlukla bölünmesiyle çalışıyor; Faz 9'da not edilen ~1735 ayetteki
+      hatalı boşluk sorunu bu ayetlerde kelime hizalamasını da kaydırıyor (aynı kök sebep, aynı ertelenmiş çözüm).
+- [ ] Kök arama ekranı (sonuçları listeleyip gezinme) henüz yapılmadı, sadece sorgu/IPC hazır.
+
 ## Faz 9 (not yet started) — carried over from Faz 1
 - [ ] Replace the placeholder app icon with real artwork.
 - [ ] Kur'an metni gösterim kaynağını değerlendir: `ara-quranuthmanihaf` (fawazahmed0/quran-api) 1735 ayette

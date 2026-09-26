@@ -15,22 +15,52 @@ beforeEach(() => {
     ]),
     getReadingProgress: vi.fn().mockResolvedValue(null),
     setReadingProgress: vi.fn().mockResolvedValue(undefined),
-    searchAyahs: vi.fn().mockResolvedValue([])
+    searchAyahs: vi.fn().mockResolvedValue([]),
+    getWordInfo: vi.fn().mockResolvedValue({ segments: [], gloss_en: null, transliteration: null })
   })
 })
 
 describe('QuranReader', () => {
-  it('loads surah 1 by default and lists its ayahs', async () => {
+  it('loads surah 1 by default and lists its ayahs, split into clickable words', async () => {
     render(<QuranReader selected={null} onAyahSelect={() => {}} />)
-    expect(await screen.findByText('بِسْمِ اللَّهِ')).toBeInTheDocument()
+    expect(await screen.findByText('بِسْمِ')).toBeInTheDocument()
+    expect(screen.getByText('اللَّهِ')).toBeInTheDocument()
     expect(screen.getByText('الرَّحْمَٰنِ')).toBeInTheDocument()
   })
 
-  it('calls onAyahSelect when an ayah is clicked', async () => {
+  it('calls onAyahSelect when a word in an ayah is clicked', async () => {
     const onAyahSelect = vi.fn()
     render(<QuranReader selected={null} onAyahSelect={onAyahSelect} />)
-    fireEvent.click(await screen.findByText('بِسْمِ اللَّهِ'))
+    fireEvent.click(await screen.findByText('بِسْمِ'))
     expect(onAyahSelect).toHaveBeenCalledWith(1, 1)
+  })
+
+  it('shows word morphology and gloss when a word is clicked', async () => {
+    const getWordInfo = vi.fn().mockResolvedValue({
+      segments: [{ segment_position: 1, text_ar: 'سْمِ', pos: 'N', root: 'سمو', lemma: 'اسْم' }],
+      gloss_en: 'In (the) name',
+      transliteration: 'bismi'
+    })
+    vi.stubGlobal('api', {
+      listSurahs: vi.fn().mockResolvedValue([
+        { number: 1, name_ar: 'الفاتحة', name_tr: 'Fatiha', ayah_count: 2, revelation_place: 'Mekki' }
+      ]),
+      getAyahs: vi
+        .fn()
+        .mockResolvedValue([{ surah: 1, ayah: 1, text_uthmani: 'بِسْمِ اللَّهِ', text_simple: 'بسم الله' }]),
+      getReadingProgress: vi.fn().mockResolvedValue(null),
+      setReadingProgress: vi.fn().mockResolvedValue(undefined),
+      searchAyahs: vi.fn().mockResolvedValue([]),
+      getWordInfo
+    })
+    render(<QuranReader selected={null} onAyahSelect={() => {}} />)
+
+    fireEvent.click(await screen.findByText('بِسْمِ'))
+
+    expect(getWordInfo).toHaveBeenCalledWith(1, 1, 1)
+    expect(await screen.findByText('اسْم')).toBeInTheDocument()
+    expect(screen.getByText('سمو')).toBeInTheDocument()
+    expect(screen.getByText('In (the) name', { exact: false })).toBeInTheDocument()
   })
 
   it('disables "previous surah" on surah 1 and "next surah" on the last surah', async () => {
