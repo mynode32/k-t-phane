@@ -53,6 +53,23 @@
       hatalı boşluk sorunu bu ayetlerde kelime hizalamasını da kaydırıyor (aynı kök sebep, aynı ertelenmiş çözüm).
 - [ ] Kök arama ekranı (sonuçları listeleyip gezinme) henüz yapılmadı, sadece sorgu/IPC hazır.
 
+## Faz 5 — Büyük korpus: sadece keşif adımı yapıldı (2026-09-27)
+- [x] spec §2.2'nin "otomatik keşif" yönteminin 1. adımı: `importers/discover_openiti_tafsirs.py`,
+      OpenITI'nin güncel katalog metadatasını (14.107 eser) tarayıp tefsir etiketli/başlıklı olanları buluyor,
+      aynı eserin farklı dijitalleştirmelerini (Şâmile/JK/ShamAY/Şîa vb.) tekilleştiriyor. Sonuç: 221 tekil tefsir
+      adayı, `data/seed/openiti_tafsir_candidates.csv` dosyasına yazıldı (catalog.yaml'a otomatik eklenmedi —
+      spec'in kendi 3. adımı "kullanıcı kontrol edip düzeltir" diyor, bu yüzden bu bir inceleme listesi).
+- [x] Listede Zeydiyye gibi Sünni-dışı kaynaklar da var (ör. "Zaydiyya0000297"), yani mezhep çeşitliliği için
+      gerçek potansiyel mevcut.
+- [ ] **Yapılmadı ve önemli boyutta iş gerektiriyor:** (1) adaylardan seçilenlerin gerçek metninin OpenITI'nin
+      ayrı metin depolarından indirilmesi, (2) ayet-hizalı olmayan bu metinlerin ayetlere bölünmesi
+      (segmentasyon) — bu, ayet metnini klasik nesir içinde çapa noktası olarak bulan bir eşleştirme algoritması
+      gerektiriyor ve dinî bir metinde yanlış hizalama yanlış alıntıya yol açabileceğinden dikkatli
+      doğrulanmadan canlıya alınmamalı. Bu yüzden bilinçli olarak yapılmadı, tek bir örnek üzerinde bile
+      denenmedi; ayrı, dikkatli bir oturum gerektiriyor.
+- [ ] Aynı yöntem hadis şerhleri, fıkıh ve diğer ilimler için de uygulanabilir (spec'in dediği gibi) ama henüz
+      sadece tefsir için çalıştırıldı.
+
 ## Faz 9 (not yet started) — carried over from Faz 1
 - [ ] Replace the placeholder app icon with real artwork.
 - [ ] Kur'an metni gösterim kaynağını değerlendir: `ara-quranuthmanihaf` (fawazahmed0/quran-api) 1735 ayette
