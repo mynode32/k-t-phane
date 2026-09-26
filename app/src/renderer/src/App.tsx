@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Sidebar } from './components/Sidebar'
 import { QuranReader } from './components/QuranReader'
 import { TafsirCompare } from './components/TafsirCompare'
+import { EmptyLibraryNotice } from './components/EmptyLibraryNotice'
 import type { Section } from './types'
 
 const SECTIONS: Section[] = [
@@ -12,6 +13,11 @@ const SECTIONS: Section[] = [
 export default function App(): React.JSX.Element {
   const [activeId, setActiveId] = useState('quran')
   const [selected, setSelected] = useState<{ surah: number; ayah: number } | null>(null)
+  const [libraryEmpty, setLibraryEmpty] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    window.api.isLibraryEmpty().then(setLibraryEmpty)
+  }, [])
 
   return (
     <div className="flex h-screen flex-col bg-stone-50 text-stone-900">
@@ -20,14 +26,18 @@ export default function App(): React.JSX.Element {
       </header>
       <div className="flex flex-1 overflow-hidden">
         <Sidebar sections={SECTIONS} activeId={activeId} onSelect={setActiveId} />
-        <main className="flex flex-1 divide-x divide-stone-200 overflow-hidden">
-          <section className="w-1/2 overflow-auto p-6">
-            <QuranReader selected={selected} onAyahSelect={(surah, ayah) => setSelected({ surah, ayah })} />
-          </section>
-          <section className="w-1/2 overflow-auto p-6">
-            <TafsirCompare selected={selected} />
-          </section>
-        </main>
+        {libraryEmpty === null ? null : libraryEmpty ? (
+          <EmptyLibraryNotice />
+        ) : (
+          <main className="flex flex-1 divide-x divide-stone-200 overflow-hidden">
+            <section className="w-1/2 overflow-auto p-6">
+              <QuranReader selected={selected} onAyahSelect={(surah, ayah) => setSelected({ surah, ayah })} />
+            </section>
+            <section className="w-1/2 overflow-auto p-6">
+              <TafsirCompare selected={selected} />
+            </section>
+          </main>
+        )}
       </div>
     </div>
   )
