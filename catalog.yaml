@@ -1,1 +1,64 @@
-[]
+- id: ar-tafsir-al-tabari
+  title: "Câmiu'l-Beyân"
+  author: "Taberî"
+  death_year_hijri: 310
+  language: ar
+  type: tefsir
+  origin_url: "https://github.com/spa5k/tafsir_api"
+  license: "serbest (klasik Arapça metin)"
+  source_slug: ar-tafsir-al-tabari
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Rivâyet"
+
+- id: ar-tafsir-ibn-kathir
+  title: "Tefsîru'l-Kur'âni'l-Azîm"
+  author: "İbn Kesîr"
+  death_year_hijri: 774
+  language: ar
+  type: tefsir
+  origin_url: "https://github.com/spa5k/tafsir_api"
+  license: "serbest (klasik Arapça metin)"
+  source_slug: ar-tafsir-ibn-kathir
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Rivâyet"
+
+- id: ar-tafseer-al-qurtubi
+  title: "el-Câmi' li Ahkâmi'l-Kur'ân"
+  author: "Kurtubî"
+  death_year_hijri: 671
+  language: ar
+  type: tefsir
+  origin_url: "https://github.com/spa5k/tafsir_api"
+  license: "serbest (klasik Arapça metin)"
+  source_slug: ar-tafseer-al-qurtubi
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Fıkhî"
+
+- id: ar-tafsir-al-jalalayn
+  title: "Tefsîru'l-Celâleyn"
+  author: "Mahallî ve Suyûtî"
+  death_year_hijri: 911
+  language: ar
+  type: tefsir
+  origin_url: "https://github.com/spa5k/tafsir_api"
+  license: "serbest (klasik Arapça metin)"
+  source_slug: ar-tafsir-al-jalalayn
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Muhtasar"
+
+- id: ar-tafsir-as-saadi
+  title: "Teysîru'l-Kerîmi'r-Rahmân"
+  author: "Sa'dî"
+  death_year_hijri: 1376
+  language: ar
+  type: tefsir
+  origin_url: "https://github.com/spa5k/tafsir_api"
+  license: "serbest (klasik Arapça metin)"
+  source_slug: ar-tafsir-as-saadi
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Muhtasar"
