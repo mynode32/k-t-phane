@@ -1,6 +1,16 @@
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { join } from 'node:path'
 import { is } from '@electron-toolkit/utils'
+import { closeDatabases, openDatabases } from './db/connection'
+import {
+  getAyahs,
+  getReadingProgress,
+  getTafsirsForAyah,
+  isLibraryEmpty,
+  listSurahs,
+  searchAyahs,
+  setReadingProgress
+} from './db/queries'
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -28,6 +38,15 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  const dbs = openDatabases()
+  ipcMain.handle('quran:list-surahs', () => listSurahs(dbs))
+  ipcMain.handle('quran:get-ayahs', (_e, surah: number) => getAyahs(dbs, surah))
+  ipcMain.handle('tefsir:get-for-ayah', (_e, surah: number, ayah: number) => getTafsirsForAyah(dbs, surah, ayah))
+  ipcMain.handle('quran:search', (_e, query: string) => searchAyahs(dbs, query))
+  ipcMain.handle('progress:get', () => getReadingProgress(dbs))
+  ipcMain.handle('progress:set', (_e, surah: number, ayah: number) => setReadingProgress(dbs, surah, ayah))
+  ipcMain.handle('library:is-empty', () => isLibraryEmpty(dbs))
+
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
@@ -35,5 +54,6 @@ app.whenReady().then(() => {
 })
 
 app.on('window-all-closed', () => {
+  closeDatabases()
   if (process.platform !== 'darwin') app.quit()
 })
