@@ -45,7 +45,7 @@ export function QuranReader({ selected, onAyahSelect }: QuranReaderProps): React
           <p className="text-xs tracking-wider text-stone-400">
             {current ? `${current.number}. SURE · ${current.revelation_place === 'Mekki' ? 'Mekkî' : 'Medenî'}` : ''}
           </p>
-          <h2 className="mt-1 font-arabic text-3xl text-stone-900">{current?.name_ar ?? ''}</h2>
+          <h2 className="mt-1 font-arabic text-3xl font-bold text-stone-950">{current?.name_ar ?? ''}</h2>
           <p className="text-sm text-stone-500">{current?.name_tr ?? ''}</p>
         </div>
         <select
@@ -97,13 +97,16 @@ export function QuranReader({ selected, onAyahSelect }: QuranReaderProps): React
               onAyahSelect(a.surah, a.ayah)
               window.api.setReadingProgress(a.surah, a.ayah)
             }}
-            className={`cursor-pointer rounded-sm px-3 py-1.5 transition-colors hover:bg-stone-200/50 ${
-              selected?.surah === a.surah && selected.ayah === a.ayah ? 'bg-rubric-50' : ''
+            className={`cursor-pointer rounded-sm px-3 py-1.5 font-bold text-stone-950 transition-colors hover:bg-mushaf-100 ${
+              selected?.surah === a.surah && selected.ayah === a.ayah ? 'bg-mushaf-200' : ''
             }`}
           >
             {a.text_uthmani}{' '}
-            <span className="text-lg text-rubric-600" aria-hidden="true">
-              ﴿{a.ayah}﴾
+            <span
+              aria-hidden="true"
+              className="mx-0.5 inline-flex h-[1.4em] w-[1.4em] items-center justify-center rounded-full border-2 border-gold-600 align-middle text-[0.5em] font-bold text-gold-700"
+            >
+              {a.ayah}
             </span>
           </li>
         ))}

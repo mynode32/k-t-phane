@@ -26,6 +26,14 @@
   --color-rubric-600: #8b3626;
   --color-rubric-700: #722a1d;
   --color-rubric-900: #3d1610;
+
+  /* Mushaf page: the warm ivory ground and gold ayah-marker ink of a
+     printed Qur'an page, pinned directly by the user's own reference image. */
+  --color-mushaf-50: #fbf7ea;
+  --color-mushaf-100: #f5eed3;
+  --color-mushaf-200: #ecdfae;
+  --color-gold-600: #a87c1f;
+  --color-gold-700: #8a6416;
 }
 
 @layer base {

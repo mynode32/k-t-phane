@@ -64,7 +64,7 @@ export default function App(): React.JSX.Element {
           <EmptyLibraryNotice dataDir={dataDir} />
         ) : (
           <main className="flex flex-1 divide-x divide-stone-300 overflow-hidden">
-            <section className="w-1/2 overflow-auto bg-stone-50 p-8">
+            <section className="w-1/2 overflow-auto bg-mushaf-50 p-8">
               <QuranReader selected={selected} onAyahSelect={(surah, ayah) => setSelected({ surah, ayah })} />
             </section>
             <section className="w-1/2 overflow-auto p-8">
