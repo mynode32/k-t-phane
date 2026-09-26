@@ -1,0 +1,8 @@
+node_modules/
+app/out/
+app/dist/
+data/raw/
+data/library/
+data/user.db
+data/*.db
+.scratch_test/
