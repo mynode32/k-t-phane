@@ -7,7 +7,17 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
+    "build:win": "electron-vite build && electron-builder --win",
     "test": "vitest run"
+  },
+  "build": {
+    "appId": "com.kutuphanem.app",
+    "productName": "Kütüphanem",
+    "npmRebuild": false,
+    "directories": { "output": "dist" },
+    "files": ["out/**/*", "node_modules/**/*", "package.json"],
+    "extraResources": [{ "from": "migrations", "to": "migrations" }],
+    "win": { "icon": "resources/icon.png", "target": "nsis" }
   },
   "dependencies": {
     "@electron-toolkit/utils": "^4.0.0",

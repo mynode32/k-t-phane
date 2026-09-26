@@ -31,6 +31,10 @@ def main() -> None:
     conn = open_db("quran")
     uthmani = fetch_edition(UTHMANI_URL)
     simple = fetch_edition(SIMPLE_URL)
+    # ayahs_fts has no primary key, and a per-row delete on its UNINDEXED
+    # columns is a full-table scan that gets slower as it grows; a full
+    # rebuild is cheap since this loop repopulates every ayah anyway.
+    conn.execute("DELETE FROM ayahs_fts")
     for (surah, ayah), text_uthmani in uthmani.items():
         text_simple = simple.get((surah, ayah), text_uthmani)
         normalized = normalize_arabic(text_uthmani)
@@ -39,7 +43,6 @@ def main() -> None:
                VALUES (?, ?, ?, ?, ?)""",
             (surah, ayah, text_uthmani, text_simple, normalized),
         )
-        conn.execute("DELETE FROM ayahs_fts WHERE surah = ? AND ayah = ?", (surah, ayah))
         conn.execute(
             "INSERT INTO ayahs_fts (surah, ayah, text_normalized) VALUES (?, ?, ?)",
             (surah, ayah, normalized),

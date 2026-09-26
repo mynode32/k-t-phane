@@ -3,8 +3,8 @@ app/out/
 app/dist/
 data/raw/
 data/library/
-data/user.db
-data/*.db
+data/user.db*
+data/*.db*
 .scratch_test/
 __pycache__/
 .pytest_cache/

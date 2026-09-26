@@ -1,5 +1,4 @@
 import json
-import time
 from pathlib import Path
 
 import requests
@@ -10,6 +9,7 @@ from common import RAW_DIR, open_db
 BASE_URL = "https://raw.githubusercontent.com/spa5k/tafsir_api/main/tafsir"
 CATALOG_PATH = Path(__file__).resolve().parent.parent / "catalog.yaml"
 SURAH_COUNT = 114
+_session = requests.Session()
 
 
 def load_catalog() -> list[dict]:
@@ -22,12 +22,11 @@ def fetch_surah(slug: str, surah: int) -> list[str]:
     if cache_path.exists():
         data = json.loads(cache_path.read_text(encoding="utf-8"))
     else:
-        resp = requests.get(f"{BASE_URL}/{slug}/{surah}.json", timeout=30)
+        resp = _session.get(f"{BASE_URL}/{slug}/{surah}.json", timeout=30)
         resp.raise_for_status()
         data = resp.json()
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         cache_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-        time.sleep(0.1)
     return [entry["text"] for entry in data]
 
 
@@ -61,10 +60,6 @@ def import_source(catalog_conn, tefsir_conn, entry: dict) -> int:
                 (entry["id"], surah, ayah, text),
             )
             tefsir_conn.execute(
-                "DELETE FROM tafsir_entries_fts WHERE source_id = ? AND surah = ? AND ayah = ?",
-                (entry["id"], surah, ayah),
-            )
-            tefsir_conn.execute(
                 """INSERT INTO tafsir_entries_fts (source_id, surah, ayah, text)
                    VALUES (?, ?, ?, ?)""",
                 (entry["id"], surah, ayah, text),
@@ -77,6 +72,11 @@ def import_source(catalog_conn, tefsir_conn, entry: dict) -> int:
 def main() -> None:
     catalog_conn = open_db("catalog")
     tefsir_conn = open_db("tefsir")
+    # tafsir_entries_fts has no primary key, and per-row deletes on its
+    # UNINDEXED columns are full-table scans that get slower as it grows;
+    # a full rebuild is cheap since every source is reprocessed below anyway.
+    tefsir_conn.execute("DELETE FROM tafsir_entries_fts")
+    tefsir_conn.commit()
     for entry in load_catalog():
         count = import_source(catalog_conn, tefsir_conn, entry)
         print(f"{entry['id']}: {count} ayet tefsiri içe aktarıldı")
