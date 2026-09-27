@@ -4,6 +4,7 @@ import type {
   Book,
   BookmarkWithLabel,
   BookSection,
+  ChatMessageRecord,
   GlobalSearchResults,
   Hadith,
   HadithBook,
@@ -66,7 +67,17 @@ const api = {
   getSiraEventSections: (eventId: string): Promise<BookSection[]> =>
     ipcRenderer.invoke('kitaplar:get-sira-event-sections', eventId),
   listAiModels: (): Promise<OllamaModel[]> => ipcRenderer.invoke('ai:list-models'),
-  aiChat: (model: string, messages: ChatMessage[]): Promise<string> => ipcRenderer.invoke('ai:chat', model, messages),
+  aiChatStream: (model: string, messages: ChatMessage[]): Promise<string> =>
+    ipcRenderer.invoke('ai:chat-stream', model, messages),
+  onAiChatChunk: (callback: (delta: string) => void): (() => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, delta: string): void => callback(delta)
+    ipcRenderer.on('ai:chat-chunk', handler)
+    return () => ipcRenderer.removeListener('ai:chat-chunk', handler)
+  },
+  listChatHistory: (): Promise<ChatMessageRecord[]> => ipcRenderer.invoke('ai:history-list'),
+  addChatMessage: (role: 'user' | 'assistant', content: string): Promise<void> =>
+    ipcRenderer.invoke('ai:history-add', role, content),
+  clearChatHistory: (): Promise<void> => ipcRenderer.invoke('ai:history-clear'),
   listPersonalBooks: (): Promise<PersonalBook[]> => ipcRenderer.invoke('personal:list-books'),
   removePersonalBook: (id: number): Promise<void> => ipcRenderer.invoke('personal:remove-book', id),
   openPersonalBook: (filePath: string): Promise<void> => ipcRenderer.invoke('personal:open-book', filePath),

@@ -7,8 +7,10 @@ import { attachCatalog } from '../src/main/db/attachCatalog'
 import { runMigrations } from '../src/main/db/migrate'
 import {
   addBookmark,
+  addChatMessage,
   addNote,
   addPersonalBook,
+  clearChatHistory,
   getBookProgress,
   getBookSections,
   getHadithByNumber,
@@ -29,6 +31,7 @@ import {
   listAllNotes,
   listBooks,
   listBookmarks,
+  listChatHistory,
   listHadithBooks,
   listNotes,
   listPersonalBooks,
@@ -482,6 +485,22 @@ describe('queries', () => {
     expect(recent).toHaveLength(2)
     expect(recent.find((r) => r.book_id === 'quran')).toMatchObject({ title: "Kur'an-ı Kerim" })
     expect(recent.find((r) => r.book_id === 'kuduri')).toMatchObject({ title: "Muhtasaru'l-Kudûrî", position: '1' })
+  })
+
+  it('persists AI chat history in order and clears it, in user.db', () => {
+    expect(listChatHistory(dbs)).toEqual([])
+
+    addChatMessage(dbs, 'user', 'Selam')
+    addChatMessage(dbs, 'assistant', 'Aleyküm selam')
+
+    const history = listChatHistory(dbs)
+    expect(history.map((m) => [m.role, m.content])).toEqual([
+      ['user', 'Selam'],
+      ['assistant', 'Aleyküm selam']
+    ])
+
+    clearChatHistory(dbs)
+    expect(listChatHistory(dbs)).toEqual([])
   })
 
   it('reports the library as empty until surahs are imported', () => {

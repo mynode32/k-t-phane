@@ -589,6 +589,29 @@ export function listRecentlyRead(dbs: Databases): RecentlyRead[] {
   })
 }
 
+export interface ChatMessageRecord {
+  id: number
+  role: 'user' | 'assistant'
+  content: string
+  created_at: string
+}
+
+export function listChatHistory(dbs: Databases): ChatMessageRecord[] {
+  return dbs.user
+    .prepare('SELECT id, role, content, created_at FROM ai_chat_messages ORDER BY id')
+    .all() as ChatMessageRecord[]
+}
+
+export function addChatMessage(dbs: Databases, role: 'user' | 'assistant', content: string): void {
+  dbs.user
+    .prepare('INSERT INTO ai_chat_messages (role, content, created_at) VALUES (?, ?, ?)')
+    .run(role, content, new Date().toISOString())
+}
+
+export function clearChatHistory(dbs: Databases): void {
+  dbs.user.prepare('DELETE FROM ai_chat_messages').run()
+}
+
 export function isLibraryEmpty(dbs: Databases): boolean {
   const row = dbs.quran.prepare('SELECT COUNT(*) AS count FROM surahs').get() as { count: number }
   return row.count === 0

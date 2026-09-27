@@ -2,11 +2,13 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { basename, join } from 'node:path'
 import { is } from '@electron-toolkit/utils'
 import { closeDatabases, getDataDir, openDatabases } from './db/connection'
-import { listOllamaModels, ollamaChat, type ChatMessage } from './ollama'
+import { listOllamaModels, ollamaChatStream, type ChatMessage } from './ollama'
 import {
   addBookmark,
+  addChatMessage,
   addNote,
   addPersonalBook,
+  clearChatHistory,
   deleteNote,
   getAyahs,
   getBookProgress,
@@ -26,6 +28,7 @@ import {
   isBookmarked,
   isLibraryEmpty,
   listAllNotes,
+  listChatHistory,
   listBooks,
   listBookmarks,
   listHadithBooks,
@@ -137,7 +140,14 @@ app.whenReady().then(() => {
   ipcMain.handle('bookmarks:list', () => listBookmarks(dbs))
   ipcMain.handle('progress:list-recent', () => listRecentlyRead(dbs))
   ipcMain.handle('ai:list-models', () => listOllamaModels())
-  ipcMain.handle('ai:chat', (_e, model: string, messages: ChatMessage[]) => ollamaChat(model, messages))
+  ipcMain.handle('ai:chat-stream', (e, model: string, messages: ChatMessage[]) =>
+    ollamaChatStream(model, messages, (delta) => e.sender.send('ai:chat-chunk', delta))
+  )
+  ipcMain.handle('ai:history-list', () => listChatHistory(dbs))
+  ipcMain.handle('ai:history-add', (_e, role: 'user' | 'assistant', content: string) =>
+    addChatMessage(dbs, role, content)
+  )
+  ipcMain.handle('ai:history-clear', () => clearChatHistory(dbs))
   ipcMain.handle('personal:list-books', () => listPersonalBooks(dbs))
   ipcMain.handle('personal:remove-book', (_e, id: number) => removePersonalBook(dbs, id))
   ipcMain.handle('personal:open-book', (_e, filePath: string) => shell.openPath(filePath))

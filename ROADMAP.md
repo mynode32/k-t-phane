@@ -141,9 +141,13 @@
 - [ ] Tefsir/fıkıh karşılaştırma özeti ve serbest Arapça→Türkçe çeviri özellikleri ayrı bir "özetle/çevir"
       düğmesi olarak Tefsir/Fıkıh ekranlarına henüz eklenmedi — kullanıcı bunu şu an sohbet panelinde metni
       elle yapıştırıp isteyerek yapabilir, ama doğrudan entegre bir kısayol yok.
-- [ ] Sohbet geçmişi kalıcı değil (uygulama kapanınca silinir); user.db'de saklama henüz yapılmadı.
-- [ ] Yanıt akışı (streaming) yok — cevap tamamlanana kadar bekleniyor; qwen3 gibi "thinking" modlu
-      modellerde bu 30-60 saniyeyi bulabiliyor (ölçüldü). Basitlik için bilinçli tercih edildi.
+- [x] **Sohbet geçmişi kalıcı hale getirildi (2026-09-27):** yeni `ai_chat_messages` tablosu (user.db); uygulama
+      açılışında önceki sohbet geri yükleniyor, "Yeni Sohbet" düğmesi geçmişi temizliyor.
+- [x] **Yanıt akışı (streaming) eklendi (2026-09-27):** eski tek seferlik `ollamaChat`/`ai:chat` kaldırılıp
+      yerine `ollamaChatStream` kondu — Ollama'nın NDJSON akışını satır satır okuyup her parçayı
+      `ai:chat-chunk` IPC olayıyla anlık gönderiyor; cevap artık geldikçe ekranda büyüyor, 30-60 saniye
+      sessiz beklemek yerine. Gerçek Ollama'ya karşı elle doğrulanmadı (bu ortamda çalışan bir Ollama yok);
+      satır bölünmesi dahil akış ayrıştırma mantığı birim testleriyle doğrulandı.
 
 ## Faz 9 — Kişisel kitaplık ve cila (2026-09-27)
 - [x] **Kişisel kitaplık** (spec §2.8): dosya seçici ile PDF/EPUB ekleme (`personal_books`, user.db —

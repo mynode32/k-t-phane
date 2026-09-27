@@ -48,7 +48,12 @@ export function AiAssistant({ selected }: AiAssistantProps): React.JSX.Element {
         if (chatModels.length > 0) setModel(chatModels[0].name)
       })
       .catch(() => setUnavailable(true))
+    window.api.listChatHistory().then((history) => setMessages(history.map((h) => ({ role: h.role, content: h.content }))))
   }, [])
+
+  function newChat(): void {
+    window.api.clearChatHistory().then(() => setMessages([]))
+  }
 
   if (unavailable) {
     return (
@@ -69,7 +74,20 @@ export function AiAssistant({ selected }: AiAssistantProps): React.JSX.Element {
     setError(null)
     const nextMessages: ChatEntry[] = [...messages, { role: 'user', content: text }]
     setMessages(nextMessages)
+    window.api.addChatMessage('user', text)
     setLoading(true)
+
+    // A placeholder assistant entry that streamed chunks are appended into live.
+    setMessages((prev) => [...prev, { role: 'assistant', content: '' }])
+    const unsubscribe = window.api.onAiChatChunk((delta) => {
+      setMessages((prev) => {
+        const next = [...prev]
+        const last = next[next.length - 1]
+        next[next.length - 1] = { role: 'assistant', content: last.content + delta }
+        return next
+      })
+    })
+
     try {
       const context = useContext && selected ? await buildContextMessage(selected) : null
       const apiMessages = [
@@ -77,11 +95,13 @@ export function AiAssistant({ selected }: AiAssistantProps): React.JSX.Element {
         ...(context ? [{ role: 'system' as const, content: context }] : []),
         ...nextMessages.map((m) => ({ role: m.role, content: m.content }))
       ]
-      const reply = await window.api.aiChat(model, apiMessages)
-      setMessages((prev) => [...prev, { role: 'assistant', content: reply }])
+      const reply = await window.api.aiChatStream(model, apiMessages)
+      window.api.addChatMessage('assistant', reply)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
+      setMessages((prev) => prev.slice(0, -1))
     } finally {
+      unsubscribe()
       setLoading(false)
     }
   }
@@ -114,6 +134,14 @@ export function AiAssistant({ selected }: AiAssistantProps): React.JSX.Element {
           />
           Seçili ayeti bağlam olarak kullan{selected ? ` (${selected.surah}:${selected.ayah})` : ''}
         </label>
+        <button
+          type="button"
+          onClick={newChat}
+          disabled={messages.length === 0}
+          className="text-xs uppercase tracking-wide text-stone-400 hover:text-rubric-700 disabled:opacity-40"
+        >
+          Yeni Sohbet
+        </button>
       </div>
 
       <p className="mb-3 text-xs text-stone-400">
@@ -134,7 +162,9 @@ export function AiAssistant({ selected }: AiAssistantProps): React.JSX.Element {
             </p>
           </div>
         ))}
-        {loading ? <p className="text-sm text-stone-400">Düşünüyor…</p> : null}
+        {loading && messages[messages.length - 1]?.content === '' ? (
+          <p className="text-sm text-stone-400">Düşünüyor…</p>
+        ) : null}
         {error ? <p className="text-sm text-red-700">Hata: {error}</p> : null}
       </div>
 

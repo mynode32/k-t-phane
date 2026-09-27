@@ -3,13 +3,32 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AiAssistant } from '../../src/renderer/src/components/AiAssistant'
 
+// Simulates the main process streaming a reply back in one chunk: registers
+// the onAiChatChunk callback, then delivers `reply` through it once
+// aiChatStream is invoked, exactly like the real IPC round-trip does.
+function streamingChatMock(reply: string): { aiChatStream: ReturnType<typeof vi.fn>; onAiChatChunk: ReturnType<typeof vi.fn> } {
+  let chunkCallback: ((delta: string) => void) | null = null
+  const onAiChatChunk = vi.fn((cb: (delta: string) => void) => {
+    chunkCallback = cb
+    return vi.fn()
+  })
+  const aiChatStream = vi.fn().mockImplementation(async () => {
+    chunkCallback?.(reply)
+    return reply
+  })
+  return { aiChatStream, onAiChatChunk }
+}
+
 beforeEach(() => {
   vi.stubGlobal('api', {
     listAiModels: vi.fn().mockResolvedValue([
       { name: 'qwen3:14b', capabilities: ['completion', 'tools'] },
       { name: 'bge-m3:latest', capabilities: ['embedding'] }
     ]),
-    aiChat: vi.fn().mockResolvedValue('Yapay zekâ cevabı'),
+    ...streamingChatMock('Yapay zekâ cevabı'),
+    listChatHistory: vi.fn().mockResolvedValue([]),
+    addChatMessage: vi.fn().mockResolvedValue(undefined),
+    clearChatHistory: vi.fn().mockResolvedValue(undefined),
     getAyahs: vi.fn().mockResolvedValue([
       { surah: 1, ayah: 1, text_uthmani: 'بِسْمِ اللَّهِ', text_simple: 'بسم الله' }
     ]),
@@ -27,7 +46,26 @@ describe('AiAssistant', () => {
     expect(optionLabels).toEqual(['qwen3:14b'])
   })
 
-  it('sends a free-form message and shows the assistant reply', async () => {
+  it('restores previous chat history from user.db on mount', async () => {
+    vi.stubGlobal('api', {
+      listAiModels: vi.fn().mockResolvedValue([{ name: 'qwen3:14b', capabilities: ['completion'] }]),
+      ...streamingChatMock(''),
+      listChatHistory: vi.fn().mockResolvedValue([
+        { id: 1, role: 'user', content: 'Geçmiş soru', created_at: 'x' },
+        { id: 2, role: 'assistant', content: 'Geçmiş cevap', created_at: 'x' }
+      ]),
+      addChatMessage: vi.fn(),
+      clearChatHistory: vi.fn(),
+      getAyahs: vi.fn(),
+      getTafsirsForAyah: vi.fn()
+    })
+    render(<AiAssistant selected={null} />)
+
+    expect(await screen.findByText('Geçmiş soru')).toBeInTheDocument()
+    expect(screen.getByText('Geçmiş cevap')).toBeInTheDocument()
+  })
+
+  it('sends a free-form message, streams the reply in, and persists both turns', async () => {
     render(<AiAssistant selected={null} />)
     await screen.findByRole('combobox', { name: 'Model seç' })
 
@@ -36,13 +74,34 @@ describe('AiAssistant', () => {
 
     expect(await screen.findByText('Yapay zekâ cevabı')).toBeInTheDocument()
     expect(screen.getByText('Selam')).toBeInTheDocument()
+    expect(window.api.addChatMessage).toHaveBeenCalledWith('user', 'Selam')
+    expect(window.api.addChatMessage).toHaveBeenCalledWith('assistant', 'Yapay zekâ cevabı')
+  })
+
+  it('clears the conversation and its persisted history on "Yeni Sohbet"', async () => {
+    render(<AiAssistant selected={null} />)
+    await screen.findByRole('combobox', { name: 'Model seç' })
+
+    fireEvent.change(screen.getByPlaceholderText('Bir şey sorun…'), { target: { value: 'Selam' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Gönder' }))
+    await screen.findByText('Yapay zekâ cevabı')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yeni Sohbet' }))
+
+    expect(window.api.clearChatHistory).toHaveBeenCalled()
+    expect(await screen.findByPlaceholderText('Bir şey sorun…')).toBeInTheDocument()
+    expect(screen.queryByText('Selam')).not.toBeInTheDocument()
   })
 
   it('includes the selected ayah and its tefsirs as grounding context when the checkbox is on', async () => {
-    const aiChat = vi.fn().mockResolvedValue('Bağlamlı cevap')
+    const { aiChatStream, onAiChatChunk } = streamingChatMock('Bağlamlı cevap')
     vi.stubGlobal('api', {
       listAiModels: vi.fn().mockResolvedValue([{ name: 'qwen3:14b', capabilities: ['completion'] }]),
-      aiChat,
+      aiChatStream,
+      onAiChatChunk,
+      listChatHistory: vi.fn().mockResolvedValue([]),
+      addChatMessage: vi.fn(),
+      clearChatHistory: vi.fn(),
       getAyahs: vi.fn().mockResolvedValue([{ surah: 1, ayah: 1, text_uthmani: 'بِسْمِ اللَّهِ', text_simple: 'بسم الله' }]),
       getTafsirsForAyah: vi
         .fn()
@@ -56,7 +115,7 @@ describe('AiAssistant', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Gönder' }))
 
     await screen.findByText('Bağlamlı cevap')
-    const sentMessages = aiChat.mock.calls[0][1] as { role: string; content: string }[]
+    const sentMessages = aiChatStream.mock.calls[0][1] as { role: string; content: string }[]
     const systemContent = sentMessages
       .filter((m) => m.role === 'system')
       .map((m) => m.content)
@@ -65,10 +124,14 @@ describe('AiAssistant', () => {
     expect(systemContent).toContain('Besmele tefsiri')
   })
 
-  it('shows a friendly disabled state, not a crash, when Ollama isn\'t reachable', async () => {
+  it("shows a friendly disabled state, not a crash, when Ollama isn't reachable", async () => {
     vi.stubGlobal('api', {
       listAiModels: vi.fn().mockRejectedValue(new Error('fetch failed')),
-      aiChat: vi.fn(),
+      aiChatStream: vi.fn(),
+      onAiChatChunk: vi.fn(),
+      listChatHistory: vi.fn().mockResolvedValue([]),
+      addChatMessage: vi.fn(),
+      clearChatHistory: vi.fn(),
       getAyahs: vi.fn(),
       getTafsirsForAyah: vi.fn()
     })

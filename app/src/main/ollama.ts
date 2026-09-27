@@ -23,13 +23,47 @@ export async function listOllamaModels(): Promise<OllamaModel[]> {
   return (data.models ?? []).map((m) => ({ name: m.name, capabilities: m.capabilities ?? [] }))
 }
 
-export async function ollamaChat(model: string, messages: ChatMessage[]): Promise<string> {
+// Streams the reply so long answers (qwen3's "thinking" mode can take
+// 30-60s end to end) show progress instead of a silent multi-second wait.
+// Ollama's streaming /api/chat sends newline-delimited JSON objects, each
+// carrying one incremental content delta, terminated by one with done: true.
+export async function ollamaChatStream(
+  model: string,
+  messages: ChatMessage[],
+  onChunk: (delta: string) => void
+): Promise<string> {
   const res = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages, stream: false })
+    body: JSON.stringify({ model, messages, stream: true })
   })
   if (!res.ok) throw new Error(`Ollama sohbet isteği başarısız (HTTP ${res.status})`)
-  const data = (await res.json()) as { message?: { content?: string } }
-  return data.message?.content ?? ''
+  if (!res.body) throw new Error('Ollama akış yanıtı alınamadı')
+
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  let full = ''
+  let buffer = ''
+
+  function consumeLine(line: string): void {
+    if (!line.trim()) return
+    const parsed = JSON.parse(line) as { message?: { content?: string } }
+    const delta = parsed.message?.content ?? ''
+    if (delta) {
+      full += delta
+      onChunk(delta)
+    }
+  }
+
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    const lines = buffer.split('\n')
+    buffer = lines.pop() ?? ''
+    for (const line of lines) consumeLine(line)
+  }
+  consumeLine(buffer)
+
+  return full
 }
