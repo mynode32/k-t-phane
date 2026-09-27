@@ -1,15 +1,22 @@
 import { useEffect, useState } from 'react'
 import type { OllamaModel } from '../../../main/ollama'
+import type { LibrarySource } from '../../../main/db/library-search'
 
 interface AiAssistantProps {
   selected: { surah: number; ayah: number } | null
   initialPrompt?: string | null
+  onGoToAyah?: (surah: number, ayah: number) => void
+  onGoToHadith?: (bookId: string, hadithNumber: number) => void
+  onGoToBookSection?: (bookId: string, sectionId: number) => void
 }
 
 interface ChatEntry {
   role: 'user' | 'assistant'
   content: string
+  sources?: LibrarySource[]
 }
+
+const NOT_FOUND_MESSAGE = 'Kütüphanede bu soruyla ilgili bir kaynak bulamadım.'
 
 const SYSTEM_PROMPT =
   'Sen Kütüphanem uygulamasının İslamî ilimler asistanısın. Türkçe cevap ver. ' +
@@ -30,10 +37,17 @@ async function buildContextMessage(selected: { surah: number; ayah: number }): P
   return parts.join('\n\n')
 }
 
-export function AiAssistant({ selected, initialPrompt }: AiAssistantProps): React.JSX.Element {
+export function AiAssistant({
+  selected,
+  initialPrompt,
+  onGoToAyah,
+  onGoToHadith,
+  onGoToBookSection
+}: AiAssistantProps): React.JSX.Element {
   const [models, setModels] = useState<OllamaModel[]>([])
   const [model, setModel] = useState<string | null>(null)
   const [useContext, setUseContext] = useState(false)
+  const [useLibrarySearch, setUseLibrarySearch] = useState(false)
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState<ChatEntry[]>([])
   const [loading, setLoading] = useState(false)
@@ -72,6 +86,19 @@ export function AiAssistant({ selected, initialPrompt }: AiAssistantProps): Reac
     )
   }
 
+  function goToSource(s: LibrarySource): void {
+    if (s.targetType === 'ayah') {
+      const [surah, ayah] = s.targetId.split(':').map(Number)
+      onGoToAyah?.(surah, ayah)
+    } else if (s.targetType === 'hadith') {
+      const [bookId, hadithNumber] = s.targetId.split(':')
+      onGoToHadith?.(bookId, Number(hadithNumber))
+    } else if (s.targetType === 'book_section') {
+      const [bookId, sectionId] = s.targetId.split(':')
+      onGoToBookSection?.(bookId, Number(sectionId))
+    }
+  }
+
   async function send(): Promise<void> {
     const text = input.trim()
     if (!text || !model) return
@@ -82,31 +109,67 @@ export function AiAssistant({ selected, initialPrompt }: AiAssistantProps): Reac
     window.api.addChatMessage('user', text)
     setLoading(true)
 
-    // A placeholder assistant entry that streamed chunks are appended into live.
-    setMessages((prev) => [...prev, { role: 'assistant', content: '' }])
-    const unsubscribe = window.api.onAiChatChunk((delta) => {
-      setMessages((prev) => {
-        const next = [...prev]
-        const last = next[next.length - 1]
-        next[next.length - 1] = { role: 'assistant', content: last.content + delta }
-        return next
-      })
-    })
-
+    let placeholderAdded = false
     try {
-      const context = useContext && selected ? await buildContextMessage(selected) : null
-      const apiMessages = [
-        { role: 'system' as const, content: SYSTEM_PROMPT },
-        ...(context ? [{ role: 'system' as const, content: context }] : []),
-        ...nextMessages.map((m) => ({ role: m.role, content: m.content }))
-      ]
-      const reply = await window.api.aiChatStream(model, apiMessages)
-      window.api.addChatMessage('assistant', reply)
+      let librarySources: LibrarySource[] | undefined
+      let libraryContext: string | null = null
+      if (useLibrarySearch) {
+        const found = await window.api.searchLibraryContext(text)
+        if (!found) {
+          setMessages((prev) => [...prev, { role: 'assistant', content: NOT_FOUND_MESSAGE }])
+          window.api.addChatMessage('assistant', NOT_FOUND_MESSAGE)
+          return
+        }
+        libraryContext = found.contextText
+        librarySources = found.sources
+      }
+
+      // A placeholder assistant entry that streamed chunks are appended into live.
+      placeholderAdded = true
+      setMessages((prev) => [...prev, { role: 'assistant', content: '' }])
+      const unsubscribe = window.api.onAiChatChunk((delta) => {
+        setMessages((prev) => {
+          const next = [...prev]
+          const last = next[next.length - 1]
+          next[next.length - 1] = { ...last, content: last.content + delta }
+          return next
+        })
+      })
+
+      try {
+        const ayahContext = useContext && selected ? await buildContextMessage(selected) : null
+        const apiMessages = [
+          { role: 'system' as const, content: SYSTEM_PROMPT },
+          ...(libraryContext
+            ? [
+                {
+                  role: 'system' as const,
+                  content:
+                    `Kütüphanede bu soruyla ilgili bulunan gerçek kaynak paragrafları:\n\n${libraryContext}\n\n` +
+                    'Sadece bu paragraflara dayanarak cevap ver; hangi kaynaktan aldığını belirt. ' +
+                    'Bu paragraflarda olmayan bir şeyi ekleme.'
+                }
+              ]
+            : []),
+          ...(ayahContext ? [{ role: 'system' as const, content: ayahContext }] : []),
+          ...nextMessages.map((m) => ({ role: m.role, content: m.content }))
+        ]
+        const reply = await window.api.aiChatStream(model, apiMessages)
+        window.api.addChatMessage('assistant', reply)
+        if (librarySources) {
+          setMessages((prev) => {
+            const next = [...prev]
+            next[next.length - 1] = { ...next[next.length - 1], sources: librarySources }
+            return next
+          })
+        }
+      } finally {
+        unsubscribe()
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
-      setMessages((prev) => prev.slice(0, -1))
+      if (placeholderAdded) setMessages((prev) => prev.slice(0, -1))
     } finally {
-      unsubscribe()
       setLoading(false)
     }
   }
@@ -139,6 +202,15 @@ export function AiAssistant({ selected, initialPrompt }: AiAssistantProps): Reac
           />
           Seçili ayeti bağlam olarak kullan{selected ? ` (${selected.surah}:${selected.ayah})` : ''}
         </label>
+        <label className="flex items-center gap-1.5 text-xs text-stone-500">
+          <input
+            type="checkbox"
+            checked={useLibrarySearch}
+            onChange={(e) => setUseLibrarySearch(e.target.checked)}
+            className="accent-rubric-600"
+          />
+          Kütüphanede tüm kaynaklarda ara
+        </label>
         <button
           type="button"
           onClick={newChat}
@@ -165,6 +237,20 @@ export function AiAssistant({ selected, initialPrompt }: AiAssistantProps): Reac
             >
               {m.content}
             </p>
+            {m.sources && m.sources.length > 0 ? (
+              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
+                {m.sources.map((s, si) => (
+                  <button
+                    key={si}
+                    type="button"
+                    onClick={() => goToSource(s)}
+                    className="text-rubric-700 hover:underline"
+                  >
+                    {s.label} →
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
         ))}
         {loading && messages[messages.length - 1]?.content === '' ? (

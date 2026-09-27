@@ -3,6 +3,7 @@ import { basename, join } from 'node:path'
 import { is } from '@electron-toolkit/utils'
 import { closeDatabases, getDataDir, openDatabases } from './db/connection'
 import { listOllamaModels, ollamaChatStream, translateArabicWord, type ChatMessage } from './ollama'
+import { buildLibraryContext } from './db/library-search'
 import {
   addBookmark,
   addChatMessage,
@@ -155,6 +156,7 @@ app.whenReady().then(() => {
   ipcMain.handle('ai:translate-word', (_e, model: string, word: string, ayahText: string) =>
     translateArabicWord(model, word, ayahText)
   )
+  ipcMain.handle('library:search-context', (_e, question: string) => buildLibraryContext(dbs, question))
   ipcMain.handle('personal:list-books', () => listPersonalBooks(dbs))
   ipcMain.handle('personal:remove-book', (_e, id: number) => removePersonalBook(dbs, id))
   ipcMain.handle('personal:open-book', (_e, filePath: string) => shell.openPath(filePath))

@@ -23,6 +23,7 @@ import type {
   WirdText,
   WordInfo
 } from '../main/db/queries'
+import type { LibraryContext } from '../main/db/library-search'
 import type { ChatMessage, OllamaModel } from '../main/ollama'
 
 const api = {
@@ -80,6 +81,8 @@ const api = {
   clearChatHistory: (): Promise<void> => ipcRenderer.invoke('ai:history-clear'),
   translateArabicWord: (model: string, word: string, ayahText: string): Promise<string> =>
     ipcRenderer.invoke('ai:translate-word', model, word, ayahText),
+  searchLibraryContext: (question: string): Promise<LibraryContext | null> =>
+    ipcRenderer.invoke('library:search-context', question),
   listPersonalBooks: (): Promise<PersonalBook[]> => ipcRenderer.invoke('personal:list-books'),
   removePersonalBook: (id: number): Promise<void> => ipcRenderer.invoke('personal:remove-book', id),
   openPersonalBook: (filePath: string): Promise<void> => ipcRenderer.invoke('personal:open-book', filePath),

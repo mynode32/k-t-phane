@@ -191,15 +191,28 @@
 - [x] **Kaynaklı soru-cevap:** Kur'an okuma ekranında bir ayet seçiliyken "Seçili ayeti bağlam olarak kullan"
       kutusu işaretlenirse, o ayetin gerçek Arapça metni + o anki tüm tefsir metinleri isteğe otomatik
       ekleniyor — yapay zekâ sadece bu gerçek kaynak metne dayanarak cevap veriyor (test edildi).
-- [ ] **Önemli sınırlama — tam vektör indeksi henüz yok:** spec'in istediği "embedding + vektör indeksi
-      (önce öncelikli eserler)" kapsamı bilinçli olarak bu fazda yapılmadı. Sebep: yerel bge-m3 modeliyle
-      tek bir embedding isteği bile ~2-10 saniye sürüyor (ölçüldü); Kur'an'ın 6236 ayetini bile tek başına
-      embedlemek onlarca dakika sürer, artı SQLite'ta gerçek bir vektör-benzerlik araması için ek bir
-      altyapı (uzantı veya elle brute-force kosinüs benzerliği) gerekir. Bunun yerine daha basit ama gerçek
-      bir temellendirme yöntemi seçildi: kullanıcının **o an ekranda seçili olan** ayet/tefsir bağlam olarak
-      kullanılıyor (yukarıya bakın). Otomatik/anlamsal (embedding tabanlı) tüm-kütüphane araması ayrı, dikkatli
-      bir oturum gerektiriyor — teknik olarak önü açık (bge-m3 çok dilli ve çalışır durumda doğrulandı),
-      sadece bu fazda kapsam dışı bırakıldı.
+- [ ] **Önemli sınırlama — tam vektör/embedding indeksi hâlâ yok:** yerel bge-m3 ile tek bir embedding isteği
+      bile ~2-10 saniye sürdüğü için (ölçüldü), Kur'an'ın 6236 ayetini embedlemek bile onlarca dakika sürer;
+      bu hâlâ kapsam dışı. Ama aşağıdaki madde bunun büyük kısmını embedding'e ihtiyaç duymadan kapatıyor.
+- [x] **"Kütüphanede tüm kaynaklarda ara" (RAG) eklendi (2026-09-27, kullanıcının ana isteği üzerine):**
+      kullanıcı "namaz konusunu tüm kaynaklardan anlat" gibi serbest bir Türkçe soru sorduğunda, uygulama
+      embedding beklemeden önce şunu yapıyor: (1) soru metninde ayet aralığı/sure ad text geçen bir sure adı
+      geçiyorsa (`surahs.name_tr` ile eşleştirilerek) ilgili ayeti ve tüm tefsirlerini, (2) bir fıkıh konusu
+      (Taharet/Namaz/Zekât/Oruç/Hac) geçiyorsa **her mezhepten** (Fıkıh ekranının Hanefî kısıtlaması sadece o
+      ekran için, veri silinmedi — bkz. yukarıdaki not) ilgili bölümleri kitaplar.db'den canlı olarak buluyor,
+      bulduklarını yapay zekâya "sadece bunlara dayanarak cevap ver, kaynağını belirt" talimatıyla veriyor.
+      Hiçbir şey bulunamazsa yapay zekâ hiç çağrılmıyor, kullanıcıya doğrudan "bulamadım" deniyor (spec'in
+      "uydurmaz" kuralı, modele güvenmeden uygulama seviyesinde garanti ediliyor). Cevabın altında bulunan
+      her kaynak için tıklanabilir bir "Git" bağlantısı var. **Gerçek kütüphaneye karşı doğrulandı:** "Zümer
+      suresinin 53. ayetindeki tefsirleri anlat" → gerçek 39:53 ayeti + Taberî tefsiri; "Namaz konusunu tüm
+      kaynaklardan anlat" → Kudûrî/Müzenî/Halîl/Hırakî'nin (4 mezhep) gerçek bab metinleri; "yarın hava nasıl
+      olacak" → doğru şekilde `null` (bulunamadı). **Bu arada gerçek, önceden var olan bir hata bulundu ve
+      düzeltildi:** herhangi bir arama kutusuna (Genel Arama dahil) nokta/tırnak/parantez/tire içeren bir
+      metin yazmak (`"53. ayet"` gibi çok sıradan bir şey) `fts5: syntax error` ile bütün aramayı çökertiyordu
+      — `toFtsMatchQuery` eklenerek tüm arama fonksiyonları (searchAyahs/searchHadiths/searchTafsirs/
+      searchBookSections) bu karakterleri güvenli şekilde temizliyor artık. Tam anlamsal (embedding tabanlı)
+      arama hâlâ yok; bu, anahtar kelime/başlık eşleştirmesiyle çalışıyor (Türkçe soru kelimesi ile sure/konu
+      adının kendisi eşleşiyor, çeviri gerekmiyor).
 - [x] **Tefsir/Fıkıh karşılaştırma özeti kısayolu eklendi (2026-09-27):** her iki ekranda da "Yapay Zekâ ile
       Özetle" düğmesi, o an ekranda görünen (mezhep filtresine uyan) tefsir/fıkıh metinlerinden otomatik bir
       istem kurup Yapay Zekâ Asistanı sekmesine geçiyor ve sohbet kutusuna dolduruyor; gönderme hâlâ kullanıcının

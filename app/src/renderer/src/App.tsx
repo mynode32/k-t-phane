@@ -160,7 +160,13 @@ export default function App(): React.JSX.Element {
               </section>
             ) : activeId === 'asistan' ? (
               <section className="w-full overflow-auto p-8">
-                <AiAssistant selected={selected} initialPrompt={aiPrompt} />
+                <AiAssistant
+                  selected={selected}
+                  initialPrompt={aiPrompt}
+                  onGoToAyah={goToAyah}
+                  onGoToHadith={goToHadith}
+                  onGoToBookSection={goToBookSection}
+                />
               </section>
             ) : activeId === 'kisisel' ? (
               <section className="w-full overflow-auto p-8">

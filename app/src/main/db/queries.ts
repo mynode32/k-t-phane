@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3'
-import { normalizeArabic } from './arabicNormalize'
+import { normalizeArabic, toFtsMatchQuery } from './arabicNormalize'
 
 export interface Databases {
   catalog: Database.Database
@@ -72,8 +72,8 @@ export interface TafsirSearchResult {
 }
 
 export function searchTafsirs(dbs: Databases, query: string): TafsirSearchResult[] {
-  const normalized = normalizeArabic(query)
-  if (!normalized) return []
+  const matchQuery = toFtsMatchQuery(normalizeArabic(query))
+  if (!matchQuery) return []
   return dbs.tefsir
     .prepare(
       `SELECT t.source_id AS source_id, s.title AS source_title, t.surah AS surah, t.ayah_from AS ayah, t.text AS text
@@ -82,19 +82,19 @@ export function searchTafsirs(dbs: Databases, query: string): TafsirSearchResult
        JOIN catalog.sources s ON s.id = t.source_id
        WHERE f.text_normalized MATCH ? LIMIT 30`
     )
-    .all(`${normalized}*`) as TafsirSearchResult[]
+    .all(matchQuery) as TafsirSearchResult[]
 }
 
 export function searchAyahs(dbs: Databases, query: string): Ayah[] {
-  const normalized = normalizeArabic(query)
-  if (!normalized) return []
+  const matchQuery = toFtsMatchQuery(normalizeArabic(query))
+  if (!matchQuery) return []
   return dbs.quran
     .prepare(
       `SELECT a.surah AS surah, a.ayah AS ayah, a.text_uthmani AS text_uthmani
        FROM ayahs_fts f JOIN ayahs a ON a.surah = f.surah AND a.ayah = f.ayah
        WHERE f.text_normalized MATCH ? LIMIT 50`
     )
-    .all(`${normalized}*`) as Ayah[]
+    .all(matchQuery) as Ayah[]
 }
 
 export function getReadingProgress(dbs: Databases): { surah: number; ayah: number } | null {
@@ -167,8 +167,8 @@ export function getHadithByNumber(dbs: Databases, bookId: string, hadithNumber: 
 }
 
 export function searchHadiths(dbs: Databases, query: string): Hadith[] {
-  const normalized = normalizeArabic(query)
-  if (!normalized) return []
+  const matchQuery = toFtsMatchQuery(normalizeArabic(query))
+  if (!matchQuery) return []
   return dbs.hadis
     .prepare(
       `SELECT h.book_id AS book_id, h.hadith_number AS hadith_number, h.section_number AS section_number, h.text_ar AS text_ar
@@ -176,7 +176,7 @@ export function searchHadiths(dbs: Databases, query: string): Hadith[] {
        JOIN hadiths h ON h.book_id = f.book_id AND h.hadith_number = f.hadith_number
        WHERE f.text_normalized MATCH ? LIMIT 30`
     )
-    .all(`${normalized}*`) as Hadith[]
+    .all(matchQuery) as Hadith[]
 }
 
 export interface WordSegment {
@@ -295,8 +295,8 @@ export function getBookSections(dbs: Databases, bookId: string): BookSection[] {
 }
 
 export function searchBookSections(dbs: Databases, query: string): BookSection[] {
-  const normalized = normalizeArabic(query)
-  if (!normalized) return []
+  const matchQuery = toFtsMatchQuery(normalizeArabic(query))
+  if (!matchQuery) return []
   return dbs.kitaplar
     .prepare(
       `SELECT bs.id, bs.book_id, bs.parent_id, bs.sort, bs.title, bs.text
@@ -304,7 +304,7 @@ export function searchBookSections(dbs: Databases, query: string): BookSection[]
        JOIN book_sections bs ON bs.id = f.section_id
        WHERE f.text_normalized MATCH ? LIMIT 30`
     )
-    .all(`${normalized}*`) as BookSection[]
+    .all(matchQuery) as BookSection[]
 }
 
 export function getBookProgress(dbs: Databases, bookId: string): number | null {

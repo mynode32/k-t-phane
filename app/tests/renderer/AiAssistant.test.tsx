@@ -154,4 +154,66 @@ describe('AiAssistant', () => {
       await screen.findByText('Yapay zekâ hata yapabilir, kaynağı kontrol edin. Fetva yerine geçmez.')
     ).toBeInTheDocument()
   })
+
+  describe('"Kütüphanede tüm kaynaklarda ara" (library-wide RAG)', () => {
+    it('searches the library and grounds the AI reply in what it found, showing clickable sources', async () => {
+      const { aiChatStream, onAiChatChunk } = streamingChatMock('Kudûrî\'de şöyle geçiyor: ...')
+      const searchLibraryContext = vi.fn().mockResolvedValue({
+        contextText: 'Kudûrî — كتاب الصلاة: Hanefî namaz metni',
+        sources: [{ label: "Muhtasaru'l-Kudûrî — كتاب الصلاة", targetType: 'book_section', targetId: 'kuduri:1' }]
+      })
+      vi.stubGlobal('api', {
+        listAiModels: vi.fn().mockResolvedValue([{ name: 'qwen3:14b', capabilities: ['completion'] }]),
+        aiChatStream,
+        onAiChatChunk,
+        listChatHistory: vi.fn().mockResolvedValue([]),
+        addChatMessage: vi.fn(),
+        clearChatHistory: vi.fn(),
+        getAyahs: vi.fn(),
+        getTafsirsForAyah: vi.fn(),
+        searchLibraryContext
+      })
+      const onGoToBookSection = vi.fn()
+      render(<AiAssistant selected={null} onGoToBookSection={onGoToBookSection} />)
+      await screen.findByRole('combobox', { name: 'Model seç' })
+
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Kütüphanede tüm kaynaklarda ara' }))
+      fireEvent.change(screen.getByPlaceholderText('Bir şey sorun…'), { target: { value: 'Namaz konusunu anlat' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Gönder' }))
+
+      expect(await screen.findByText("Kudûrî'de şöyle geçiyor: ...", { exact: false })).toBeInTheDocument()
+      expect(searchLibraryContext).toHaveBeenCalledWith('Namaz konusunu anlat')
+      const systemMessages = (aiChatStream.mock.calls[0][1] as { role: string; content: string }[]).filter(
+        (m) => m.role === 'system'
+      )
+      expect(systemMessages.some((m) => m.content.includes('Hanefî namaz metni'))).toBe(true)
+
+      fireEvent.click(screen.getByRole('button', { name: /Muhtasaru'l-Kudûrî/ }))
+      expect(onGoToBookSection).toHaveBeenCalledWith('kuduri', 1)
+    })
+
+    it('tells the user directly when nothing in the library matches, without calling the AI', async () => {
+      const aiChatStream = vi.fn()
+      vi.stubGlobal('api', {
+        listAiModels: vi.fn().mockResolvedValue([{ name: 'qwen3:14b', capabilities: ['completion'] }]),
+        aiChatStream,
+        onAiChatChunk: vi.fn(),
+        listChatHistory: vi.fn().mockResolvedValue([]),
+        addChatMessage: vi.fn(),
+        clearChatHistory: vi.fn(),
+        getAyahs: vi.fn(),
+        getTafsirsForAyah: vi.fn(),
+        searchLibraryContext: vi.fn().mockResolvedValue(null)
+      })
+      render(<AiAssistant selected={null} />)
+      await screen.findByRole('combobox', { name: 'Model seç' })
+
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Kütüphanede tüm kaynaklarda ara' }))
+      fireEvent.change(screen.getByPlaceholderText('Bir şey sorun…'), { target: { value: 'yarın hava nasıl' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Gönder' }))
+
+      expect(await screen.findByText('Kütüphanede bu soruyla ilgili bir kaynak bulamadım.')).toBeInTheDocument()
+      expect(aiChatStream).not.toHaveBeenCalled()
+    })
+  })
 })

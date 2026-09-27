@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeArabic } from '../src/main/db/arabicNormalize'
+import { normalizeArabic, toFtsMatchQuery } from '../src/main/db/arabicNormalize'
 
 describe('normalizeArabic', () => {
   it('strips diacritics and tatweel', () => {
@@ -33,5 +33,23 @@ describe('normalizeArabic', () => {
 
   it('normalizes real Qur\'an text (1:2, simple edition) to a clean, mark-free string', () => {
     expect(normalizeArabic('الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ')).toBe('الحمد لله رب العالمين')
+  })
+})
+
+describe('toFtsMatchQuery', () => {
+  it('appends a prefix-match wildcard to a plain query', () => {
+    expect(toFtsMatchQuery('بسم الله')).toBe('بسم الله*')
+  })
+
+  it('strips characters that are syntactically special to FTS5 (would otherwise throw a SqliteError)', () => {
+    // a real free-form question like "Zümer suresinin 53. ayeti" -- the bare
+    // period after "53" used to crash searchAyahs/searchHadiths/etc. outright
+    expect(toFtsMatchQuery('53. ayet')).toBe('53 ayet*')
+    expect(toFtsMatchQuery('"alıntı" (parantez): tire-li')).toBe('alıntı parantez tire li*')
+  })
+
+  it('returns an empty string when nothing safe to search is left', () => {
+    expect(toFtsMatchQuery('...')).toBe('')
+    expect(toFtsMatchQuery('')).toBe('')
   })
 })
