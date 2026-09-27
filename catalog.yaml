@@ -319,3 +319,231 @@
   tags:
     mezhep: "Hanefî"
     tur: "Fıkıh"
+
+# Aşağıdaki 17 kayıt tefsirkutuphanesi.net'ten alınan gerçek Türkçe tefsir
+# çevirileridir (2026-09-27, kullanıcı isteğiyle — yapay zekâ çevirisi
+# yerine gerçek kaynak). Site "Tüm hakları saklıdır" diyor; telif durumu
+# meal kararıyla aynı gerekçeyle (kişisel/tek kullanıcılık kullanım)
+# bilerek kabul edildi, bkz. ROADMAP.md. 10 tanesi kütüphanedeki Arapça
+# tefsirlerin doğrudan karşılığıdır (aynı mezhep/tür etiketleriyle); 7'si
+# kütüphanede henüz bulunmayan yeni tefsirlerdir.
+
+- id: tr-tefsir-celaleyn
+  title: "Celâleyn Tefsiri"
+  author: "Mahallî ve Suyûtî"
+  death_year_hijri: 911
+  language: tr
+  type: tefsir
+  origin_url: "https://tefsirkutuphanesi.net"
+  license: "telif durumu belirsiz — kişisel kullanım kararıyla eklendi (bkz. meal kararı)"
+  tefsirkutuphanesi_folder: 1
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Muhtasar"
+
+- id: tr-tefsir-beydavi
+  title: "Beydâvî Tefsiri"
+  author: "Beyzâvî"
+  death_year_hijri: 685
+  language: tr
+  type: tefsir
+  origin_url: "https://tefsirkutuphanesi.net"
+  license: "telif durumu belirsiz — kişisel kullanım kararıyla eklendi (bkz. meal kararı)"
+  tefsirkutuphanesi_folder: 2
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Dirâyet"
+
+- id: tr-tefsir-nesefi
+  title: "Nesefî / Medârik Tefsiri"
+  author: "Nesefî"
+  death_year_hijri: 710
+  language: tr
+  type: tefsir
+  origin_url: "https://tefsirkutuphanesi.net"
+  license: "telif durumu belirsiz — kişisel kullanım kararıyla eklendi (bkz. meal kararı)"
+  tefsirkutuphanesi_folder: 3
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Muhtasar"
+
+- id: tr-tefsir-kurtubi
+  title: "Kurtubî Tefsiri"
+  author: "Kurtubî"
+  death_year_hijri: 671
+  language: tr
+  type: tefsir
+  origin_url: "https://tefsirkutuphanesi.net"
+  license: "telif durumu belirsiz — kişisel kullanım kararıyla eklendi (bkz. meal kararı)"
+  tefsirkutuphanesi_folder: 4
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Fıkhî"
+
+- id: tr-tefsir-zadul-mesir
+  title: "Zâdü'l-Mesîr fî İlmi't-Tefsîr"
+  author: "İbnü'l-Cevzî"
+  death_year_hijri: 597
+  language: tr
+  type: tefsir
+  origin_url: "https://tefsirkutuphanesi.net"
+  license: "telif durumu belirsiz — kişisel kullanım kararıyla eklendi (bkz. meal kararı)"
+  tefsirkutuphanesi_folder: 5
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Rivâyet"
+
+- id: tr-tefsir-durrul-mensur
+  title: "Ed-Dürrü'l-Mensûr Tefsiri"
+  author: "Suyûtî"
+  death_year_hijri: 911
+  language: tr
+  type: tefsir
+  origin_url: "https://tefsirkutuphanesi.net"
+  license: "telif durumu belirsiz — kişisel kullanım kararıyla eklendi (bkz. meal kararı)"
+  tefsirkutuphanesi_folder: 6
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Rivâyet"
+
+- id: tr-tefsir-ebussuud
+  title: "İrşâdü'l-Akli's-Selîm (Ebüssuûd Tefsiri)"
+  author: "Ebüssuûd Efendi"
+  death_year_hijri: 982
+  language: tr
+  type: tefsir
+  origin_url: "https://tefsirkutuphanesi.net"
+  license: "telif durumu belirsiz — kişisel kullanım kararıyla eklendi (bkz. meal kararı)"
+  tefsirkutuphanesi_folder: 7
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Dirâyet"
+
+- id: tr-tefsir-fahreddin-razi
+  title: "Fahreddin Râzî Tefsiri (Mefâtîhu'l-Gayb)"
+  author: "Fahreddin er-Râzî"
+  death_year_hijri: 606
+  language: tr
+  type: tefsir
+  origin_url: "https://tefsirkutuphanesi.net"
+  license: "telif durumu belirsiz — kişisel kullanım kararıyla eklendi (bkz. meal kararı)"
+  tefsirkutuphanesi_folder: 8
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Dirâyet"
+
+- id: tr-tefsir-taberi
+  title: "Taberî Tefsiri (Câmiu'l-Beyân)"
+  author: "Taberî"
+  death_year_hijri: 310
+  language: tr
+  type: tefsir
+  origin_url: "https://tefsirkutuphanesi.net"
+  license: "telif durumu belirsiz — kişisel kullanım kararıyla eklendi (bkz. meal kararı)"
+  tefsirkutuphanesi_folder: 10
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Rivâyet"
+
+- id: tr-tefsir-ruhul-beyan
+  title: "Muhtasar Rûhu'l-Beyân (Tenvîru'l-Ezhân)"
+  author: "İsmâil Hakkı Bursevî (İhtisar: Muhammed Ali Sâbûnî)"
+  death_year_hijri: 1137
+  language: tr
+  type: tefsir
+  origin_url: "https://tefsirkutuphanesi.net"
+  license: "telif durumu belirsiz — kişisel kullanım kararıyla eklendi (bkz. meal kararı)"
+  tefsirkutuphanesi_folder: 11
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "İşârî/Sûfî"
+
+- id: tr-tefsir-elmalili-orijinal
+  title: "Hak Dini Kur'ân Dili (Orijinal)"
+  author: "Elmalılı Muhammed Hamdi Yazır"
+  death_year_hijri: 1361
+  language: tr
+  type: tefsir
+  origin_url: "https://tefsirkutuphanesi.net"
+  license: "telif durumu belirsiz — kişisel kullanım kararıyla eklendi (bkz. meal kararı)"
+  tefsirkutuphanesi_folder: 12
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Dirâyet"
+
+- id: tr-tefsir-elmalili-sade
+  title: "Hak Dini Kur'ân Dili (Sadeleştirilmiş)"
+  author: "Elmalılı Muhammed Hamdi Yazır"
+  death_year_hijri: 1361
+  language: tr
+  type: tefsir
+  origin_url: "https://tefsirkutuphanesi.net"
+  license: "telif durumu belirsiz — kişisel kullanım kararıyla eklendi (bkz. meal kararı)"
+  tefsirkutuphanesi_folder: 13
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Dirâyet"
+
+- id: tr-tefsir-besair
+  title: "Besâiru'l-Kur'ân"
+  author: null
+  language: tr
+  type: tefsir
+  origin_url: "https://tefsirkutuphanesi.net"
+  license: "telif durumu belirsiz — kişisel kullanım kararıyla eklendi (bkz. meal kararı)"
+  tefsirkutuphanesi_folder: 14
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Dirâyet"
+
+- id: tr-tefsir-ibn-kesir
+  title: "İbn Kesîr Tefsiri (Tefsîru'l-Kur'âni'l-Azîm)"
+  author: "İbn Kesîr"
+  death_year_hijri: 774
+  language: tr
+  type: tefsir
+  origin_url: "https://tefsirkutuphanesi.net"
+  license: "telif durumu belirsiz — kişisel kullanım kararıyla eklendi (bkz. meal kararı)"
+  tefsirkutuphanesi_folder: 15
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Rivâyet"
+
+- id: tr-tefsir-fizilal
+  title: "Fî Zılâli'l-Kur'ân"
+  author: "Seyyid Kutub"
+  death_year_hijri: 1387
+  language: tr
+  type: tefsir
+  origin_url: "https://tefsirkutuphanesi.net"
+  license: "telif durumu belirsiz — kişisel kullanım kararıyla eklendi (bkz. meal kararı)"
+  tefsirkutuphanesi_folder: 16
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Dirâyet"
+
+- id: tr-tefsir-tefhim
+  title: "Tefhîmü'l-Kur'an"
+  author: "Ebü'l-A'lâ el-Mevdûdî"
+  death_year_hijri: 1399
+  language: tr
+  type: tefsir
+  origin_url: "https://tefsirkutuphanesi.net"
+  license: "telif durumu belirsiz — kişisel kullanım kararıyla eklendi (bkz. meal kararı)"
+  tefsirkutuphanesi_folder: 17
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Dirâyet"
+
+- id: tr-tefsir-kessaf
+  title: "Keşşâf Tefsiri"
+  author: "Zemahşerî"
+  death_year_hijri: 538
+  language: tr
+  type: tefsir
+  origin_url: "https://tefsirkutuphanesi.net"
+  license: "telif durumu belirsiz — kişisel kullanım kararıyla eklendi (bkz. meal kararı)"
+  tefsirkutuphanesi_folder: 18
+  tags:
+    mezhep: "Mu'tezile"
+    tur: "Dirâyet"

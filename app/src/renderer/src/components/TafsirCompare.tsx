@@ -227,17 +227,24 @@ export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): Re
           <article key={t.source_id} className="border-t-2 border-stone-300 pt-3">
             <div className="mb-2 flex items-center justify-between gap-3">
               <h3 className="text-xs font-semibold tracking-wider text-rubric-700 uppercase">
+                {t.language === 'tr' ? (
+                  <span className="mr-1.5 rounded-sm bg-rubric-700 px-1 py-0.5 text-[10px] text-mushaf-100 normal-case">
+                    TR
+                  </span>
+                ) : null}
                 {t.title}
                 {t.author ? <span className="font-normal text-stone-500 normal-case"> — {t.author}</span> : null}
               </h3>
-              <button
-                type="button"
-                onClick={() => translateToTurkish(t)}
-                disabled={translatingId !== null}
-                className="shrink-0 text-xs normal-case text-rubric-700 hover:underline disabled:opacity-40"
-              >
-                {translatingId === t.source_id ? 'Çevriliyor…' : 'Türkçeye Çevir (yapay zekâ)'}
-              </button>
+              {t.language === 'tr' ? null : (
+                <button
+                  type="button"
+                  onClick={() => translateToTurkish(t)}
+                  disabled={translatingId !== null}
+                  className="shrink-0 text-xs normal-case text-rubric-700 hover:underline disabled:opacity-40"
+                >
+                  {translatingId === t.source_id ? 'Çevriliyor…' : 'Türkçeye Çevir (yapay zekâ)'}
+                </button>
+              )}
             </div>
             <div className={translations[t.source_id] !== undefined ? 'grid gap-5 lg:grid-cols-2' : ''}>
             {translations[t.source_id] !== undefined ? (
@@ -254,13 +261,17 @@ export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): Re
             {translateErrors[t.source_id] ? (
               <p className="mb-3 text-xs text-red-700">Hata: {translateErrors[t.source_id]}</p>
             ) : null}
-            <p
-              dir="rtl"
-              className="max-w-prose whitespace-pre-line text-right font-arabic leading-[1.95] text-stone-800"
-              style={{ fontSize: 'calc(1.2rem * var(--arabic-scale, 1.2))' }}
-            >
-              {t.text}
-            </p>
+            {t.language === 'tr' ? (
+              <p className="max-w-prose whitespace-pre-line text-sm leading-6 text-stone-800">{t.text}</p>
+            ) : (
+              <p
+                dir="rtl"
+                className="max-w-prose whitespace-pre-line text-right font-arabic leading-[1.95] text-stone-800"
+                style={{ fontSize: 'calc(1.2rem * var(--arabic-scale, 1.2))' }}
+              >
+                {t.text}
+              </p>
+            )}
             </div>
           </article>
         ))}

@@ -32,14 +32,14 @@ describe('TafsirCompare', () => {
           title: "Câmiu'l-Beyân",
           author: 'Taberî',
           text: 'Taberî tefsiri metni',
-          mezhep: 'Ehl-i Sünnet'
+          mezhep: 'Ehl-i Sünnet', language: 'ar'
         },
         {
           source_id: 'ibnkathir',
           title: "Tefsîru'l-Kur'âni'l-Azîm",
           author: 'İbn Kesîr',
           text: 'İbn Kesîr tefsiri metni',
-          mezhep: 'Ehl-i Sünnet'
+          mezhep: 'Ehl-i Sünnet', language: 'ar'
         }
       ])
     })
@@ -60,10 +60,31 @@ describe('TafsirCompare', () => {
     )
   })
 
+  it('renders a Turkish tafsir with a TR badge, LTR text, and no AI-translate button', async () => {
+    vi.stubGlobal('api', {
+      getTafsirsForAyah: vi.fn().mockResolvedValue([
+        {
+          source_id: 'tr-tefsir-celaleyn',
+          title: 'Celâleyn Tefsiri',
+          author: 'Celâlü’d-dîn el-Mahallî, Celâlü’d-dîn es-Suyûtî',
+          text: 'Rahmân ve Rahîm olan Allah’ın ismiyle.',
+          mezhep: 'Ehl-i Sünnet',
+          language: 'tr'
+        }
+      ])
+    })
+    render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
+    const text = await screen.findByText('Rahmân ve Rahîm olan Allah’ın ismiyle.')
+    expect(text).toBeInTheDocument()
+    expect(text).not.toHaveAttribute('dir', 'rtl')
+    expect(screen.getByText('TR')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Türkçeye Çevir (yapay zekâ)' })).not.toBeInTheDocument()
+  })
+
   it('shows imported meals and lets the reader hide one without hiding the others', async () => {
     vi.stubGlobal('api', {
       getTafsirsForAyah: vi.fn().mockResolvedValue([
-        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî tefsiri metni', mezhep: null }
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî tefsiri metni', mezhep: null , language: 'ar'}
       ]),
       getMealsForAyah: vi.fn().mockResolvedValue([
         {
@@ -98,14 +119,14 @@ describe('TafsirCompare', () => {
           title: "Câmiu'l-Beyân",
           author: 'Taberî',
           text: 'Taberî tefsiri metni',
-          mezhep: 'Ehl-i Sünnet'
+          mezhep: 'Ehl-i Sünnet', language: 'ar'
         },
         {
           source_id: 'zamakhshari',
           title: 'el-Keşşâf',
           author: 'Zemahşerî',
           text: 'Zemahşerî tefsiri metni',
-          mezhep: "Mu'tezile"
+          mezhep: "Mu'tezile", language: 'ar'
         }
       ])
     })
@@ -122,8 +143,8 @@ describe('TafsirCompare', () => {
   it('builds an AI summarize prompt from the visible tafsirs, respecting the mezhep filter', async () => {
     vi.stubGlobal('api', {
       getTafsirsForAyah: vi.fn().mockResolvedValue([
-        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: 'Ehl-i Sünnet' },
-        { source_id: 'zamakhshari', title: 'el-Keşşâf', author: 'Zemahşerî', text: 'Zemahşerî metni', mezhep: "Mu'tezile" }
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: 'Ehl-i Sünnet' , language: 'ar'},
+        { source_id: 'zamakhshari', title: 'el-Keşşâf', author: 'Zemahşerî', text: 'Zemahşerî metni', mezhep: "Mu'tezile" , language: 'ar'}
       ])
     })
     const onSummarize = vi.fn()
@@ -143,7 +164,7 @@ describe('TafsirCompare', () => {
     const { aiChatStream, onAiChatChunk } = streamingChatMock('Taberî metninin Türkçe çevirisi.')
     vi.stubGlobal('api', {
       getTafsirsForAyah: vi.fn().mockResolvedValue([
-        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: null }
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: null , language: 'ar'}
       ]),
       listAiModels: vi.fn().mockResolvedValue([{ name: 'qwen3:14b', capabilities: ['completion'] }]),
       aiChatStream,
@@ -163,7 +184,7 @@ describe('TafsirCompare', () => {
   it('shows a graceful error when translation fails (e.g. Ollama not running)', async () => {
     vi.stubGlobal('api', {
       getTafsirsForAyah: vi.fn().mockResolvedValue([
-        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: null }
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: null , language: 'ar'}
       ]),
       listAiModels: vi.fn().mockRejectedValue(new Error('fetch failed')),
       aiChatStream: vi.fn(),
@@ -187,8 +208,8 @@ describe('TafsirCompare', () => {
     )
     vi.stubGlobal('api', {
       getTafsirsForAyah: vi.fn().mockResolvedValue([
-        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: null },
-        { source_id: 'ibnkathir', title: "Tefsîru'l-Kur'âni'l-Azîm", author: 'İbn Kesîr', text: 'İbn Kesîr metni', mezhep: null }
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: null , language: 'ar'},
+        { source_id: 'ibnkathir', title: "Tefsîru'l-Kur'âni'l-Azîm", author: 'İbn Kesîr', text: 'İbn Kesîr metni', mezhep: null , language: 'ar'}
       ]),
       listAiModels: vi.fn().mockResolvedValue([{ name: 'qwen3:14b', capabilities: ['completion'] }]),
       aiChatStream,
@@ -211,7 +232,7 @@ describe('TafsirCompare', () => {
     const { aiChatStream, onAiChatChunk } = streamingChatMock('çeviri metni')
     vi.stubGlobal('api', {
       getTafsirsForAyah: vi.fn().mockResolvedValue([
-        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: null }
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: null , language: 'ar'}
       ]),
       listAiModels: vi.fn().mockResolvedValue([{ name: 'qwen3:14b', capabilities: ['completion'] }]),
       aiChatStream,

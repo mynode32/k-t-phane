@@ -301,3 +301,35 @@
 - [ ] Bir veri kalitesi hatası bulundu ve düzeltildi: `download_meals.py` GitHub aynasının kendi `source`/
       `license` alanlarını (ör. Elmalılı için gerçek "Public domain" notu) kontrol etmeden genel bir "doğrulanmalı"
       notuyla eziyordu; artık önce kaynağın kendi alanlarına bakıyor.
+
+## Gerçek Türkçe tefsir çevirileri — tefsirkutuphanesi.net (2026-09-27, kullanıcı isteğiyle)
+- [~] **Yapay zekâ çevirisi yerine gerçek kaynak:** kullanıcı "çeviri kısmında sıkıntılar var, Türkçe kaynak
+      bulabilirsek daha iyi olur" dedi ve tefsirkutuphanesi.net'i gösterdi. Site 17 Türkçe tefsir/meal içeriyor;
+      10 tanesi kütüphanedeki Arapça tefsirlerin birebir karşılığı (Celâleyn, Beyzâvî, Nesefî, Kurtubî,
+      Dürrü'l-Mensûr, Ebüssuûd, Fahreddin Râzî, Taberî, İbn Kesîr, Keşşâf), 7'si yeni (Zâdü'l-Mesîr, Muhtasar
+      Rûhu'l-Beyân, Elmalılı orijinal+sadeleştirilmiş, Besâiru'l-Kur'an, Fî Zılâli'l-Kur'an, Tefhimü'l-Kur'an).
+- [x] **Site yapısı çözüldü:** eski, session tabanlı bir PHP uygulaması (changesession.php + gettext.php,
+      sadece AJAX) ama her ayetin tefsiri, oturum/çerez gerektirmeyen sabit bir statik dosya olarak da
+      sunuluyor: `/Kitaplar/Tefsir/{folder:02d}/{surah:03d}/{ayah:03d}.htm`. `folder`, menüdeki sıralamayla
+      birebir aynı değil (folder 09'da boşluk var, book id 9-17 bu yüzden +1 kaymış) — her kitap gerçek
+      `changesession.php` isteğiyle tek tek doğrulandı (bkz. `download_tefsirkutuphanesi.py`'nin BOOKS listesi).
+      `robots.txt` tüm taramaya izin veriyor (`Disallow:` boş).
+- [x] **Aynı kodlama hatası riski burada da vardı, önceden kontrol edildi:** sunucu yine charset bildirmiyor
+      (import_lugat.py'deki hatayla aynı sınıf), ama elle doğrulandı: bazı kitaplar (Celâleyn, Elmalılı, Fizilal)
+      ham UTF-8 bayt kullanıyor, bazıları (Keşşâf) salt ASCII + HTML varlıkları (`&acirc;` gibi) kullanıyor —
+      `clean_text()` ikisini de güvenle ele alıyor (utf-8 decode + html.unescape, entity yoksa unescape no-op).
+- [x] `download_tefsirkutuphanesi.py` (önbellekli, devam ettirilebilir indirici, sayfa başına gecikmeli) ve
+      `import_tafsirkutuphanesi.py` (tefsir.db'ye aktarır) yazıldı, testler geçti (10 yeni test).
+- [x] `TafsirEntry`'ye `language` alanı eklendi (`getTafsirsForAyah` artık `s.language` de döndürüyor);
+      TafsirCompare ekranında Türkçe kaynaklar küçük bir "TR" rozetiyle, soldan sağa ve normal fontla gösteriliyor,
+      "Türkçeye Çevir (yapay zekâ)" düğmesi zaten Türkçe olan kaynaklarda gizleniyor.
+- [~] **Devam ediyor:** 17 kitap teker teker indirilip içe aktarılıyor (kitap başına ~6236 sayfa, kütüphaneye
+      nazik davranmak için sayfa başı gecikmeyle ~15-20 dakika/kitap sürüyor). İlk kitap (Celâleyn) pilot olarak
+      indirilip doğrulandıktan sonra kalan 16'sı sırayla yapılacak.
+- [ ] **Bilinen veri kalitesi notu:** Keşşâf gibi bazı kaynakların ham metninde satır sonu tirelemesi kalmış
+      görünüyor (ör. "oku- nan" = "okunan") — kaynağın kendi PDF/dijitalleştirme kalıntısı, "orijinali bozma"
+      kuralı gereği elle düzeltilmedi.
+- [ ] Besâiru'l-Kur'an'ın müellifi sitenin kendi sayfasında net görünmüyor; `author: null` olarak bırakıldı,
+      uydurulmadı — doğrulanırsa güncellenmeli.
+- [ ] Telif durumu meal kararıyla aynı: site "Tüm hakları saklıdır" diyor, kişisel kullanım kararıyla eklendi;
+      dağıtım söz konusu olursa yeniden değerlendirilmeli.

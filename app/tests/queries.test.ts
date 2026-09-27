@@ -205,7 +205,8 @@ describe('queries', () => {
         title: 'İbn Kesîr',
         author: 'İbn Kesîr',
         text: 'Besmele tefsiri',
-        mezhep: 'Ehl-i Sünnet'
+        mezhep: 'Ehl-i Sünnet',
+        language: 'ar'
       }
     ])
   })

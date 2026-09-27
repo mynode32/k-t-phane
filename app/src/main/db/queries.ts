@@ -52,6 +52,7 @@ export interface TafsirEntry {
   author: string | null
   text: string
   mezhep: string | null
+  language: string
 }
 
 export function listSurahs(dbs: Databases): Surah[] {
@@ -69,7 +70,7 @@ export function getAyahs(dbs: Databases, surah: number): Ayah[] {
 export function getTafsirsForAyah(dbs: Databases, surah: number, ayah: number): TafsirEntry[] {
   return dbs.tefsir
     .prepare(
-      `SELECT t.source_id AS source_id, s.title AS title, s.author AS author, t.text AS text,
+      `SELECT t.source_id AS source_id, s.title AS title, s.author AS author, t.text AS text, s.language AS language,
               (SELECT tg.name FROM catalog.source_tags st
                JOIN catalog.tags tg ON tg.id = st.tag_id
                WHERE st.source_id = s.id AND tg.group_name = 'mezhep'
@@ -77,7 +78,7 @@ export function getTafsirsForAyah(dbs: Databases, surah: number, ayah: number): 
        FROM tafsir_entries t
        JOIN catalog.sources s ON s.id = t.source_id
        WHERE t.surah = ? AND ? BETWEEN t.ayah_from AND t.ayah_to
-       ORDER BY s.title`
+       ORDER BY s.language, s.title`
     )
     .all(surah, ayah) as TafsirEntry[]
 }
