@@ -9,13 +9,17 @@ import {
   getHadithSections,
   getReadingProgress,
   getTafsirsForAyah,
+  getWirdForDay,
+  getWirdLog,
   getWordInfo,
   isLibraryEmpty,
   listHadithBooks,
   listSurahs,
+  listWirdTexts,
   searchAyahs,
   searchByRoot,
-  setReadingProgress
+  setReadingProgress,
+  setWirdDone
 } from './db/queries'
 
 function createWindow(): void {
@@ -76,6 +80,12 @@ app.whenReady().then(() => {
     getWordInfo(dbs, surah, ayah, wordPosition)
   )
   ipcMain.handle('lugat:search-by-root', (_e, root: string) => searchByRoot(dbs, root))
+  ipcMain.handle('zikir:list-wirds', () => listWirdTexts(dbs))
+  ipcMain.handle('zikir:get-for-day', (_e, dayOfWeek: number) => getWirdForDay(dbs, dayOfWeek))
+  ipcMain.handle('zikir:get-log', (_e, date: string) => getWirdLog(dbs, date))
+  ipcMain.handle('zikir:set-done', (_e, date: string, wirdId: string, done: boolean) =>
+    setWirdDone(dbs, date, wirdId, done)
+  )
 
   createWindow()
   app.on('activate', () => {

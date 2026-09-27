@@ -70,6 +70,18 @@
 - [ ] Aynı yöntem hadis şerhleri, fıkıh ve diğer ilimler için de uygulanabilir (spec'in dediği gibi) ama henüz
       sadece tefsir için çalıştırıldı.
 
+## Faz 6 — Zikir ve Evrâd (2026-09-27)
+- [x] Delâilü'l-Hayrât'ın 8 hizbinin tamamı (haftanın 7 gününe + ek 8. hizbe göre) içe aktarıldı — sadece Arapça
+      metin (kaynaktaki FR/EN/ID/FA/TR çevirileri, telif durumu belirsiz olduğu için alınmadı — projenin
+      "modern çeviri gömülmez" kuralıyla tutarlı).
+- [x] "Bugünün virdi" ekranı: uygulama açık gün hangisiyse o günün hizbini otomatik gösteriyor (spec §2.7).
+- [x] Günlük "okudum" işaretleme, user.db'de tarihe göre kayıtlı (wird_log tablosu).
+- [x] Zikir sayacı (tesbih) — say/sıfırla, oturum içi (kaydedilmiyor, kalıcı sayaç istenirse eklenebilir).
+- [ ] Takvim görünümü (hangi gün ne okundu) henüz yok, sadece bugünün durumu gösteriliyor.
+- [ ] Cevşenü'l-Kebîr, Hizbü'l-Bahr, Evrâd-ı Fethiyye, Evrâd-ı Bahâiyye, el-Hizbü'l-A'zam gibi diğer virdler
+      henüz eklenmedi — Delâil dışında temiz/yapılandırılmış kaynak bulunamadı, ayrı araştırma gerekiyor.
+- [ ] Tam ekran okuma modu / gece modu henüz yok (spec §2.7, genel tema sistemiyle birlikte Faz 9'da gelecek).
+
 ## Faz 9 (not yet started) — carried over from Faz 1
 - [ ] Replace the placeholder app icon with real artwork.
 - [ ] Kur'an metni gösterim kaynağını değerlendir: `ara-quranuthmanihaf` (fawazahmed0/quran-api) 1735 ayette

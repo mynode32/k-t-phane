@@ -11,13 +11,17 @@ import {
   getHadithSections,
   getReadingProgress,
   getTafsirsForAyah,
+  getWirdForDay,
+  getWirdLog,
   getWordInfo,
   isLibraryEmpty,
   listHadithBooks,
   listSurahs,
+  listWirdTexts,
   searchAyahs,
   searchByRoot,
   setReadingProgress,
+  setWirdDone,
   type Databases
 } from '../src/main/db/queries'
 
@@ -33,6 +37,7 @@ function buildDbs(): Databases {
   const tefsir = new Database(join(dir, 'tefsir.db'))
   const hadis = new Database(join(dir, 'hadis.db'))
   const lugat = new Database(join(dir, 'lugat.db'))
+  const zikir = new Database(join(dir, 'zikir.db'))
   const user = new Database(join(dir, 'user.db'))
 
   runMigrations(catalog, join(MIGRATIONS_ROOT, 'catalog'))
@@ -40,6 +45,7 @@ function buildDbs(): Databases {
   runMigrations(tefsir, join(MIGRATIONS_ROOT, 'tefsir'))
   runMigrations(hadis, join(MIGRATIONS_ROOT, 'hadis'))
   runMigrations(lugat, join(MIGRATIONS_ROOT, 'lugat'))
+  runMigrations(zikir, join(MIGRATIONS_ROOT, 'zikir'))
   runMigrations(user, join(MIGRATIONS_ROOT, 'user'))
 
   quran.exec(`INSERT INTO surahs VALUES (1, 'سُورَةُ ٱلْفَاتِحَةِ', 'Fatiha', 2, 'Mekki')`)
@@ -89,7 +95,13 @@ function buildDbs(): Databases {
      (1, 1, 2, 'ٱللَّهِ', 'Allah', 'al-lahi')`
   )
 
-  return { catalog, quran, tefsir, hadis, lugat, user }
+  zikir.exec(
+    `INSERT INTO wird_texts (id, title, collection, day_of_week, ordering, text_ar) VALUES
+     ('dalail-hizb-1', 'Hizb 1', 'dalail-khayrat', 1, 1, 'بِسْمِ اللَّهِ'),
+     ('dalail-hizb-2', 'Hizb 2', 'dalail-khayrat', 2, 2, 'الرَّحْمَٰنِ')`
+  )
+
+  return { catalog, quran, tefsir, hadis, lugat, zikir, user }
 }
 
 describe('queries', () => {
@@ -167,6 +179,7 @@ describe('queries', () => {
       tefsir: rebuiltTefsir,
       hadis: rebuiltHadis,
       lugat: dbs.lugat,
+      zikir: dbs.zikir,
       user: reopenedUser
     }
     expect(isLibraryEmpty(rebuilt)).toBe(true) // content really was wiped
@@ -210,6 +223,22 @@ describe('queries', () => {
   it('finds every Qur\'an occurrence of a given root', () => {
     expect(searchByRoot(dbs, 'أله')).toEqual([{ surah: 1, ayah: 1, word_position: 2, text_ar: 'ٱللَّهِ' }])
     expect(searchByRoot(dbs, 'xyz')).toEqual([])
+  })
+
+  it('lists all wird texts and filters by day of week', () => {
+    expect(listWirdTexts(dbs).map((w) => w.id)).toEqual(['dalail-hizb-1', 'dalail-hizb-2'])
+    expect(getWirdForDay(dbs, 1)).toEqual([
+      { id: 'dalail-hizb-1', title: 'Hizb 1', collection: 'dalail-khayrat', day_of_week: 1, ordering: 1, text_ar: 'بِسْمِ اللَّهِ' }
+    ])
+    expect(getWirdForDay(dbs, 3)).toEqual([])
+  })
+
+  it('tracks which wirds were read on a given date, in user.db', () => {
+    expect(getWirdLog(dbs, '2026-09-27')).toEqual({})
+    setWirdDone(dbs, '2026-09-27', 'dalail-hizb-1', true)
+    expect(getWirdLog(dbs, '2026-09-27')).toEqual({ 'dalail-hizb-1': true })
+    setWirdDone(dbs, '2026-09-27', 'dalail-hizb-1', false)
+    expect(getWirdLog(dbs, '2026-09-27')).toEqual({ 'dalail-hizb-1': false })
   })
 
   it('reports the library as empty until surahs are imported', () => {

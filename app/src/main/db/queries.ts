@@ -7,6 +7,7 @@ export interface Databases {
   tefsir: Database.Database
   hadis: Database.Database
   lugat: Database.Database
+  zikir: Database.Database
   user: Database.Database
 }
 
@@ -183,6 +184,46 @@ export function searchByRoot(dbs: Databases, root: string): RootOccurrence[] {
        WHERE root = ? ORDER BY surah, ayah, word_position LIMIT 200`
     )
     .all(root) as RootOccurrence[]
+}
+
+export interface WirdText {
+  id: string
+  title: string
+  collection: string
+  day_of_week: number | null
+  ordering: number
+  text_ar: string
+}
+
+export function listWirdTexts(dbs: Databases): WirdText[] {
+  return dbs.zikir
+    .prepare('SELECT id, title, collection, day_of_week, ordering, text_ar FROM wird_texts ORDER BY ordering')
+    .all() as WirdText[]
+}
+
+export function getWirdForDay(dbs: Databases, dayOfWeek: number): WirdText[] {
+  return dbs.zikir
+    .prepare(
+      'SELECT id, title, collection, day_of_week, ordering, text_ar FROM wird_texts WHERE day_of_week = ? ORDER BY ordering'
+    )
+    .all(dayOfWeek) as WirdText[]
+}
+
+export function getWirdLog(dbs: Databases, date: string): Record<string, boolean> {
+  const rows = dbs.user.prepare('SELECT wird_id, done FROM wird_log WHERE date = ?').all(date) as {
+    wird_id: string
+    done: number
+  }[]
+  return Object.fromEntries(rows.map((r) => [r.wird_id, r.done === 1]))
+}
+
+export function setWirdDone(dbs: Databases, date: string, wirdId: string, done: boolean): void {
+  dbs.user
+    .prepare(
+      `INSERT INTO wird_log (date, wird_id, done) VALUES (?, ?, ?)
+       ON CONFLICT(date, wird_id) DO UPDATE SET done = excluded.done`
+    )
+    .run(date, wirdId, done ? 1 : 0)
 }
 
 export function isLibraryEmpty(dbs: Databases): boolean {
