@@ -17,8 +17,10 @@ def load_catalog() -> list[dict]:
     with open(CATALOG_PATH, encoding="utf-8") as f:
         entries = yaml.safe_load(f) or []
     # catalog.yaml also holds Faz 7's non-ayah-based "kitap" entries
-    # (imported separately by import_book.py), which have no source_slug.
-    return [e for e in entries if e.get("type") == "tefsir"]
+    # (imported separately by import_book.py) and Faz 5's OpenITI-sourced
+    # tefsirs (imported separately by import_tafsir_openiti.py) — neither
+    # has a source_slug, which only this importer's tafsir_api entries use.
+    return [e for e in entries if e.get("type") == "tefsir" and "source_slug" in e]
 
 
 def fetch_surah(slug: str, surah: int) -> list[tuple[int, str]]:
@@ -66,12 +68,12 @@ def import_source(catalog_conn, tefsir_conn, entry: dict) -> int:
     for surah in range(1, SURAH_COUNT + 1):
         for ayah, text in fetch_surah(entry["source_slug"], surah):
             tefsir_conn.execute(
-                """INSERT OR REPLACE INTO tafsir_entries (source_id, surah, ayah, text)
-                   VALUES (?, ?, ?, ?)""",
-                (entry["id"], surah, ayah, text),
+                """INSERT OR REPLACE INTO tafsir_entries (source_id, surah, ayah_from, ayah_to, text)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (entry["id"], surah, ayah, ayah, text),
             )
             tefsir_conn.execute(
-                """INSERT INTO tafsir_entries_fts (source_id, surah, ayah, text_normalized)
+                """INSERT INTO tafsir_entries_fts (source_id, surah, ayah_from, text_normalized)
                    VALUES (?, ?, ?, ?)""",
                 (entry["id"], surah, ayah, normalize_arabic(text)),
             )

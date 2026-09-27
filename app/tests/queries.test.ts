@@ -95,10 +95,10 @@ function buildDbs(): Databases {
   catalog.exec(`INSERT INTO tags (id, group_name, name) VALUES (1, 'mezhep', 'Ehl-i Sünnet')`)
   catalog.exec(`INSERT INTO source_tags (source_id, tag_id) VALUES ('ibnkathir', 1)`)
   tefsir.exec(
-    `INSERT INTO tafsir_entries (source_id, surah, ayah, text) VALUES ('ibnkathir', 1, 1, 'Besmele tefsiri')`
+    `INSERT INTO tafsir_entries (source_id, surah, ayah_from, ayah_to, text) VALUES ('ibnkathir', 1, 1, 1, 'Besmele tefsiri')`
   )
   tefsir.exec(
-    `INSERT INTO tafsir_entries_fts (source_id, surah, ayah, text_normalized) VALUES ('ibnkathir', 1, 1, 'Besmele tefsiri')`
+    `INSERT INTO tafsir_entries_fts (source_id, surah, ayah_from, text_normalized) VALUES ('ibnkathir', 1, 1, 'Besmele tefsiri')`
   )
   attachCatalog(tefsir, catalog.name)
 
@@ -199,6 +199,18 @@ describe('queries', () => {
 
   it('returns an empty array when no source has a tafsir for that ayah', () => {
     expect(getTafsirsForAyah(dbs, 1, 2)).toEqual([])
+  })
+
+  it('returns a tafsir entry that spans a range of ayahs, for any ayah inside it (Faz 5 rivayet tefsirs)', () => {
+    dbs.tefsir.exec(
+      `INSERT INTO tafsir_entries (source_id, surah, ayah_from, ayah_to, text)
+       VALUES ('ibnkathir', 2, 8, 15, 'Münafıklar hakkında birleşik rivayet')`
+    )
+    expect(getTafsirsForAyah(dbs, 2, 8)).toMatchObject([{ text: 'Münafıklar hakkında birleşik rivayet' }])
+    expect(getTafsirsForAyah(dbs, 2, 12)).toMatchObject([{ text: 'Münafıklar hakkında birleşik rivayet' }])
+    expect(getTafsirsForAyah(dbs, 2, 15)).toMatchObject([{ text: 'Münafıklar hakkında birleşik rivayet' }])
+    expect(getTafsirsForAyah(dbs, 2, 16)).toEqual([])
+    expect(getTafsirsForAyah(dbs, 2, 7)).toEqual([])
   })
 
   it('finds ayahs via normalized full-text search regardless of diacritics', () => {

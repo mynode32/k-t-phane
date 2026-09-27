@@ -257,3 +257,15 @@
   tags:
     mezhep: "Hanbelî"
     tur: "Fıkıh"
+
+- id: tafsir-al-qummi
+  title: "Tefsîru'l-Kummî"
+  author: "Ali b. İbrahim el-Kummî"
+  death_year_hijri: 329
+  language: ar
+  type: tefsir
+  origin_url: "https://raw.githubusercontent.com/OpenITI/0350AH/master/data/0329IbnIbrahimQummi/0329IbnIbrahimQummi.Tafsir/0329IbnIbrahimQummi.Tafsir.Tafsir04038-ara1"
+  license: "serbest (klasik Arapça metin, OpenITI/altafsir.com dijitalleştirmesi)"
+  tags:
+    mezhep: "Şîa (İmâmiyye)"
+    tur: "Rivâyet"

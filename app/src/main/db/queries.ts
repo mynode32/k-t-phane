@@ -57,7 +57,7 @@ export function getTafsirsForAyah(dbs: Databases, surah: number, ayah: number): 
                LIMIT 1) AS mezhep
        FROM tafsir_entries t
        JOIN catalog.sources s ON s.id = t.source_id
-       WHERE t.surah = ? AND t.ayah = ?
+       WHERE t.surah = ? AND ? BETWEEN t.ayah_from AND t.ayah_to
        ORDER BY s.title`
     )
     .all(surah, ayah) as TafsirEntry[]
@@ -76,9 +76,9 @@ export function searchTafsirs(dbs: Databases, query: string): TafsirSearchResult
   if (!normalized) return []
   return dbs.tefsir
     .prepare(
-      `SELECT t.source_id AS source_id, s.title AS source_title, t.surah AS surah, t.ayah AS ayah, t.text AS text
+      `SELECT t.source_id AS source_id, s.title AS source_title, t.surah AS surah, t.ayah_from AS ayah, t.text AS text
        FROM tafsir_entries_fts f
-       JOIN tafsir_entries t ON t.source_id = f.source_id AND t.surah = f.surah AND t.ayah = f.ayah
+       JOIN tafsir_entries t ON t.source_id = f.source_id AND t.surah = f.surah AND t.ayah_from = f.ayah_from
        JOIN catalog.sources s ON s.id = t.source_id
        WHERE f.text_normalized MATCH ? LIMIT 30`
     )

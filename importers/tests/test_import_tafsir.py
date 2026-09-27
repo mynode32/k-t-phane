@@ -73,7 +73,7 @@ def test_import_source_writes_sources_tags_and_entries(isolated_repo, monkeypatc
     assert ("mezhep", "Ehl-i Sünnet") in tag_row
 
     entry_row = tefsir_conn.execute(
-        "SELECT text FROM tafsir_entries WHERE source_id = 'test-tafsir' AND surah = 1 AND ayah = 2"
+        "SELECT text FROM tafsir_entries WHERE source_id = 'test-tafsir' AND surah = 1 AND ayah_from = 2"
     ).fetchone()
     assert entry_row == ("ayet 2 tefsiri",)
 
@@ -100,12 +100,12 @@ def test_import_source_normalizes_text_for_fts_search(isolated_repo, monkeypatch
     it.import_source(catalog_conn, tefsir_conn, entry)
 
     row = tefsir_conn.execute(
-        "SELECT text_normalized FROM tafsir_entries_fts WHERE source_id = 'test-tafsir' AND ayah = 1"
+        "SELECT text_normalized FROM tafsir_entries_fts WHERE source_id = 'test-tafsir' AND ayah_from = 1"
     ).fetchone()
     assert row == ("بسم الله الرحمن",)
 
     match = tefsir_conn.execute(
-        "SELECT ayah FROM tafsir_entries_fts WHERE text_normalized MATCH 'الرحمن'"
+        "SELECT ayah_from FROM tafsir_entries_fts WHERE text_normalized MATCH 'الرحمن'"
     ).fetchone()
     assert match == (1,)
 
@@ -135,12 +135,12 @@ def test_import_source_uses_each_entrys_own_ayah_number_not_position(isolated_re
     it.import_source(catalog_conn, tefsir_conn, entry)
 
     row_2 = tefsir_conn.execute(
-        "SELECT text FROM tafsir_entries WHERE source_id = 'test-tafsir' AND surah = 1 AND ayah = 2"
+        "SELECT text FROM tafsir_entries WHERE source_id = 'test-tafsir' AND surah = 1 AND ayah_from = 2"
     ).fetchone()
     assert row_2 is None
 
     row_3 = tefsir_conn.execute(
-        "SELECT text FROM tafsir_entries WHERE source_id = 'test-tafsir' AND surah = 1 AND ayah = 3"
+        "SELECT text FROM tafsir_entries WHERE source_id = 'test-tafsir' AND surah = 1 AND ayah_from = 3"
     ).fetchone()
     assert row_3 == ("tefsir of ayah 3",)
 
@@ -165,6 +165,6 @@ def test_reimporting_a_source_clears_stale_rows_from_a_previous_run(isolated_rep
     it.import_source(catalog_conn, tefsir_conn, entry)
 
     remaining = tefsir_conn.execute(
-        "SELECT ayah, text FROM tafsir_entries WHERE source_id = 'test-tafsir' ORDER BY ayah"
+        "SELECT ayah_from, text FROM tafsir_entries WHERE source_id = 'test-tafsir' ORDER BY ayah_from"
     ).fetchall()
     assert remaining == [(1, "new")]

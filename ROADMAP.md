@@ -19,8 +19,8 @@
 - [x] Mezhep etiketine göre filtre: karşılaştırma ekranında birden fazla mezhep varsa checkbox'larla gizle/göster.
 - [x] Kur'an içinde tam metin arama ekranı (okuma ekranının üstünde arama kutusu; sonuca tıklayınca o ayete gider).
 - [x] Tefsir metinlerinde tam metin arama: Genel Arama ekranına eklendi (bkz. Faz 9 notu, 2026-09-27).
-- [ ] Şîa, İbâdiyye gibi mezheplerin ayet-hizalı tefsiri spa5k/tafsir_api'de bulunamadı; bunlar muhtemelen Faz 5'in
-      OpenITI/Şâmile + segmentasyon işiyle gelecek.
+- [x] Şîa'nın ayet-hizalı bir tefsiri spa5k/tafsir_api'de bulunamamıştı; Faz 5'te OpenITI'den Tefsîru'l-Kummî
+      gerçekten içe aktarıldı (bkz. Faz 5 notu). İbâdiyye için hâlâ bir aday bulunmadı/denenmedi.
 - [ ] Bazı yeni tefsirlerin ham JSON'unda (`[[...]]` gibi) kritik-edisyon dipnot işaretleri metne karışmış
       görünüyor (örn. İbn Kesîr). Kaynağın kendi verisi, "orijinali bozma" kuralı gereği elle temizlenmedi;
       ileride görüntüleme katmanında (veri değil) gizlenmesi değerlendirilebilir.
@@ -55,20 +55,36 @@
       gidiliyor. Kur'an okuma ekranındaki kelime panelinde kök artık tıklanabilir bir düğme — tıklanınca doğrudan
       bu ekrana geçip o kökü arıyor.
 
-## Faz 5 — Büyük korpus: sadece keşif adımı yapıldı (2026-09-27)
+## Faz 5 — Büyük korpus (2026-09-27)
 - [x] spec §2.2'nin "otomatik keşif" yönteminin 1. adımı: `importers/discover_openiti_tafsirs.py`,
       OpenITI'nin güncel katalog metadatasını (14.107 eser) tarayıp tefsir etiketli/başlıklı olanları buluyor,
       aynı eserin farklı dijitalleştirmelerini (Şâmile/JK/ShamAY/Şîa vb.) tekilleştiriyor. Sonuç: 221 tekil tefsir
-      adayı, `data/seed/openiti_tafsir_candidates.csv` dosyasına yazıldı (catalog.yaml'a otomatik eklenmedi —
-      spec'in kendi 3. adımı "kullanıcı kontrol edip düzeltir" diyor, bu yüzden bu bir inceleme listesi).
+      adayı, `data/seed/openiti_tafsir_candidates.csv` dosyasına yazıldı.
 - [x] Listede Zeydiyye gibi Sünni-dışı kaynaklar da var (ör. "Zaydiyya0000297"), yani mezhep çeşitliliği için
       gerçek potansiyel mevcut.
-- [ ] **Yapılmadı ve önemli boyutta iş gerektiriyor:** (1) adaylardan seçilenlerin gerçek metninin OpenITI'nin
-      ayrı metin depolarından indirilmesi, (2) ayet-hizalı olmayan bu metinlerin ayetlere bölünmesi
-      (segmentasyon) — bu, ayet metnini klasik nesir içinde çapa noktası olarak bulan bir eşleştirme algoritması
-      gerektiriyor ve dinî bir metinde yanlış hizalama yanlış alıntıya yol açabileceğinden dikkatli
-      doğrulanmadan canlıya alınmamalı. Bu yüzden bilinçli olarak yapılmadı, tek bir örnek üzerinde bile
-      denenmedi; ayrı, dikkatli bir oturum gerektiriyor.
+- [x] **`tafsir_entries` şeması `ayah_from`/`ayah_to` aralığına genişletildi** (spec §4'ün asıl tasarımı):
+      `003_ayah_range.sql` migration'ı, tek-ayetlik Faz 1-2 verisini (ayah_from = ayah_to = ayah) kaybetmeden
+      tabloyu yeniden kurdu; `getTafsirsForAyah` artık aralık içeren tefsirleri de (`? BETWEEN ayah_from AND
+      ayah_to`) buluyor. Gerçek veritabanında denendi: 89.860 satırın tamamı sorunsuz taşındı.
+- [x] **İlk gerçek OpenITI tefsiri içe aktarıldı ve doğrulandı: Tefsîru'l-Kummî** (Ali b. İbrahim el-Kummî, ö.
+      329h, erken dönem bir İmâmiyye Şîa tefsiri, spec'in hedef listesinde "Kummî" olarak adı geçiyor).
+      **Segmentasyon riski, spec'in korktuğu şekilde ele alınmadı** — metin içinde ayet aramak/eşleştirmek
+      yerine, kaynağın kendi `### || [sura.ayet]` başlıkları (ör. `[2.8-15]`) doğrudan kullanıldı; yani
+      "hangi metin hangi ayete ait" sorusu tahmin değil, kaynağın kendi beyanı. Bu yöntem sadece bu başlık
+      biçimini kullanan kaynaklarda geçerli — genel/serbest nesir tefsirler için hâlâ geçerli değil (aşağıya
+      bakın). İçe aktarmadan önce ayrıştırıcı gerçek dosyaya karşı doğrulandı: 2772 başlığın hepsi gerçek,
+      aralıktaki (surah, ayah) çiftlerine karşılık geliyor (114 surenin tamamı, sıra bozulmadan, hiçbiri
+      Kur'an'ın gerçek ayet sayısını aşmıyor) — bkz. `importers/import_tafsir_openiti.py`'nin başındaki not.
+      Gerçek veritabanında da doğrulandı: `2:12` için sorgulandığında Kummî artık 14 Ehl-i Sünnet/Mu'tezile
+      tefsirinin yanında, doğru "Şîa (İmâmiyye)" etiketiyle çıkıyor — yani mezhep filtresi de doğru çalışıyor.
+- [ ] **Genel/serbest-nesir tefsirler için segmentasyon hâlâ yapılmadı:** yukarıdaki yöntem yalnızca kaynağın
+      *kendi* açık ayet başlıkları olduğunda işe yarıyor. 221 adayın çoğunda (İbn Kesîr, Taberî tarzı çoğu
+      OpenITI dijitalleştirmesi gibi) böyle bir başlık yok; onlar için ayet metnini nesir içinde çapa noktası
+      olarak bulan bir eşleştirme algoritması gerekir ve bu, spec'in de belirttiği gibi yanlış alıntı riski
+      taşır — bilinçli olarak hâlâ yapılmadı, ayrı ve dikkatli bir oturum gerektiriyor. Sırada denenebilecek
+      adaylar: `data/seed/openiti_tafsir_candidates.csv`'deki diğer Şîa/İbâdî tefsirleri önce aynı `### ||
+      [sura.ayet]` başlık biçimini kullanıp kullanmadığı kontrol edilerek taranmalı (bu biçim büyük ihtimalle
+      altafsir.com kaynaklı başka dijitalleştirmelerde de var, örn. aynı listedeki Nur Thaqalayn, Tafsir Safi).
 - [ ] Aynı yöntem hadis şerhleri, fıkıh ve diğer ilimler için de uygulanabilir (spec'in dediği gibi) ama henüz
       sadece tefsir için çalıştırıldı.
 
@@ -188,7 +204,7 @@
       etkilenmiyor; sorun sadece Kur'an okuma ekranındaki görsel boşluk. "Orijinal metni asla bozma" kuralı
       gereği otomatik düzeltme yapılmadı — Tanzil/alquran.cloud'un Uthmani baskısına geçmek veya farklı bir
       kaynak değerlendirmek gerekebilir.
-- [ ] `tefsir_entries` şeması tek `ayah` sütunu kullanıyor (spec §4'teki `ayah_from/ayah_to` yerine). Faz 1'in
-      5 tefsiri için yeterli (Celâleyn gibi ayet birleştiren tefsirlerde birleşen ayetler basitçe "tefsir
-      bulunamadı" gösteriyor, ki bu doğru bir temsil). Faz 5'te OpenITI/Şâmile'den ayet-hizalı olmayan
-      tefsirler eklenirken bu şemanın `ayah_from/ayah_to` aralığına genişletilmesi gerekecek.
+- [x] `tefsir_entries` şeması `ayah_from`/`ayah_to` aralığına genişletildi (bkz. Faz 5 notu, 2026-09-27). Not:
+      Celâleyn gibi tafsir_api kaynaklı tefsirler hâlâ tek-ayet (`ayah_from = ayah_to`) olarak geliyor çünkü
+      kaynağın kendi JSON'u ayetleri birleştirdiğinde birleşen ayet numaralarını atlıyor, aralık bildirmiyor;
+      bu üstteki not hâlâ geçerli, sadece şema artık aralık *destekliyor*, tafsir_api'nin kendisi hâlâ vermiyor.
