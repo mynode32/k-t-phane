@@ -72,18 +72,33 @@ def page_cache_path(folder: int, surah: int, ayah: int) -> Path:
     return CACHE_DIR / f"{folder:02d}" / f"{surah:03d}" / f"{ayah:03d}.htm"
 
 
+MAX_RETRIES = 5
+
+
 def fetch_page(folder: int, surah: int, ayah: int) -> bytes:
     """Returns the raw cached bytes, fetching over the network only on a
     cache miss (every call is safe to repeat -- a partially finished
-    download resumes exactly where it left off)."""
+    download resumes exactly where it left off).
+
+    A multi-hour run over one shared session eventually hits a transient
+    reset (verified live: the real server dropped the connection partway
+    through book 2) -- retried with backoff instead of aborting the whole
+    remaining run over one blip."""
     path = page_cache_path(folder, surah, ayah)
     if path.exists():
         return path.read_bytes()
-    resp = _session.get(page_url(folder, surah, ayah), timeout=30)
-    resp.raise_for_status()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(resp.content)
-    return resp.content
+    last_error: requests.RequestException | None = None
+    for attempt in range(MAX_RETRIES):
+        try:
+            resp = _session.get(page_url(folder, surah, ayah), timeout=30)
+            resp.raise_for_status()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(resp.content)
+            return resp.content
+        except requests.RequestException as e:
+            last_error = e
+            time.sleep(2**attempt)
+    raise last_error
 
 
 def get_ayah_counts() -> dict[int, int]:
@@ -127,8 +142,15 @@ def main() -> None:
     for folder in folders:
         title = by_folder.get(folder, f"folder {folder}")
         print(f"{title} (folder {folder}) indiriliyor...")
-        fetched = download_book(folder, ayah_counts, delay=args.delay)
-        print(f"{title}: {fetched} yeni sayfa indirildi (geri kalan zaten önbellekte)")
+        try:
+            fetched = download_book(folder, ayah_counts, delay=args.delay)
+            print(f"{title}: {fetched} yeni sayfa indirildi (geri kalan zaten önbellekte)")
+        except requests.RequestException as e:
+            # A run covering all 17 books takes hours; one book's exhausted
+            # retries must not throw away progress already cached for every
+            # other book queued after it -- resuming later will pick this
+            # one back up from wherever it stopped.
+            print(f"{title}: HATA, bu kitap atlandı (sonra tekrar denenebilir): {e}")
 
 
 if __name__ == "__main__":

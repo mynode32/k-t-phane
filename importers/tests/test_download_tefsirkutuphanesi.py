@@ -1,9 +1,52 @@
+import requests
+
+
 class FakeResponse:
     def __init__(self, content: bytes):
         self.content = content
 
     def raise_for_status(self):
         pass
+
+
+def test_fetch_page_retries_a_transient_connection_error(isolated_repo, monkeypatch):
+    """Regression: a real multi-hour run hit a mid-run ConnectionResetError
+    from the server and crashed the whole remaining download -- a transient
+    failure must be retried, not fatal."""
+    import download_tefsirkutuphanesi as dt
+
+    monkeypatch.setattr(dt, "CACHE_DIR", isolated_repo / "data" / "raw" / "tefsirkutuphanesi")
+    monkeypatch.setattr(dt.time, "sleep", lambda s: None)
+
+    calls = {"n": 0}
+
+    def flaky_get(url, timeout=30):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise requests.exceptions.ConnectionError("Connection aborted")
+        return FakeResponse(b"<p>tefsir</p>")
+
+    monkeypatch.setattr(dt._session, "get", flaky_get)
+
+    assert dt.fetch_page(1, 1, 1) == b"<p>tefsir</p>"
+    assert calls["n"] == 3
+
+
+def test_fetch_page_gives_up_after_max_retries(isolated_repo, monkeypatch):
+    import download_tefsirkutuphanesi as dt
+
+    monkeypatch.setattr(dt, "CACHE_DIR", isolated_repo / "data" / "raw" / "tefsirkutuphanesi")
+    monkeypatch.setattr(dt.time, "sleep", lambda s: None)
+    monkeypatch.setattr(
+        dt._session, "get", lambda url, timeout=30: (_ for _ in ()).throw(requests.exceptions.ConnectionError("down"))
+    )
+
+    try:
+        dt.fetch_page(1, 1, 1)
+        assert False, "should have raised"
+    except requests.exceptions.ConnectionError:
+        pass
+    assert not dt.page_cache_path(1, 1, 1).exists()
 
 
 def test_page_url_and_cache_path_use_zero_padded_segments():
