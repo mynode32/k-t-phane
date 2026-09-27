@@ -23,6 +23,7 @@ const THEMES: { id: Theme; label: string }[] = [
 ]
 
 const SECTIONS: Section[] = [
+  { id: 'asistan', title: 'Yapay Zekâ Asistanı', icon: 'sparkles', screen: 'sohbet' },
   { id: 'quran', title: "Kur'an-ı Kerim", icon: 'book-open', screen: 'ayet_karsilastirma' },
   { id: 'tefsir', title: 'Tefsir', icon: 'layers', screen: 'ayet_karsilastirma' },
   { id: 'hadis', title: 'Hadis', icon: 'book', screen: 'genel_okuyucu' },
@@ -31,13 +32,12 @@ const SECTIONS: Section[] = [
   { id: 'fikih', title: 'Fıkıh', icon: 'layers', screen: 'konu_karsilastirma' },
   { id: 'lugat', title: 'Lügat (Kök Arama)', icon: 'search', screen: 'sozluk' },
   { id: 'favoriler', title: 'Favoriler', icon: 'heart', screen: 'genel_okuyucu' },
-  { id: 'asistan', title: 'Yapay Zekâ Asistanı', icon: 'sparkles', screen: 'sohbet' },
   { id: 'kisisel', title: 'Kişisel Kitaplık', icon: 'library', screen: 'genel_okuyucu' },
   { id: 'arama', title: 'Genel Arama', icon: 'search', screen: 'genel_okuyucu' }
 ]
 
 export default function App(): React.JSX.Element {
-  const [activeId, setActiveId] = useState('quran')
+  const [activeId, setActiveId] = useState('asistan')
   const [selected, setSelected] = useState<{ surah: number; ayah: number } | null>(null)
   const [hadithGoTo, setHadithGoTo] = useState<HadithGoTo | null>(null)
   const [bookGoTo, setBookGoTo] = useState<BookGoTo | null>(null)

@@ -14,7 +14,9 @@ beforeEach(() => {
     isLibraryEmpty: vi.fn().mockResolvedValue(false),
     getDataDir: vi.fn().mockResolvedValue('C:\\data'),
     getSetting: vi.fn().mockResolvedValue(null),
-    setSetting: vi.fn().mockResolvedValue(undefined)
+    setSetting: vi.fn().mockResolvedValue(undefined),
+    listAiModels: vi.fn().mockResolvedValue([]),
+    listChatHistory: vi.fn().mockResolvedValue([])
   })
 })
 
@@ -32,7 +34,9 @@ describe('App', () => {
       isLibraryEmpty: vi.fn().mockResolvedValue(false),
       getDataDir: vi.fn().mockResolvedValue('C:\\data'),
       getSetting: vi.fn().mockResolvedValue('dark'),
-      setSetting: vi.fn().mockResolvedValue(undefined)
+      setSetting: vi.fn().mockResolvedValue(undefined),
+      listAiModels: vi.fn().mockResolvedValue([]),
+      listChatHistory: vi.fn().mockResolvedValue([])
     })
     render(<App />)
     expect(await screen.findByRole('button', { name: 'Koyu', pressed: true })).toBeInTheDocument()
@@ -49,7 +53,9 @@ describe('App', () => {
       isLibraryEmpty: vi.fn().mockResolvedValue(false),
       getDataDir: vi.fn().mockResolvedValue('C:\\data'),
       getSetting: vi.fn().mockResolvedValue(null),
-      setSetting
+      setSetting,
+      listAiModels: vi.fn().mockResolvedValue([]),
+      listChatHistory: vi.fn().mockResolvedValue([])
     })
     render(<App />)
 
