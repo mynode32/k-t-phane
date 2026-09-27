@@ -83,10 +83,21 @@ def fetch_page(folder: int, surah: int, ayah: int) -> bytes:
     A multi-hour run over one shared session eventually hits a transient
     reset (verified live: the real server dropped the connection partway
     through book 2) -- retried with backoff instead of aborting the whole
-    remaining run over one blip."""
+    remaining run over one blip.
+
+    A cached file is also re-fetched if it fails to decode as UTF-8: a run
+    that gets killed (e.g. the OS reaping it under memory pressure, verified
+    live) mid-write can leave a truncated .htm on disk, which would
+    otherwise sit there passing every future cache check as if it were a
+    complete, valid page."""
     path = page_cache_path(folder, surah, ayah)
     if path.exists():
-        return path.read_bytes()
+        cached = path.read_bytes()
+        try:
+            cached.decode("utf-8")
+            return cached
+        except UnicodeDecodeError:
+            pass
     last_error: requests.RequestException | None = None
     for attempt in range(MAX_RETRIES):
         try:

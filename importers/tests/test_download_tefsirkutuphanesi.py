@@ -32,6 +32,29 @@ def test_fetch_page_retries_a_transient_connection_error(isolated_repo, monkeypa
     assert calls["n"] == 3
 
 
+def test_fetch_page_refetches_a_cached_file_truncated_mid_write(isolated_repo, monkeypatch):
+    """Regression: the real run got killed by the OS under memory pressure
+    mid-download, leaving a truncated .htm (cut off mid UTF-8 byte sequence)
+    on disk. A naive "file exists -> trust it" cache check would serve that
+    broken page forever; it must be detected and re-fetched instead."""
+    import download_tefsirkutuphanesi as dt
+
+    monkeypatch.setattr(dt, "CACHE_DIR", isolated_repo / "data" / "raw" / "tefsirkutuphanesi")
+    path = dt.page_cache_path(15, 3, 10)
+    path.parent.mkdir(parents=True)
+    # "İ" (Turkish capital İ) is 0xC4 0xB0 in UTF-8; writing only its first
+    # byte reproduces the exact truncated-multi-byte-sequence failure seen live.
+    path.write_bytes("gerçek tefsir metni İ".encode("utf-8")[:-1])
+
+    calls = []
+    monkeypatch.setattr(dt._session, "get", lambda url, timeout=30: calls.append(url) or FakeResponse(b"<p>tam metin</p>"))
+
+    result = dt.fetch_page(15, 3, 10)
+    assert result == b"<p>tam metin</p>"
+    assert len(calls) == 1, "a truncated cache file must trigger exactly one re-fetch"
+    assert path.read_bytes() == b"<p>tam metin</p>"
+
+
 def test_fetch_page_gives_up_after_max_retries(isolated_repo, monkeypatch):
     import download_tefsirkutuphanesi as dt
 
