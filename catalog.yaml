@@ -269,3 +269,41 @@
   tags:
     mezhep: "Şîa (İmâmiyye)"
     tur: "Rivâyet"
+
+- id: al-hidaya-marghinani
+  title: "el-Hidâye"
+  author: "Merğînânî"
+  death_year_hijri: 593
+  language: ar
+  type: kitap
+  heading_style: numbered
+  origin_url: "https://raw.githubusercontent.com/OpenITI/0600AH/master/data/0593BurhanDinFarghaniMarghinani/0593BurhanDinFarghaniMarghinani.HidayaFiSharhBidaya/0593BurhanDinFarghaniMarghinani.HidayaFiSharhBidaya.JK000242-ara1"
+  license: "serbest (klasik Arapça metin, OpenITI/Şamele dijitalleştirmesi)"
+  tags:
+    mezhep: "Hanefî"
+    tur: "Fıkıh"
+
+- id: nur-al-idah
+  title: "Nûru'l-Îzâh"
+  author: "Şurunbulâlî"
+  death_year_hijri: 1069
+  language: ar
+  type: kitap
+  heading_style: numbered
+  origin_url: "https://raw.githubusercontent.com/OpenITI/1075AH/master/data/1069IbnCammarShurunbulali/1069IbnCammarShurunbulali.NurIdah/1069IbnCammarShurunbulali.NurIdah.JK000284-ara1"
+  license: "serbest (klasik Arapça metin, OpenITI/Şamele dijitalleştirmesi)"
+  tags:
+    mezhep: "Hanefî"
+    tur: "Fıkıh"
+
+- id: al-jami-al-saghir-shaybani
+  title: "el-Câmiu's-Sağîr"
+  author: "Muhammed b. Hasan eş-Şeybânî"
+  death_year_hijri: 189
+  language: ar
+  type: kitap
+  origin_url: "https://raw.githubusercontent.com/OpenITI/0200AH/master/data/0189MuhammadShaybani/0189MuhammadShaybani.JamicSaghir/0189MuhammadShaybani.JamicSaghir.Shamela0006160-ara1.mARkdown"
+  license: "serbest (klasik Arapça metin, OpenITI/Şamele dijitalleştirmesi)"
+  tags:
+    mezhep: "Hanefî"
+    tur: "Fıkıh"

@@ -113,6 +113,24 @@
       her mezhebin metnindeki **kendi bab başlıklarıyla** eşleşen bölümler otomatik bulunup yan yana açılıyor
       (uydurma/elle etiketleme yok — sadece kaynağın kendi başlık metniyle tam-kelime eşleştirmesi;
       "الحجر" gibi alt dizeleri "حج" ile yanlışlıkla eşleştirmeyen kelime-sınırlı eşleştirme test edildi).
+- [x] **Fıkıh ekranı Hanefî'ye daraltıldı, kütüphane genişletildi (2026-09-27, kullanıcı isteğiyle):**
+      `link_topics` artık sadece `mezhep: Hanefî` etiketli kitapları bağlıyor — Müzenî/Halîl/Hırakî verisi
+      veritabanında duruyor, sadece Fıkıh ekranından kaldırıldı (silinmedi, `link_topics` docstring'inde not
+      edildi). Üç yeni Hanefî kaynağı gerçekten içe aktarıldı: **el-Hidâye** (Merğînânî, 229 bölüm),
+      **Nûru'l-Îzâh** (Şurunbulâlî, 380 bölüm), **el-Câmiu's-Sağîr** (İmam Muhammed eş-Şeybânî, 190 bölüm) —
+      üçü de OpenITI'den gerçek, doğrulanmış URL'lerle. El-Hidâye ve Nûru'l-Îzâh, mevcut `### |`/`### ||`
+      başlık biçiminden farklı bir biçim kullanıyor (`# |1 ... 1` / `# |2 ... 2` / `# |...`); bunun için
+      `parse_markdown_numbered` adında ikinci bir ayrıştırıcı yazıldı (`heading_style: numbered` alanıyla
+      seçiliyor), gerçek dosyalara karşı doğrulandı. **el-Bināye** (Aynî'nin Hidâye şerhi) ve "Diyanet kitabı"
+      olarak istenen kaynak henüz eklenmedi: el-Bināye OpenITI'de bulundu ama devasa (~2,66 milyon kelime,
+      şu anki en büyük kitabın ~3 katı) — kullanıcıya sorulmadan eklenmedi; "Diyanet kitabı" hangi eser
+      olduğu netleşmediği ve muhtemelen modern/telifli olduğu için eklenmedi. El-Câmiu'l-Kebîr (Şeybânî'nin
+      fıkıh eseri, hadis derlemeleriyle karıştırılmasın) OpenITI korpusunda bulunamadı.
+- [x] **Fark edilen ayrı bir hata düzeltildi:** el-Hidâye gibi bazı OpenITI metinlerinde `PageVnnPnnn` sayfa
+      işaretleri gibi cümle ortasına serpiştirilmiş `msNNN` (yazma nüsha varak) işaretleri vardı; `import_book.py`
+      bunları hiç temizlemiyordu — mevcut 4 kitaptaki 282 bölüm bu artefaktları taşıyordu. Artık ikisi de aynı
+      şekilde temizleniyor (orijinal metnin kendisi değişmedi, sadece dijitalleştirme artefaktı); tüm kitaplar
+      yeniden içe aktarılıp doğrulandı.
 - [x] Siyer olay indeksi ("Siyer" sekmesinde bir kenar paneli): olay adına tıklayınca ilgili bölüme atlıyor.
       Sadece bu içe aktarılan parçanın gerçekten anlattığı olaylar eklendi: Fil Vakası, Habeşistan'a İlk
       Hicret, Uhud Gazvesi.

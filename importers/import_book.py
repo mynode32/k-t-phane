@@ -10,10 +10,18 @@ files before writing this parser, per spec §6's data-verification rule):
   "### ||"  a level-2 heading (a "bab" within the preceding level-1 one)
   "# "      the start of a new paragraph
   "~~"      a line continuing the previous paragraph (manuscript wrapping)
-  "PageVnnPnnn" and a leading Shamela "AUTO n -" TOC label are digitization
-  artifacts (never printed in the original book), so they are stripped;
-  everything else in the text -- including inline footnote numbers like
-  <<1>> -- is kept exactly as transcribed.
+  "PageVnnPnnn", "msNNN" and a leading Shamela "AUTO n -" TOC label are
+  digitization artifacts (never printed in the original book), so they are
+  stripped; everything else in the text -- including inline footnote
+  numbers like <<1>> -- is kept exactly as transcribed.
+
+A second, unrelated books use a different heading convention (verified
+against el-Hidâye and Nûru'l-Îzâh before writing parse_markdown_numbered):
+  "# |1 <title> 1"  a level-1 heading (the trailing "1" echoes the leading one)
+  "# |2 <title> 2"  a level-2 heading, same echo
+  "# |<title>"      also a level-2 heading, just without the echoed digit
+A catalog.yaml entry opts into this with `heading_style: numbered`; entries
+without it use the "###"-based parse_markdown above.
 """
 
 import re
@@ -28,14 +36,18 @@ from import_quran_text import normalize_arabic
 CATALOG_PATH = Path(__file__).resolve().parent.parent / "catalog.yaml"
 
 _HEADER_RE = re.compile(r"^###\s+(\|+)\s*(.*)$")
+_NUMBERED_HEADER_RE = re.compile(r"^# \|(\d)?\s*(.*)$")
 _PAGE_RE = re.compile(r"PageV\d+P\d+")
+_MS_MARKER_RE = re.compile(r"\bms\d+\b")
 _AUTO_PREFIX_RE = re.compile(r"^AUTO\s*\d*\s*-?\s*")
 _WORD_SPLIT_RE = re.compile(r"[^ء-ي]+")
 
 # spec §2.6's five starter fıkıh topics ("Abdest, Namaz, Zekât gibi bir
 # konuya tıkla"), matched against each fiqh book's own section headings.
+# "طهارات" (plural) is el-Hidâye's own wording for the same "كتاب" el-Kudûrî
+# titles "الطهارة" (singular) -- both are kept since word-matching is exact.
 TOPICS = [
-    ("taharet", "Taharet / Abdest", ["طهاره"]),
+    ("taharet", "Taharet / Abdest", ["طهاره", "طهارات"]),
     ("namaz", "Namaz", ["صلاه"]),
     ("zekat", "Zekât", ["زكاه"]),
     ("oruc", "Oruç", ["صوم", "صيام"]),
@@ -58,7 +70,9 @@ def load_catalog() -> list[dict]:
 
 
 def _strip_page_markers(text: str) -> str:
-    return re.sub(r"\s+", " ", _PAGE_RE.sub(" ", text)).strip()
+    text = _PAGE_RE.sub(" ", text)
+    text = _MS_MARKER_RE.sub(" ", text)
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def _clean_title(raw: str) -> str:
@@ -92,6 +106,62 @@ def parse_markdown(raw_text: str) -> list[dict]:
             if current["paragraphs"] or current["title"]:
                 sections.append(current)
             current = {"level": len(m.group(1)), "title": _clean_title(m.group(2)), "paragraphs": []}
+            continue
+        if line.startswith("~~"):
+            piece = _strip_page_markers(line[2:])
+            if piece:
+                paragraph.append(piece)
+            continue
+        if line.startswith("# "):
+            flush_paragraph()
+            piece = _strip_page_markers(line[2:])
+            if piece:
+                paragraph.append(piece)
+            continue
+        if line.strip() == "#":
+            flush_paragraph()
+            continue
+    flush_paragraph()
+    if current["paragraphs"] or current["title"]:
+        sections.append(current)
+
+    return [
+        {"level": s["level"], "title": s["title"], "text": "\n".join(s["paragraphs"])}
+        for s in sections
+    ]
+
+
+def parse_markdown_numbered(raw_text: str) -> list[dict]:
+    """Same {"level", "title", "text"} shape as parse_markdown, for the
+    "# |1 <title> 1" / "# |2 <title> 2" / "# |<title>" heading convention
+    (see module docstring). A heading with no digit after "|" is treated as
+    level 2 (a bab/fasl under the nearest level-1 kitab), matching how the
+    source itself nests it -- this format never goes deeper than that."""
+    lines = raw_text.split("\n")
+    try:
+        start = next(i for i, l in enumerate(lines) if l.strip() == "#META#Header#End#") + 1
+    except StopIteration:
+        start = 0
+
+    sections: list[dict] = []
+    current = {"level": 1, "title": "", "paragraphs": []}
+    paragraph: list[str] = []
+
+    def flush_paragraph():
+        if paragraph:
+            current["paragraphs"].append(" ".join(paragraph))
+            paragraph.clear()
+
+    for line in lines[start:]:
+        m = _NUMBERED_HEADER_RE.match(line)
+        if m:
+            flush_paragraph()
+            if current["paragraphs"] or current["title"]:
+                sections.append(current)
+            digit, title = m.group(1), m.group(2)
+            if digit:
+                title = re.sub(rf"\s+{digit}\s*$", "", title)
+            current = {"level": 1 if digit == "1" else 2, "title": _clean_title(title), "paragraphs": []}
             continue
         if line.startswith("~~"):
             piece = _strip_page_markers(line[2:])
@@ -157,7 +227,8 @@ def import_book(catalog_conn, kitaplar_conn, entry: dict, raw_text: str) -> int:
 
     last_level1_id: int | None = None
     inserted = 0
-    for sort, s in enumerate(parse_markdown(raw_text)):
+    parser = parse_markdown_numbered if entry.get("heading_style") == "numbered" else parse_markdown
+    for sort, s in enumerate(parser(raw_text)):
         parent_id = last_level1_id if s["level"] >= 2 else None
         cur = kitaplar_conn.execute(
             """INSERT INTO book_sections (book_id, parent_id, sort, title, text)
@@ -186,6 +257,21 @@ def _book_ids_by_tur(catalog_conn, tur: str) -> list[str]:
     return [r[0] for r in rows]
 
 
+def _book_ids_by_tur_and_mezhep(catalog_conn, tur: str, mezhep: str) -> list[str]:
+    rows = catalog_conn.execute(
+        """SELECT st.source_id FROM source_tags st
+           JOIN tags t ON t.id = st.tag_id
+           WHERE t.group_name = 'tur' AND t.name = ?
+             AND st.source_id IN (
+               SELECT st2.source_id FROM source_tags st2
+               JOIN tags t2 ON t2.id = st2.tag_id
+               WHERE t2.group_name = 'mezhep' AND t2.name = ?
+             )""",
+        (tur, mezhep),
+    ).fetchall()
+    return [r[0] for r in rows]
+
+
 def _title_words(title: str) -> set[str]:
     words = set()
     for w in _WORD_SPLIT_RE.split(normalize_arabic(title)):
@@ -210,11 +296,14 @@ def _sections_for_books(kitaplar_conn, book_ids: list[str]) -> list[tuple[int, s
 
 
 def link_topics(catalog_conn, kitaplar_conn) -> int:
+    """Restricted to Hanefî books at the user's explicit request (2026-09-27):
+    the other madhhabs' already-imported books (Müzenî/Halîl/Hırakî) are left
+    in the library untouched, just no longer surfaced on the Fıkıh screen."""
     for topic_id, title, _ in TOPICS:
         kitaplar_conn.execute("INSERT OR REPLACE INTO topics (id, title) VALUES (?, ?)", (topic_id, title))
     kitaplar_conn.execute("DELETE FROM topic_links")
 
-    sections = _sections_for_books(kitaplar_conn, _book_ids_by_tur(catalog_conn, "Fıkıh"))
+    sections = _sections_for_books(kitaplar_conn, _book_ids_by_tur_and_mezhep(catalog_conn, "Fıkıh", "Hanefî"))
     count = 0
     for topic_id, _, keywords in TOPICS:
         for section_id, title in sections:
