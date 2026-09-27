@@ -35,6 +35,7 @@ export default function App(): React.JSX.Element {
   const [hadithGoTo, setHadithGoTo] = useState<HadithGoTo | null>(null)
   const [bookGoTo, setBookGoTo] = useState<BookGoTo | null>(null)
   const [rootQuery, setRootQuery] = useState<string | null>(null)
+  const [aiPrompt, setAiPrompt] = useState<string | null>(null)
   const [libraryEmpty, setLibraryEmpty] = useState<boolean | null>(null)
   const [dataDir, setDataDir] = useState('')
   const { zoom, zoomIn, zoomOut, reset } = useArabicZoom()
@@ -57,6 +58,11 @@ export default function App(): React.JSX.Element {
   function goToBookSection(bookId: string, sectionId: number): void {
     setBookGoTo({ bookId, sectionId })
     setActiveId('siyer')
+  }
+
+  function summarizeWithAi(prompt: string): void {
+    setAiPrompt(prompt)
+    setActiveId('asistan')
   }
 
   return (
@@ -114,7 +120,7 @@ export default function App(): React.JSX.Element {
               </section>
             ) : activeId === 'fikih' ? (
               <section className="w-full overflow-auto p-8">
-                <FikihCompare />
+                <FikihCompare onSummarize={summarizeWithAi} />
               </section>
             ) : activeId === 'lugat' ? (
               <section className="w-full overflow-auto p-8">
@@ -126,7 +132,7 @@ export default function App(): React.JSX.Element {
               </section>
             ) : activeId === 'asistan' ? (
               <section className="w-full overflow-auto p-8">
-                <AiAssistant selected={selected} />
+                <AiAssistant selected={selected} initialPrompt={aiPrompt} />
               </section>
             ) : activeId === 'kisisel' ? (
               <section className="w-full overflow-auto p-8">
@@ -149,7 +155,7 @@ export default function App(): React.JSX.Element {
                   />
                 </section>
                 <section className="w-1/2 overflow-auto p-8">
-                  <TafsirCompare selected={selected} />
+                  <TafsirCompare selected={selected} onSummarize={summarizeWithAi} />
                 </section>
               </div>
             )}

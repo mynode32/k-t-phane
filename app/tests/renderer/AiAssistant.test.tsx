@@ -141,6 +141,13 @@ describe('AiAssistant', () => {
     expect(screen.queryByRole('combobox', { name: 'Model seç' })).not.toBeInTheDocument()
   })
 
+  it('pre-fills the input with an initial prompt (e.g. from a Tefsir/Fıkıh "Özetle" button)', async () => {
+    render(<AiAssistant selected={null} initialPrompt="Bu tefsirleri özetle: ..." />)
+    await screen.findByRole('combobox', { name: 'Model seç' })
+
+    expect(screen.getByPlaceholderText('Bir şey sorun…')).toHaveValue('Bu tefsirleri özetle: ...')
+  })
+
   it('always shows the fixed disclaimer about AI answers and fatwas', async () => {
     render(<AiAssistant selected={null} />)
     expect(

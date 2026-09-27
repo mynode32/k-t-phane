@@ -3,6 +3,16 @@ import type { TafsirEntry } from '../../../main/db/queries'
 
 interface TafsirCompareProps {
   selected: { surah: number; ayah: number } | null
+  onSummarize?: (prompt: string) => void
+}
+
+function buildSummaryPrompt(selected: { surah: number; ayah: number }, tafsirs: TafsirEntry[]): string {
+  const parts = tafsirs.map((t) => `${t.title}${t.author ? ` (${t.author})` : ''}: ${t.text}`)
+  return (
+    `${selected.surah}:${selected.ayah} ayeti için aşağıdaki tefsirleri karşılaştır. ` +
+    'Ortak görüşü ve tefsirlerin ayrıldığı noktaları özetle:\n\n' +
+    parts.join('\n\n')
+  )
 }
 
 function Header({ selected }: { selected: { surah: number; ayah: number } | null }): React.JSX.Element {
@@ -51,7 +61,7 @@ function MezhepFilter({
   )
 }
 
-export function TafsirCompare({ selected }: TafsirCompareProps): React.JSX.Element {
+export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): React.JSX.Element {
   const [tafsirs, setTafsirs] = useState<TafsirEntry[] | null>(null)
   const [hiddenMezheps, setHiddenMezheps] = useState<Set<string>>(new Set())
 
@@ -109,6 +119,15 @@ export function TafsirCompare({ selected }: TafsirCompareProps): React.JSX.Eleme
     <div>
       <Header selected={selected} />
       <MezhepFilter mezheps={mezheps} hidden={hiddenMezheps} onToggle={toggleMezhep} />
+      {onSummarize ? (
+        <button
+          type="button"
+          onClick={() => onSummarize(buildSummaryPrompt(selected, visible))}
+          className="mb-5 rounded-sm border border-stone-300 px-3 py-1.5 text-xs uppercase tracking-wide text-rubric-700 hover:bg-stone-200"
+        >
+          Yapay Zekâ ile Özetle
+        </button>
+      ) : null}
       {/* Single column: this pane is already half the window width, so a
           viewport-width breakpoint here would cram two narrow, hard-to-read
           columns into it instead of reacting to the pane's own width. */}

@@ -138,9 +138,10 @@
       kullanılıyor (yukarıya bakın). Otomatik/anlamsal (embedding tabanlı) tüm-kütüphane araması ayrı, dikkatli
       bir oturum gerektiriyor — teknik olarak önü açık (bge-m3 çok dilli ve çalışır durumda doğrulandı),
       sadece bu fazda kapsam dışı bırakıldı.
-- [ ] Tefsir/fıkıh karşılaştırma özeti ve serbest Arapça→Türkçe çeviri özellikleri ayrı bir "özetle/çevir"
-      düğmesi olarak Tefsir/Fıkıh ekranlarına henüz eklenmedi — kullanıcı bunu şu an sohbet panelinde metni
-      elle yapıştırıp isteyerek yapabilir, ama doğrudan entegre bir kısayol yok.
+- [x] **Tefsir/Fıkıh karşılaştırma özeti kısayolu eklendi (2026-09-27):** her iki ekranda da "Yapay Zekâ ile
+      Özetle" düğmesi, o an ekranda görünen (mezhep filtresine uyan) tefsir/fıkıh metinlerinden otomatik bir
+      istem kurup Yapay Zekâ Asistanı sekmesine geçiyor ve sohbet kutusuna dolduruyor; gönderme hâlâ kullanıcının
+      elinde. Serbest Arapça→Türkçe çeviri için ayrı bir kısayol hâlâ yok, sohbet panelinden elle yapılabilir.
 - [x] **Sohbet geçmişi kalıcı hale getirildi (2026-09-27):** yeni `ai_chat_messages` tablosu (user.db); uygulama
       açılışında önceki sohbet geri yükleniyor, "Yeni Sohbet" düğmesi geçmişi temizliyor.
 - [x] **Yanıt akışı (streaming) eklendi (2026-09-27):** eski tek seferlik `ollamaChat`/`ai:chat` kaldırılıp

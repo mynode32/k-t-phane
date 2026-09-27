@@ -3,6 +3,7 @@ import type { OllamaModel } from '../../../main/ollama'
 
 interface AiAssistantProps {
   selected: { surah: number; ayah: number } | null
+  initialPrompt?: string | null
 }
 
 interface ChatEntry {
@@ -29,7 +30,7 @@ async function buildContextMessage(selected: { surah: number; ayah: number }): P
   return parts.join('\n\n')
 }
 
-export function AiAssistant({ selected }: AiAssistantProps): React.JSX.Element {
+export function AiAssistant({ selected, initialPrompt }: AiAssistantProps): React.JSX.Element {
   const [models, setModels] = useState<OllamaModel[]>([])
   const [model, setModel] = useState<string | null>(null)
   const [useContext, setUseContext] = useState(false)
@@ -50,6 +51,10 @@ export function AiAssistant({ selected }: AiAssistantProps): React.JSX.Element {
       .catch(() => setUnavailable(true))
     window.api.listChatHistory().then((history) => setMessages(history.map((h) => ({ role: h.role, content: h.content }))))
   }, [])
+
+  useEffect(() => {
+    if (initialPrompt) setInput(initialPrompt)
+  }, [initialPrompt])
 
   function newChat(): void {
     window.api.clearChatHistory().then(() => setMessages([]))

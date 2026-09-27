@@ -73,4 +73,24 @@ describe('TafsirCompare', () => {
     expect(screen.queryByText('Zemahşerî tefsiri metni')).not.toBeInTheDocument()
     expect(screen.getByText('Taberî tefsiri metni')).toBeInTheDocument()
   })
+
+  it('builds an AI summarize prompt from the visible tafsirs, respecting the mezhep filter', async () => {
+    vi.stubGlobal('api', {
+      getTafsirsForAyah: vi.fn().mockResolvedValue([
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: 'Ehl-i Sünnet' },
+        { source_id: 'zamakhshari', title: 'el-Keşşâf', author: 'Zemahşerî', text: 'Zemahşerî metni', mezhep: "Mu'tezile" }
+      ])
+    })
+    const onSummarize = vi.fn()
+    render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} onSummarize={onSummarize} />)
+    await screen.findByText('Taberî metni')
+
+    fireEvent.click(screen.getByRole('checkbox', { name: "Mu'tezile" }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yapay Zekâ ile Özetle' }))
+
+    const prompt = onSummarize.mock.calls[0][0] as string
+    expect(prompt).toContain('1:1')
+    expect(prompt).toContain('Taberî metni')
+    expect(prompt).not.toContain('Zemahşerî metni')
+  })
 })

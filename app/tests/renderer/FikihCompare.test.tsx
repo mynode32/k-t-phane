@@ -48,4 +48,23 @@ describe('FikihCompare', () => {
 
     expect(await screen.findByText('Bu konu için seçili kaynaklarda bölüm bulunamadı.')).toBeInTheDocument()
   })
+
+  it('builds an AI summarize prompt from the current topic comparison', async () => {
+    const onSummarize = vi.fn()
+    render(<FikihCompare onSummarize={onSummarize} />)
+    await screen.findByText('hanefi taharet metni')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yapay Zekâ ile Özetle' }))
+
+    const prompt = onSummarize.mock.calls[0][0] as string
+    expect(prompt).toContain('Taharet / Abdest')
+    expect(prompt).toContain('hanefi taharet metni')
+    expect(prompt).toContain('maliki taharet metni')
+  })
+
+  it('does not show the summarize button when no callback is given', async () => {
+    render(<FikihCompare />)
+    await screen.findByText('hanefi taharet metni')
+    expect(screen.queryByRole('button', { name: 'Yapay Zekâ ile Özetle' })).not.toBeInTheDocument()
+  })
 })
