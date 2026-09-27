@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { join } from 'node:path'
 import { is } from '@electron-toolkit/utils'
 import { closeDatabases, getDataDir, openDatabases } from './db/connection'
+import { listOllamaModels, ollamaChat, type ChatMessage } from './ollama'
 import {
   getAyahs,
   getBookProgress,
@@ -104,6 +105,8 @@ app.whenReady().then(() => {
   ipcMain.handle('kitaplar:get-topic-comparison', (_e, topicId: string) => getTopicComparison(dbs, topicId))
   ipcMain.handle('kitaplar:list-sira-events', () => listSiraEvents(dbs))
   ipcMain.handle('kitaplar:get-sira-event-sections', (_e, eventId: string) => getSiraEventSections(dbs, eventId))
+  ipcMain.handle('ai:list-models', () => listOllamaModels())
+  ipcMain.handle('ai:chat', (_e, model: string, messages: ChatMessage[]) => ollamaChat(model, messages))
 
   createWindow()
   app.on('activate', () => {

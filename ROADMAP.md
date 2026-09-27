@@ -115,6 +115,34 @@
 - [ ] Not/vurgu (highlight) özellikleri (spec'in `notes`/`highlights` şeması) hâlâ hiçbir bölümde yok —
       Faz 1'den beri tutarlı şekilde ertelenen bir kapsam.
 
+## Faz 8 — Yapay zekâ asistanı, yerel Ollama ile (2026-09-27)
+- [x] Gerçek, çalışan Ollama bağlantısı (`http://localhost:11434`, tamamen yerel/offline — bulut yedeği yok,
+      bilinçli bir tercih: Ollama çalışmıyorsa hata olduğu gibi kullanıcıya gösterilir).
+      Bu makinede zaten kurulu olan Ollama'ya karşı test edildi (qwen3:14b ile gerçek bir sohbet isteği
+      ve bge-m3 ile gerçek bir embedding isteği elle doğrulandı).
+- [x] Model seçimi: yalnızca "completion" yeteneğine sahip modeller listede gösteriliyor (embedding-only
+      modeller — ör. bge-m3 — sohbet için otomatik gizleniyor).
+- [x] Sohbet paneli ("Yapay Zekâ Asistanı" sekmesi): serbest soru-cevap, sistem mesajıyla "fetva vermez,
+      sadece verilen kaynağa dayanır, bilmediğini söyler" talimatı.
+- [x] **Kaynaklı soru-cevap:** Kur'an okuma ekranında bir ayet seçiliyken "Seçili ayeti bağlam olarak kullan"
+      kutusu işaretlenirse, o ayetin gerçek Arapça metni + o anki tüm tefsir metinleri isteğe otomatik
+      ekleniyor — yapay zekâ sadece bu gerçek kaynak metne dayanarak cevap veriyor (test edildi).
+- [ ] **Önemli sınırlama — tam vektör indeksi henüz yok:** spec'in istediği "embedding + vektör indeksi
+      (önce öncelikli eserler)" kapsamı bilinçli olarak bu fazda yapılmadı. Sebep: yerel bge-m3 modeliyle
+      tek bir embedding isteği bile ~2-10 saniye sürüyor (ölçüldü); Kur'an'ın 6236 ayetini bile tek başına
+      embedlemek onlarca dakika sürer, artı SQLite'ta gerçek bir vektör-benzerlik araması için ek bir
+      altyapı (uzantı veya elle brute-force kosinüs benzerliği) gerekir. Bunun yerine daha basit ama gerçek
+      bir temellendirme yöntemi seçildi: kullanıcının **o an ekranda seçili olan** ayet/tefsir bağlam olarak
+      kullanılıyor (yukarıya bakın). Otomatik/anlamsal (embedding tabanlı) tüm-kütüphane araması ayrı, dikkatli
+      bir oturum gerektiriyor — teknik olarak önü açık (bge-m3 çok dilli ve çalışır durumda doğrulandı),
+      sadece bu fazda kapsam dışı bırakıldı.
+- [ ] Tefsir/fıkıh karşılaştırma özeti ve serbest Arapça→Türkçe çeviri özellikleri ayrı bir "özetle/çevir"
+      düğmesi olarak Tefsir/Fıkıh ekranlarına henüz eklenmedi — kullanıcı bunu şu an sohbet panelinde metni
+      elle yapıştırıp isteyerek yapabilir, ama doğrudan entegre bir kısayol yok.
+- [ ] Sohbet geçmişi kalıcı değil (uygulama kapanınca silinir); user.db'de saklama henüz yapılmadı.
+- [ ] Yanıt akışı (streaming) yok — cevap tamamlanana kadar bekleniyor; qwen3 gibi "thinking" modlu
+      modellerde bu 30-60 saniyeyi bulabiliyor (ölçüldü). Basitlik için bilinçli tercih edildi.
+
 ## Faz 9 (not yet started) — carried over from Faz 1
 - [ ] Replace the placeholder app icon with real artwork.
 - [ ] Kur'an metni gösterim kaynağını değerlendir: `ara-quranuthmanihaf` (fawazahmed0/quran-api) 1735 ayette

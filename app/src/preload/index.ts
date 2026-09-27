@@ -15,6 +15,7 @@ import type {
   WirdText,
   WordInfo
 } from '../main/db/queries'
+import type { ChatMessage, OllamaModel } from '../main/ollama'
 
 const api = {
   listSurahs: (): Promise<Surah[]> => ipcRenderer.invoke('quran:list-surahs'),
@@ -53,7 +54,9 @@ const api = {
     ipcRenderer.invoke('kitaplar:get-topic-comparison', topicId),
   listSiraEvents: (): Promise<SiraEvent[]> => ipcRenderer.invoke('kitaplar:list-sira-events'),
   getSiraEventSections: (eventId: string): Promise<BookSection[]> =>
-    ipcRenderer.invoke('kitaplar:get-sira-event-sections', eventId)
+    ipcRenderer.invoke('kitaplar:get-sira-event-sections', eventId),
+  listAiModels: (): Promise<OllamaModel[]> => ipcRenderer.invoke('ai:list-models'),
+  aiChat: (model: string, messages: ChatMessage[]): Promise<string> => ipcRenderer.invoke('ai:chat', model, messages)
 }
 
 contextBridge.exposeInMainWorld('api', api)
