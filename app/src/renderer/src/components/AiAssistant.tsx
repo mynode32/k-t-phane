@@ -37,14 +37,30 @@ export function AiAssistant({ selected }: AiAssistantProps): React.JSX.Element {
   const [messages, setMessages] = useState<ChatEntry[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [unavailable, setUnavailable] = useState(false)
 
   useEffect(() => {
-    window.api.listAiModels().then((m) => {
-      const chatModels = m.filter((x) => x.capabilities.includes('completion'))
-      setModels(chatModels)
-      if (chatModels.length > 0) setModel(chatModels[0].name)
-    })
+    window.api
+      .listAiModels()
+      .then((m) => {
+        const chatModels = m.filter((x) => x.capabilities.includes('completion'))
+        setModels(chatModels)
+        if (chatModels.length > 0) setModel(chatModels[0].name)
+      })
+      .catch(() => setUnavailable(true))
   }, [])
+
+  if (unavailable) {
+    return (
+      <div>
+        <p className="text-xs tracking-wider text-stone-400">YAPAY ZEKÂ ASİSTANI</p>
+        <p className="mt-4 text-sm text-stone-500">
+          Ollama çalışmıyor gibi görünüyor. Yapay zekâ asistanını kullanmak için önce Ollama&apos;yı
+          başlatın; kütüphanenin geri kalanı normal şekilde çalışmaya devam eder.
+        </p>
+      </div>
+    )
+  }
 
   async function send(): Promise<void> {
     const text = input.trim()
@@ -99,6 +115,10 @@ export function AiAssistant({ selected }: AiAssistantProps): React.JSX.Element {
           Seçili ayeti bağlam olarak kullan{selected ? ` (${selected.surah}:${selected.ayah})` : ''}
         </label>
       </div>
+
+      <p className="mb-3 text-xs text-stone-400">
+        Yapay zekâ hata yapabilir, kaynağı kontrol edin. Fetva yerine geçmez.
+      </p>
 
       <div className="flex-1 space-y-4 overflow-auto">
         {messages.map((m, i) => (

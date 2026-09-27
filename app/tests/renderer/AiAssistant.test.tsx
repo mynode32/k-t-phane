@@ -64,4 +64,24 @@ describe('AiAssistant', () => {
     expect(systemContent).toContain('بِسْمِ اللَّهِ')
     expect(systemContent).toContain('Besmele tefsiri')
   })
+
+  it('shows a friendly disabled state, not a crash, when Ollama isn\'t reachable', async () => {
+    vi.stubGlobal('api', {
+      listAiModels: vi.fn().mockRejectedValue(new Error('fetch failed')),
+      aiChat: vi.fn(),
+      getAyahs: vi.fn(),
+      getTafsirsForAyah: vi.fn()
+    })
+    render(<AiAssistant selected={null} />)
+
+    expect(await screen.findByText(/Ollama çalışmıyor/)).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Model seç' })).not.toBeInTheDocument()
+  })
+
+  it('always shows the fixed disclaimer about AI answers and fatwas', async () => {
+    render(<AiAssistant selected={null} />)
+    expect(
+      await screen.findByText('Yapay zekâ hata yapabilir, kaynağı kontrol edin. Fetva yerine geçmez.')
+    ).toBeInTheDocument()
+  })
 })
