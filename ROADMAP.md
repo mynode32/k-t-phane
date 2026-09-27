@@ -121,11 +121,17 @@
       üçü de OpenITI'den gerçek, doğrulanmış URL'lerle. El-Hidâye ve Nûru'l-Îzâh, mevcut `### |`/`### ||`
       başlık biçiminden farklı bir biçim kullanıyor (`# |1 ... 1` / `# |2 ... 2` / `# |...`); bunun için
       `parse_markdown_numbered` adında ikinci bir ayrıştırıcı yazıldı (`heading_style: numbered` alanıyla
-      seçiliyor), gerçek dosyalara karşı doğrulandı. **el-Bināye** (Aynî'nin Hidâye şerhi) ve "Diyanet kitabı"
-      olarak istenen kaynak henüz eklenmedi: el-Bināye OpenITI'de bulundu ama devasa (~2,66 milyon kelime,
-      şu anki en büyük kitabın ~3 katı) — kullanıcıya sorulmadan eklenmedi; "Diyanet kitabı" hangi eser
-      olduğu netleşmediği ve muhtemelen modern/telifli olduğu için eklenmedi. El-Câmiu'l-Kebîr (Şeybânî'nin
-      fıkıh eseri, hadis derlemeleriyle karıştırılmasın) OpenITI korpusunda bulunamadı.
+      seçiliyor), gerçek dosyalara karşı doğrulandı. **el-Bināye** (Aynî'nin Hidâye şerhi) da kullanıcı onayıyla
+      eklendi: devasa bir eser (OpenITI'de iki dijitalleştirmesi var — "BK1" 346 bin, "BK2" 2,3 milyon kelime;
+      her ikisi de aynı 13 ciltlik baskının aynı son sayfasında bitiyor, yani aynı eserin iki ayrı
+      dijitalleştirmesi, art arda gelen iki parça değil — "pri" (birincil) durumundaki BK2 kullanıldı, BK1
+      atlandı). Sonuç: 3387 bölüm, 12,2 MB metin. **Kalite notu:** bu baskının kendi OpenITI işaretlemesi
+      tutarsız — bölüm başlıklarının bir kısmı gerçek ve açıklayıcı (ör. "[تعريف الوضوء]"), bir kısmı ise
+      metnin kendi madde numaralama/dipnot işaretlerinden kalma anlamsız kalıntılar ("......", "1 -", boş
+      başlık) — kaynağın kendi düzensizliği, elle temizlenmedi/uydurulmadı; İçindekiler listesinde bu şekilde
+      görünüyor. "Diyanet kitabı" olarak istenen kaynak hâlâ eklenmedi: hangi eser olduğu netleşmedi ve
+      muhtemelen modern/telifli. El-Câmiu'l-Kebîr (Şeybânî'nin fıkıh eseri, hadis derlemeleriyle
+      karıştırılmasın) OpenITI korpusunda bulunamadı.
 - [x] **Fark edilen ayrı bir hata düzeltildi:** el-Hidâye gibi bazı OpenITI metinlerinde `PageVnnPnnn` sayfa
       işaretleri gibi cümle ortasına serpiştirilmiş `msNNN` (yazma nüsha varak) işaretleri vardı; `import_book.py`
       bunları hiç temizlemiyordu — mevcut 4 kitaptaki 282 bölüm bu artefaktları taşıyordu. Artık ikisi de aynı

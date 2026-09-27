@@ -307,3 +307,15 @@
   tags:
     mezhep: "Hanefî"
     tur: "Fıkıh"
+
+- id: al-binaya-sharh-hidaya
+  title: "el-Bināye fî Şerhi'l-Hidâye"
+  author: "Bedrüddin el-Aynî"
+  death_year_hijri: 855
+  language: ar
+  type: kitap
+  origin_url: "https://raw.githubusercontent.com/OpenITI/0875AH/master/data/0855BadrDinCayni/0855BadrDinCayni.BinayaSharhHidaya/0855BadrDinCayni.BinayaSharhHidaya.Shamela0000427BK2-ara1"
+  license: "serbest (klasik Arapça metin, OpenITI/Şamele dijitalleştirmesi)"
+  tags:
+    mezhep: "Hanefî"
+    tur: "Fıkıh"
