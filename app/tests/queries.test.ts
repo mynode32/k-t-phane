@@ -33,6 +33,7 @@ import {
   searchByRoot,
   searchBookSections,
   searchHadiths,
+  searchTafsirs,
   setBookProgress,
   setReadingProgress,
   setWirdDone,
@@ -82,6 +83,9 @@ function buildDbs(): Databases {
   catalog.exec(`INSERT INTO source_tags (source_id, tag_id) VALUES ('ibnkathir', 1)`)
   tefsir.exec(
     `INSERT INTO tafsir_entries (source_id, surah, ayah, text) VALUES ('ibnkathir', 1, 1, 'Besmele tefsiri')`
+  )
+  tefsir.exec(
+    `INSERT INTO tafsir_entries_fts (source_id, surah, ayah, text_normalized) VALUES ('ibnkathir', 1, 1, 'Besmele tefsiri')`
   )
   attachCatalog(tefsir, catalog.name)
 
@@ -346,6 +350,13 @@ describe('queries', () => {
 
     removePersonalBook(dbs, id)
     expect(listPersonalBooks(dbs)).toEqual([])
+  })
+
+  it('finds tafsir entries via normalized full-text search', () => {
+    expect(searchTafsirs(dbs, 'besmele')).toEqual([
+      { source_id: 'ibnkathir', source_title: 'İbn Kesîr', surah: 1, ayah: 1, text: 'Besmele tefsiri' }
+    ])
+    expect(searchTafsirs(dbs, 'yoktur')).toEqual([])
   })
 
   it('finds hadiths via normalized full-text search', () => {

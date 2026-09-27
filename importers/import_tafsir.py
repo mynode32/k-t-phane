@@ -5,6 +5,7 @@ import requests
 import yaml
 
 from common import RAW_DIR, open_db
+from import_quran_text import normalize_arabic
 
 BASE_URL = "https://raw.githubusercontent.com/spa5k/tafsir_api/main/tafsir"
 CATALOG_PATH = Path(__file__).resolve().parent.parent / "catalog.yaml"
@@ -14,7 +15,10 @@ _session = requests.Session()
 
 def load_catalog() -> list[dict]:
     with open(CATALOG_PATH, encoding="utf-8") as f:
-        return yaml.safe_load(f) or []
+        entries = yaml.safe_load(f) or []
+    # catalog.yaml also holds Faz 7's non-ayah-based "kitap" entries
+    # (imported separately by import_book.py), which have no source_slug.
+    return [e for e in entries if e.get("type") == "tefsir"]
 
 
 def fetch_surah(slug: str, surah: int) -> list[tuple[int, str]]:
@@ -67,9 +71,9 @@ def import_source(catalog_conn, tefsir_conn, entry: dict) -> int:
                 (entry["id"], surah, ayah, text),
             )
             tefsir_conn.execute(
-                """INSERT INTO tafsir_entries_fts (source_id, surah, ayah, text)
+                """INSERT INTO tafsir_entries_fts (source_id, surah, ayah, text_normalized)
                    VALUES (?, ?, ?, ?)""",
-                (entry["id"], surah, ayah, text),
+                (entry["id"], surah, ayah, normalize_arabic(text)),
             )
             inserted += 1
         tefsir_conn.commit()

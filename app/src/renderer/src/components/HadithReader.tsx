@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react'
 import type { Hadith, HadithBook, HadithSection } from '../../../main/db/queries'
 
-export function HadithReader(): React.JSX.Element {
+export interface HadithGoTo {
+  bookId: string
+  hadithNumber: number
+}
+
+interface HadithReaderProps {
+  goTo?: HadithGoTo | null
+}
+
+export function HadithReader({ goTo }: HadithReaderProps = {}): React.JSX.Element {
   const [books, setBooks] = useState<HadithBook[]>([])
   const [bookId, setBookId] = useState<string | null>(null)
   const [sections, setSections] = useState<HadithSection[]>([])
@@ -13,9 +22,17 @@ export function HadithReader(): React.JSX.Element {
   useEffect(() => {
     window.api.listHadithBooks().then((b) => {
       setBooks(b)
-      if (b.length > 0) setBookId(b[0].id)
+      if (b.length > 0) setBookId((current) => current ?? goTo?.bookId ?? b[0].id)
     })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  useEffect(() => {
+    if (!goTo) return
+    setBookId(goTo.bookId)
+    setJumpNumber(String(goTo.hadithNumber))
+    window.api.getHadithByNumber(goTo.bookId, goTo.hadithNumber).then(setJumped)
+  }, [goTo])
 
   useEffect(() => {
     if (!bookId) return

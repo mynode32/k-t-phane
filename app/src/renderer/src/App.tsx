@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { Sidebar } from './components/Sidebar'
 import { QuranReader } from './components/QuranReader'
 import { TafsirCompare } from './components/TafsirCompare'
-import { HadithReader } from './components/HadithReader'
+import { HadithReader, type HadithGoTo } from './components/HadithReader'
 import { ZikirReader } from './components/ZikirReader'
-import { BookReader } from './components/BookReader'
+import { BookReader, type BookGoTo } from './components/BookReader'
 import { FikihCompare } from './components/FikihCompare'
 import { AiAssistant } from './components/AiAssistant'
 import { PersonalLibrary } from './components/PersonalLibrary'
@@ -28,6 +28,8 @@ const SECTIONS: Section[] = [
 export default function App(): React.JSX.Element {
   const [activeId, setActiveId] = useState('quran')
   const [selected, setSelected] = useState<{ surah: number; ayah: number } | null>(null)
+  const [hadithGoTo, setHadithGoTo] = useState<HadithGoTo | null>(null)
+  const [bookGoTo, setBookGoTo] = useState<BookGoTo | null>(null)
   const [libraryEmpty, setLibraryEmpty] = useState<boolean | null>(null)
   const [dataDir, setDataDir] = useState('')
   const { zoom, zoomIn, zoomOut, reset } = useArabicZoom()
@@ -80,7 +82,7 @@ export default function App(): React.JSX.Element {
           <main className="flex flex-1 overflow-hidden">
             {activeId === 'hadis' ? (
               <section className="w-full overflow-auto p-8">
-                <HadithReader />
+                <HadithReader goTo={hadithGoTo} />
               </section>
             ) : activeId === 'zikir' ? (
               <section className="w-full overflow-auto p-8">
@@ -88,7 +90,7 @@ export default function App(): React.JSX.Element {
               </section>
             ) : activeId === 'siyer' ? (
               <section className="w-full overflow-auto p-8">
-                <BookReader />
+                <BookReader goTo={bookGoTo} />
               </section>
             ) : activeId === 'fikih' ? (
               <section className="w-full overflow-auto p-8">
@@ -108,6 +110,14 @@ export default function App(): React.JSX.Element {
                   onGoToAyah={(surah, ayah) => {
                     setSelected({ surah, ayah })
                     setActiveId('quran')
+                  }}
+                  onGoToHadith={(bookId, hadithNumber) => {
+                    setHadithGoTo({ bookId, hadithNumber })
+                    setActiveId('hadis')
+                  }}
+                  onGoToBookSection={(bookId, sectionId) => {
+                    setBookGoTo({ bookId, sectionId })
+                    setActiveId('siyer')
                   }}
                 />
               </section>

@@ -3,9 +3,15 @@ import type { GlobalSearchResults } from '../../../main/db/queries'
 
 interface GlobalSearchProps {
   onGoToAyah: (surah: number, ayah: number) => void
+  onGoToHadith: (bookId: string, hadithNumber: number) => void
+  onGoToBookSection: (bookId: string, sectionId: number) => void
 }
 
-export function GlobalSearch({ onGoToAyah }: GlobalSearchProps): React.JSX.Element {
+export function GlobalSearch({
+  onGoToAyah,
+  onGoToHadith,
+  onGoToBookSection
+}: GlobalSearchProps): React.JSX.Element {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<GlobalSearchResults | null>(null)
 
@@ -18,7 +24,9 @@ export function GlobalSearch({ onGoToAyah }: GlobalSearchProps): React.JSX.Eleme
     window.api.globalSearch(q).then(setResults)
   }
 
-  const totalCount = results ? results.ayahs.length + results.hadiths.length + results.bookSections.length : 0
+  const totalCount = results
+    ? results.ayahs.length + results.tafsirs.length + results.hadiths.length + results.bookSections.length
+    : 0
 
   return (
     <div>
@@ -78,6 +86,38 @@ export function GlobalSearch({ onGoToAyah }: GlobalSearchProps): React.JSX.Eleme
             </section>
           ) : null}
 
+          {results.tafsirs.length > 0 ? (
+            <section>
+              <h3 className="mb-2 text-xs font-semibold tracking-wider text-rubric-700 uppercase">
+                Tefsir ({results.tafsirs.length})
+              </h3>
+              <ul className="space-y-2">
+                {results.tafsirs.map((t) => (
+                  <li
+                    key={`${t.source_id}-${t.surah}-${t.ayah}`}
+                    className="flex items-start justify-between gap-3 border-t border-stone-300 pt-2"
+                  >
+                    <div>
+                      <p className="mb-1 text-xs text-stone-400">
+                        {t.source_title} — {t.surah}:{t.ayah}
+                      </p>
+                      <p dir="rtl" className="max-w-prose text-right font-arabic text-stone-800">
+                        {t.text}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onGoToAyah(t.surah, t.ayah)}
+                      className="shrink-0 text-xs uppercase text-rubric-700 hover:underline"
+                    >
+                      Git
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
           {results.hadiths.length > 0 ? (
             <section>
               <h3 className="mb-2 text-xs font-semibold tracking-wider text-rubric-700 uppercase">
@@ -85,13 +125,25 @@ export function GlobalSearch({ onGoToAyah }: GlobalSearchProps): React.JSX.Eleme
               </h3>
               <ul className="space-y-2">
                 {results.hadiths.map((h) => (
-                  <li key={`${h.book_id}-${h.hadith_number}`} className="border-t border-stone-300 pt-2">
-                    <p className="mb-1 text-xs text-stone-400">
-                      {h.book_id} — No. {h.hadith_number}
-                    </p>
-                    <p dir="rtl" className="max-w-prose text-right font-arabic text-stone-800">
-                      {h.text_ar}
-                    </p>
+                  <li
+                    key={`${h.book_id}-${h.hadith_number}`}
+                    className="flex items-start justify-between gap-3 border-t border-stone-300 pt-2"
+                  >
+                    <div>
+                      <p className="mb-1 text-xs text-stone-400">
+                        {h.book_id} — No. {h.hadith_number}
+                      </p>
+                      <p dir="rtl" className="max-w-prose text-right font-arabic text-stone-800">
+                        {h.text_ar}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onGoToHadith(h.book_id, h.hadith_number)}
+                      className="shrink-0 text-xs uppercase text-rubric-700 hover:underline"
+                    >
+                      Git
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -105,15 +157,24 @@ export function GlobalSearch({ onGoToAyah }: GlobalSearchProps): React.JSX.Eleme
               </h3>
               <ul className="space-y-2">
                 {results.bookSections.map((s) => (
-                  <li key={s.id} className="border-t border-stone-300 pt-2">
-                    {s.title ? (
-                      <p dir="rtl" className="mb-1 text-right text-sm font-semibold text-stone-600">
-                        {s.title}
+                  <li key={s.id} className="flex items-start justify-between gap-3 border-t border-stone-300 pt-2">
+                    <div>
+                      {s.title ? (
+                        <p dir="rtl" className="mb-1 text-right text-sm font-semibold text-stone-600">
+                          {s.title}
+                        </p>
+                      ) : null}
+                      <p dir="rtl" className="max-w-prose text-right font-arabic text-stone-800">
+                        {s.text}
                       </p>
-                    ) : null}
-                    <p dir="rtl" className="max-w-prose text-right font-arabic text-stone-800">
-                      {s.text}
-                    </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onGoToBookSection(s.book_id, s.id)}
+                      className="shrink-0 text-xs uppercase text-rubric-700 hover:underline"
+                    >
+                      Git
+                    </button>
                   </li>
                 ))}
               </ul>

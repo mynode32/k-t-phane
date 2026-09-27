@@ -30,6 +30,7 @@ import {
   removePersonalBook,
   searchAyahs,
   searchByRoot,
+  searchTafsirs,
   setBookProgress,
   setReadingProgress,
   setWirdDone
@@ -77,6 +78,7 @@ app.whenReady().then(() => {
   ipcMain.handle('quran:get-ayahs', (_e, surah: number) => getAyahs(dbs, surah))
   ipcMain.handle('tefsir:get-for-ayah', (_e, surah: number, ayah: number) => getTafsirsForAyah(dbs, surah, ayah))
   ipcMain.handle('quran:search', (_e, query: string) => searchAyahs(dbs, query))
+  ipcMain.handle('tefsir:search', (_e, query: string) => searchTafsirs(dbs, query))
   ipcMain.handle('progress:get', () => getReadingProgress(dbs))
   ipcMain.handle('progress:set', (_e, surah: number, ayah: number) => setReadingProgress(dbs, surah, ayah))
   ipcMain.handle('library:is-empty', () => isLibraryEmpty(dbs))

@@ -18,7 +18,7 @@
       Fahreddin Râzî, Ebüssuûd, Zemahşerî/el-Keşşâf — bkz. catalog.yaml).
 - [x] Mezhep etiketine göre filtre: karşılaştırma ekranında birden fazla mezhep varsa checkbox'larla gizle/göster.
 - [x] Kur'an içinde tam metin arama ekranı (okuma ekranının üstünde arama kutusu; sonuca tıklayınca o ayete gider).
-- [ ] Tefsir metinlerinde tam metin arama ekranı henüz yok (tafsir_entries_fts veritabanında hazır, arayüzü yok).
+- [x] Tefsir metinlerinde tam metin arama: Genel Arama ekranına eklendi (bkz. Faz 9 notu, 2026-09-27).
 - [ ] Şîa, İbâdiyye gibi mezheplerin ayet-hizalı tefsiri spa5k/tafsir_api'de bulunamadı; bunlar muhtemelen Faz 5'in
       OpenITI/Şâmile + segmentasyon işiyle gelecek.
 - [ ] Bazı yeni tefsirlerin ham JSON'unda (`[[...]]` gibi) kritik-edisyon dipnot işaretleri metne karışmış
@@ -32,7 +32,7 @@
 - [x] Hadis numarasıyla doğrudan erişim (spec §2.3).
 - [ ] Aynı hadisin farklı kitaplardaki rivayetlerini bulma (spec "ileride" diyor, henüz yapılmadı).
 - [ ] Ayet ↔ hadis bağlantıları (spec "ileride" diyor, henüz yapılmadı).
-- [ ] Hadis tam metin arama arayüzü yok (hadiths_fts veritabanında hazır, Kur'an aramasındaki gibi arayüz eklenmedi).
+- [x] Hadis tam metin arama arayüzü: Genel Arama ekranına eklendi (Faz 9).
 - [ ] Şîa hadisleri (Kütüb-i Erbaa) bu kaynakta yok; ayrı bir kaynak/importer gerekecek.
 - [ ] Bölüm (bâb) adları kaynakta sadece İngilizce mevcut (ör. "Revelation") — Arapça/Türkçe karşılığı yok.
 
@@ -150,12 +150,15 @@
 - [x] **Genel arama** (spec §2.10): tek kutudan Kur'an + Hadis + (Faz 7'nin) genel kitap bölümleri aynı anda
       aranıyor, sonuçlar türe göre gruplanıyor. Bu, Faz 3 ve Faz 7'de "arayüzü yok" diye not edilen hadis ve
       kitap tam-metin aramasını da fiilen tamamlıyor. Kur'an sonuçlarına tıklayınca ilgili ayete gidiliyor.
-- [ ] **Tefsir tam metin araması genel aramaya dahil değil:** `tafsir_entries_fts` (Faz 1/2'den kalma)
-      harekeli/ham metni indeksliyor, normalize edilmiş bir sütunu yok (diğer tüm FTS tablolarının aksine).
-      Bu yüzden kullanıcının yazdığı normalize edilmiş arama sorgusu güvenilir eşleşmeyecektir. Düzeltmek
-      için ayrı bir migration + yeniden indeksleme gerekiyor; riski düşük ama kapsam dışı bırakıldı.
-- [ ] Hadis/kitap arama sonuçlarına tıklayınca ilgili ekrana/bölüme gitme henüz yok (yalnızca Kur'an için var);
-      sonuçlar şimdilik salt metin olarak gösteriliyor.
+- [x] **Tefsir tam metin araması genel aramaya eklendi (2026-09-27):** `tafsir_entries_fts` artık
+      harekeli/ham metin yerine normalize edilmiş metni indekliyor (bkz. `002_normalize_fts.sql`), diğer tüm
+      FTS tabloları gibi. `import_tafsir.py`'de ayrıca fark edilen bir hata düzeltildi: `load_catalog()`
+      catalog.yaml'daki Faz 7'nin `kitap` tipi kayıtlarını da (source_slug'ı olmayan) tefsir sanıp çökmeye
+      neden oluyordu; artık sadece `type: tefsir` kayıtları alınıyor. 15 tefsirin tamamı (89.860 kayıt)
+      normalize edilmiş FTS ile yeniden içe aktarıldı ve gerçek veri üzerinde arama doğrulandı.
+- [x] Hadis/kitap arama sonuçlarına tıklayınca ilgili ekrana/bölüme gitme eklendi (2026-09-27): Genel Arama'daki
+      her sonuç türünde artık "Git" düğmesi var (Kur'an zaten vardı); Hadis "kitap no'ya git" ve Siyer/Fıkıh
+      bölüm seçimiyle aynı mekanizmayı kullanıyor.
 - [ ] PDF/EPUB için uygulama içi okuma modu (pdf.js/epub.js), kaldığı sayfayı hatırlama, ve metin çıkarımı
       ile genel aramaya dahil etme henüz yapılmadı — bunlar ayrı, daha büyük bir entegrasyon işi.
 - [ ] **Tema seçimi (açık/koyu/sepya) bilinçli olarak yapılmadı:** mevcut arayüzün tamamı `stone-*`/`rubric-*`

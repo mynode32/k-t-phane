@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react'
 import type { Book, BookSection, SiraEvent } from '../../../main/db/queries'
 
-export function BookReader(): React.JSX.Element {
+export interface BookGoTo {
+  bookId: string
+  sectionId: number
+}
+
+interface BookReaderProps {
+  goTo?: BookGoTo | null
+}
+
+export function BookReader({ goTo }: BookReaderProps = {}): React.JSX.Element {
   const [books, setBooks] = useState<Book[]>([])
   const [bookId, setBookId] = useState<string | null>(null)
   const [sections, setSections] = useState<BookSection[]>([])
@@ -11,9 +20,10 @@ export function BookReader(): React.JSX.Element {
   useEffect(() => {
     window.api.listBooks().then((b) => {
       setBooks(b)
-      if (b.length > 0) setBookId(b[0].id)
+      if (b.length > 0) setBookId((current) => current ?? goTo?.bookId ?? b[0].id)
     })
     window.api.listSiraEvents().then(setEvents)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
@@ -28,19 +38,27 @@ export function BookReader(): React.JSX.Element {
     if (bookId) window.api.setBookProgress(bookId, id)
   }
 
+  function goToSection(targetBookId: string, sectionId: number): void {
+    if (targetBookId === bookId) {
+      selectSection(sectionId)
+    } else {
+      setBookId(targetBookId)
+      window.api.getBookSections(targetBookId).then((s) => {
+        setSections(s)
+        selectSection(sectionId)
+      })
+    }
+  }
+
+  useEffect(() => {
+    if (goTo) goToSection(goTo.bookId, goTo.sectionId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goTo])
+
   function jumpToEvent(eventId: string): void {
     window.api.getSiraEventSections(eventId).then((matches) => {
       if (matches.length === 0) return
-      const target = matches[0]
-      if (target.book_id === bookId) {
-        selectSection(target.id)
-      } else {
-        setBookId(target.book_id)
-        window.api.getBookSections(target.book_id).then((s) => {
-          setSections(s)
-          selectSection(target.id)
-        })
-      }
+      goToSection(matches[0].book_id, matches[0].id)
     })
   }
 

@@ -12,6 +12,7 @@ import type {
   SiraEvent,
   Surah,
   TafsirEntry,
+  TafsirSearchResult,
   Topic,
   TopicMatch,
   WirdText,
@@ -25,6 +26,7 @@ const api = {
   getTafsirsForAyah: (surah: number, ayah: number): Promise<TafsirEntry[]> =>
     ipcRenderer.invoke('tefsir:get-for-ayah', surah, ayah),
   searchAyahs: (query: string): Promise<Ayah[]> => ipcRenderer.invoke('quran:search', query),
+  searchTafsirs: (query: string): Promise<TafsirSearchResult[]> => ipcRenderer.invoke('tefsir:search', query),
   getReadingProgress: (): Promise<{ surah: number; ayah: number } | null> =>
     ipcRenderer.invoke('progress:get'),
   setReadingProgress: (surah: number, ayah: number): Promise<void> =>

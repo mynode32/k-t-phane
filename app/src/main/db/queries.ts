@@ -63,6 +63,28 @@ export function getTafsirsForAyah(dbs: Databases, surah: number, ayah: number): 
     .all(surah, ayah) as TafsirEntry[]
 }
 
+export interface TafsirSearchResult {
+  source_id: string
+  source_title: string
+  surah: number
+  ayah: number
+  text: string
+}
+
+export function searchTafsirs(dbs: Databases, query: string): TafsirSearchResult[] {
+  const normalized = normalizeArabic(query)
+  if (!normalized) return []
+  return dbs.tefsir
+    .prepare(
+      `SELECT t.source_id AS source_id, s.title AS source_title, t.surah AS surah, t.ayah AS ayah, t.text AS text
+       FROM tafsir_entries_fts f
+       JOIN tafsir_entries t ON t.source_id = f.source_id AND t.surah = f.surah AND t.ayah = f.ayah
+       JOIN catalog.sources s ON s.id = t.source_id
+       WHERE f.text_normalized MATCH ? LIMIT 30`
+    )
+    .all(`${normalized}*`) as TafsirSearchResult[]
+}
+
 export function searchAyahs(dbs: Databases, query: string): Ayah[] {
   const normalized = normalizeArabic(query)
   if (!normalized) return []
@@ -395,6 +417,7 @@ export function removePersonalBook(dbs: Databases, id: number): void {
 
 export interface GlobalSearchResults {
   ayahs: Ayah[]
+  tafsirs: TafsirSearchResult[]
   hadiths: Hadith[]
   bookSections: BookSection[]
 }
@@ -402,6 +425,7 @@ export interface GlobalSearchResults {
 export function globalSearch(dbs: Databases, query: string): GlobalSearchResults {
   return {
     ayahs: searchAyahs(dbs, query),
+    tafsirs: searchTafsirs(dbs, query),
     hadiths: searchHadiths(dbs, query),
     bookSections: searchBookSections(dbs, query)
   }
