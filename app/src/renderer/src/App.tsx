@@ -13,7 +13,14 @@ import { RootSearch } from './components/RootSearch'
 import { Favorites } from './components/Favorites'
 import { EmptyLibraryNotice } from './components/EmptyLibraryNotice'
 import { useArabicZoom } from './useArabicZoom'
+import { useTheme, type Theme } from './useTheme'
 import type { Section } from './types'
+
+const THEMES: { id: Theme; label: string }[] = [
+  { id: 'light', label: 'Açık' },
+  { id: 'dark', label: 'Koyu' },
+  { id: 'sepia', label: 'Sepya' }
+]
 
 const SECTIONS: Section[] = [
   { id: 'quran', title: "Kur'an-ı Kerim", icon: 'book-open', screen: 'ayet_karsilastirma' },
@@ -39,6 +46,7 @@ export default function App(): React.JSX.Element {
   const [libraryEmpty, setLibraryEmpty] = useState<boolean | null>(null)
   const [dataDir, setDataDir] = useState('')
   const { zoom, zoomIn, zoomOut, reset } = useArabicZoom()
+  const { theme, setTheme } = useTheme()
 
   useEffect(() => {
     window.api.isLibraryEmpty().then(setLibraryEmpty)
@@ -72,32 +80,52 @@ export default function App(): React.JSX.Element {
           <h1 className="text-[15px] font-semibold tracking-tight text-stone-900">Kütüphanem</h1>
           <span className="text-xs text-stone-400">kişisel ilim kütüphanesi</span>
         </div>
-        <div className="flex items-center gap-1 text-sm text-stone-500">
-          <span className="mr-1 text-xs tracking-wide text-stone-400">ARAPÇA YAZI BOYUTU</span>
-          <button
-            type="button"
-            onClick={zoomOut}
-            aria-label="Arapça yazıyı küçült"
-            className="h-6 w-6 rounded-sm border border-stone-300 leading-none hover:bg-stone-200"
-          >
-            −
-          </button>
-          <button
-            type="button"
-            onClick={reset}
-            aria-label="Yazı boyutunu sıfırla"
-            className="px-1 tabular-nums hover:text-stone-800"
-          >
-            {Math.round(zoom * 100)}%
-          </button>
-          <button
-            type="button"
-            onClick={zoomIn}
-            aria-label="Arapça yazıyı büyüt"
-            className="h-6 w-6 rounded-sm border border-stone-300 leading-none hover:bg-stone-200"
-          >
-            +
-          </button>
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-1 text-sm text-stone-500">
+            <span className="mr-1 text-xs tracking-wide text-stone-400">TEMA</span>
+            {THEMES.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTheme(t.id)}
+                aria-pressed={theme === t.id}
+                className={`rounded-sm border px-2 py-0.5 text-xs uppercase tracking-wide ${
+                  theme === t.id
+                    ? 'border-rubric-600 bg-rubric-50 text-rubric-700'
+                    : 'border-stone-300 text-stone-500 hover:bg-stone-200'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-1 text-sm text-stone-500">
+            <span className="mr-1 text-xs tracking-wide text-stone-400">ARAPÇA YAZI BOYUTU</span>
+            <button
+              type="button"
+              onClick={zoomOut}
+              aria-label="Arapça yazıyı küçült"
+              className="h-6 w-6 rounded-sm border border-stone-300 leading-none hover:bg-stone-200"
+            >
+              −
+            </button>
+            <button
+              type="button"
+              onClick={reset}
+              aria-label="Yazı boyutunu sıfırla"
+              className="px-1 tabular-nums hover:text-stone-800"
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+            <button
+              type="button"
+              onClick={zoomIn}
+              aria-label="Arapça yazıyı büyüt"
+              className="h-6 w-6 rounded-sm border border-stone-300 leading-none hover:bg-stone-200"
+            >
+              +
+            </button>
+          </div>
         </div>
       </header>
       <div className="flex flex-1 overflow-hidden">

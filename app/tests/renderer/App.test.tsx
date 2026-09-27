@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../src/renderer/src/App'
 
 const SAMPLE_DATA_DIR = String.raw`C:\Users\test\AppData\Roaming\kutuphanem\data`
@@ -12,11 +12,53 @@ beforeEach(() => {
     getReadingProgress: vi.fn().mockResolvedValue(null),
     setReadingProgress: vi.fn().mockResolvedValue(undefined),
     isLibraryEmpty: vi.fn().mockResolvedValue(false),
-    getDataDir: vi.fn().mockResolvedValue('C:\\data')
+    getDataDir: vi.fn().mockResolvedValue('C:\\data'),
+    getSetting: vi.fn().mockResolvedValue(null),
+    setSetting: vi.fn().mockResolvedValue(undefined)
   })
 })
 
 describe('App', () => {
+  afterEach(() => {
+    delete document.documentElement.dataset.theme
+  })
+
+  it('defaults to the light theme and applies a persisted theme choice on launch', async () => {
+    vi.stubGlobal('api', {
+      listSurahs: vi.fn().mockResolvedValue([]),
+      getAyahs: vi.fn().mockResolvedValue([]),
+      getReadingProgress: vi.fn().mockResolvedValue(null),
+      setReadingProgress: vi.fn().mockResolvedValue(undefined),
+      isLibraryEmpty: vi.fn().mockResolvedValue(false),
+      getDataDir: vi.fn().mockResolvedValue('C:\\data'),
+      getSetting: vi.fn().mockResolvedValue('dark'),
+      setSetting: vi.fn().mockResolvedValue(undefined)
+    })
+    render(<App />)
+    expect(await screen.findByRole('button', { name: 'Koyu', pressed: true })).toBeInTheDocument()
+    expect(document.documentElement.dataset.theme).toBe('dark')
+  })
+
+  it('switches and persists the theme when a theme button is clicked', async () => {
+    const setSetting = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('api', {
+      listSurahs: vi.fn().mockResolvedValue([]),
+      getAyahs: vi.fn().mockResolvedValue([]),
+      getReadingProgress: vi.fn().mockResolvedValue(null),
+      setReadingProgress: vi.fn().mockResolvedValue(undefined),
+      isLibraryEmpty: vi.fn().mockResolvedValue(false),
+      getDataDir: vi.fn().mockResolvedValue('C:\\data'),
+      getSetting: vi.fn().mockResolvedValue(null),
+      setSetting
+    })
+    render(<App />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sepya' }))
+
+    expect(setSetting).toHaveBeenCalledWith('theme', 'sepia')
+    expect(document.documentElement.dataset.theme).toBe('sepia')
+  })
+
   it('shows the app title', () => {
     render(<App />)
     expect(screen.getByText('Kütüphanem')).toBeInTheDocument()
@@ -25,7 +67,9 @@ describe('App', () => {
   it('shows the empty-library notice with the real data directory when the library has no data', async () => {
     vi.stubGlobal('api', {
       isLibraryEmpty: vi.fn().mockResolvedValue(true),
-      getDataDir: vi.fn().mockResolvedValue(SAMPLE_DATA_DIR)
+      getDataDir: vi.fn().mockResolvedValue(SAMPLE_DATA_DIR),
+      getSetting: vi.fn().mockResolvedValue(null),
+      setSetting: vi.fn().mockResolvedValue(undefined)
     })
     render(<App />)
     expect(await screen.findByText(/Kütüphane henüz içe aktarılmamış/)).toBeInTheDocument()

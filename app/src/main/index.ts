@@ -17,6 +17,7 @@ import {
   getHadiths,
   getHadithSections,
   getReadingProgress,
+  getSetting,
   getSiraEventSections,
   getTafsirsForAyah,
   getTopicComparison,
@@ -46,6 +47,7 @@ import {
   searchTafsirs,
   setBookProgress,
   setReadingProgress,
+  setSetting,
   setWirdDone
 } from './db/queries'
 
@@ -139,6 +141,8 @@ app.whenReady().then(() => {
   )
   ipcMain.handle('bookmarks:list', () => listBookmarks(dbs))
   ipcMain.handle('progress:list-recent', () => listRecentlyRead(dbs))
+  ipcMain.handle('settings:get', (_e, key: string) => getSetting(dbs, key))
+  ipcMain.handle('settings:set', (_e, key: string, value: string) => setSetting(dbs, key, value))
   ipcMain.handle('ai:list-models', () => listOllamaModels())
   ipcMain.handle('ai:chat-stream', (e, model: string, messages: ChatMessage[]) =>
     ollamaChatStream(model, messages, (delta) => e.sender.send('ai:chat-chunk', delta))

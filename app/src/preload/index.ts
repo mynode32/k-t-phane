@@ -97,7 +97,9 @@ const api = {
   removeBookmark: (targetType: string, targetId: string): Promise<void> =>
     ipcRenderer.invoke('bookmarks:remove', targetType, targetId),
   listBookmarks: (): Promise<BookmarkWithLabel[]> => ipcRenderer.invoke('bookmarks:list'),
-  listRecentlyRead: (): Promise<RecentlyRead[]> => ipcRenderer.invoke('progress:list-recent')
+  listRecentlyRead: (): Promise<RecentlyRead[]> => ipcRenderer.invoke('progress:list-recent'),
+  getSetting: (key: string): Promise<string | null> => ipcRenderer.invoke('settings:get', key),
+  setSetting: (key: string, value: string): Promise<void> => ipcRenderer.invoke('settings:set', key, value)
 }
 
 contextBridge.exposeInMainWorld('api', api)

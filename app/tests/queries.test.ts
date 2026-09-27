@@ -21,6 +21,7 @@ import {
   getTafsirsForAyah,
   getTopicComparison,
   globalSearch,
+  getSetting,
   getWirdForDay,
   getWirdLog,
   getWirdLogMonth,
@@ -49,6 +50,7 @@ import {
   searchTafsirs,
   setBookProgress,
   setReadingProgress,
+  setSetting,
   setWirdDone,
   type Databases
 } from '../src/main/db/queries'
@@ -513,6 +515,16 @@ describe('queries', () => {
 
     clearChatHistory(dbs)
     expect(listChatHistory(dbs)).toEqual([])
+  })
+
+  it('stores and overwrites app-level settings (e.g. theme), in user.db', () => {
+    expect(getSetting(dbs, 'theme')).toBeNull()
+
+    setSetting(dbs, 'theme', 'dark')
+    expect(getSetting(dbs, 'theme')).toBe('dark')
+
+    setSetting(dbs, 'theme', 'sepia')
+    expect(getSetting(dbs, 'theme')).toBe('sepia')
   })
 
   it('reports the library as empty until surahs are imported', () => {

@@ -184,11 +184,14 @@
       bölüm seçimiyle aynı mekanizmayı kullanıyor.
 - [ ] PDF/EPUB için uygulama içi okuma modu (pdf.js/epub.js), kaldığı sayfayı hatırlama, ve metin çıkarımı
       ile genel aramaya dahil etme henüz yapılmadı — bunlar ayrı, daha büyük bir entegrasyon işi.
-- [ ] **Tema seçimi (açık/koyu/sepya) bilinçli olarak yapılmadı:** mevcut arayüzün tamamı `stone-*`/`rubric-*`
-      Tailwind renklerini doğrudan (semantik token'lar üzerinden değil) kullanıyor. Gerçek bir tema sistemi,
-      bunu her bileşende (QuranReader, TafsirCompare, HadithReader, ZikirReader, BookReader, FikihCompare,
-      AiAssistant, PersonalLibrary, GlobalSearch, Sidebar, App) semantik renk token'larına geçirmeyi
-      gerektirir — riskli, geniş kapsamlı bir görsel refactor; yarım bırakmaktansa ayrı bir oturuma bırakıldı.
+- [x] **Tema seçimi eklendi: açık / koyu / sepya (2026-09-27).** Beklenenin aksine bileşen bileşen bir
+      refactor gerekmedi: Tailwind v4, `@theme`'de tanımlanan her rengi (kendi `stone-*` paleti dahil) bir CSS
+      değişkeni olarak üretiyor (`.bg-stone-100 { background-color: var(--color-stone-100) }`) — derlenmiş
+      CSS'te doğrulandı. Bu yüzden tema, `:root[data-theme='dark']`/`='sepia'` altında sadece bu değişkenleri
+      yeniden tanımlayarak çalışıyor; hiçbir bileşen dosyasına dokunulmadı. Koyu temanın `stone` skalası, açık
+      temanın kendi parlaklık eğrisinin aynası (50↔950, 100↔900, ...); rubric/mushaf/gold vurgu renkleri koyu
+      zeminde okunaklı kalması için elle parlatıldı. Seçim `settings` tablosunda (user.db, Faz 1'den beri
+      kullanılmıyordu) kalıcı. Derlenmiş CSS'te her iki tema bloğu da doğrulandı.
 - [x] **Not alma ve yer imi eklendi (2026-09-27):** Ayet, hadis ve kitap bölümü ekranlarında (seçili/açık öğe
       için) "☆ Yer imi" ve "Not ekle" araçları var — jenerik `target_type`/`target_id` şeması (Faz 1'den beri
       hazırdı) üzerinden çalışıyor, tek bir `NotesBookmark` bileşeni her üç ekranda da kullanılıyor. Yeni bir

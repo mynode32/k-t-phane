@@ -612,6 +612,20 @@ export function clearChatHistory(dbs: Databases): void {
   dbs.user.prepare('DELETE FROM ai_chat_messages').run()
 }
 
+export function getSetting(dbs: Databases, key: string): string | null {
+  const row = dbs.user.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined
+  return row?.value ?? null
+}
+
+export function setSetting(dbs: Databases, key: string, value: string): void {
+  dbs.user
+    .prepare(
+      `INSERT INTO settings (key, value) VALUES (?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+    )
+    .run(key, value)
+}
+
 export function isLibraryEmpty(dbs: Databases): boolean {
   const row = dbs.quran.prepare('SELECT COUNT(*) AS count FROM surahs').get() as { count: number }
   return row.count === 0

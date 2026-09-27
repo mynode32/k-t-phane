@@ -36,6 +36,63 @@
   --color-gold-700: #8a6416;
 }
 
+/* Dark theme: the whole app is styled purely with the stone, rubric, mushaf,
+   gold and red-700 CSS variables (never a hardcoded color in a component),
+   so redefining those variables here re-themes every screen without
+   touching any component. The stone ramp is a literal mirror of the light
+   ramp's own lightness values (50 <-> 950, 100 <-> 900, ...) so it reuses
+   Tailwind's own tuned perceptual curve instead of inventing a new one;
+   500 stays put as the midpoint. The accent colors (rubric/mushaf/gold)
+   are hand-brightened for legibility against a dark background, not
+   mirrored, since a mirrored dark ink-red would be too dark to read as
+   text. */
+:root[data-theme='dark'] {
+  --color-stone-50: oklch(14.7% 0.004 49.25);
+  --color-stone-100: oklch(21.6% 0.006 56.043);
+  --color-stone-200: oklch(26.8% 0.007 34.298);
+  --color-stone-300: oklch(37.4% 0.01 67.558);
+  --color-stone-400: oklch(44.4% 0.011 73.639);
+  --color-stone-500: oklch(55.3% 0.013 58.071);
+  --color-stone-600: oklch(70.9% 0.01 56.259);
+  --color-stone-700: oklch(86.9% 0.005 56.366);
+  --color-stone-800: oklch(92.3% 0.003 48.717);
+  --color-stone-900: oklch(97% 0.001 106.424);
+  --color-stone-950: oklch(98.5% 0.001 106.423);
+
+  --color-rubric-50: #2e1c17;
+  --color-rubric-100: #4a2e26;
+  --color-rubric-600: #c96b52;
+  --color-rubric-700: #d98466;
+  --color-rubric-900: #f5e6df;
+
+  --color-mushaf-50: #211c14;
+  --color-mushaf-100: #2c2519;
+  --color-mushaf-200: #3d321f;
+  --color-gold-600: #d1a041;
+  --color-gold-700: #b8872e;
+
+  --color-red-700: #f87171;
+}
+
+/* Sepia theme: an e-reader-style warm paper tint. Only the neutral stone
+   ramp is retuned toward brown/amber (same idea as the dark theme -- one
+   set of variables, every screen follows); the rubric/mushaf/gold accents
+   are already warm ink/gold tones that read fine against warm paper, so
+   they're left at their light-theme values. */
+:root[data-theme='sepia'] {
+  --color-stone-50: #faf3e2;
+  --color-stone-100: #f2e6c9;
+  --color-stone-200: #e6d3a3;
+  --color-stone-300: #d4ba7d;
+  --color-stone-400: #b89454;
+  --color-stone-500: #987c48;
+  --color-stone-600: #7a5c33;
+  --color-stone-700: #5f4726;
+  --color-stone-800: #3f2f1a;
+  --color-stone-900: #2c2012;
+  --color-stone-950: #1c150c;
+}
+
 @layer base {
   body {
     background-color: var(--color-stone-100);
