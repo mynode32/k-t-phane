@@ -270,3 +270,24 @@
       Celâleyn gibi tafsir_api kaynaklı tefsirler hâlâ tek-ayet (`ayah_from = ayah_to`) olarak geliyor çünkü
       kaynağın kendi JSON'u ayetleri birleştirdiğinde birleşen ayet numaralarını atlıyor, aralık bildirmiyor;
       bu üstteki not hâlâ geçerli, sadece şema artık aralık *destekliyor*, tafsir_api'nin kendisi hâlâ vermiyor.
+
+## Meal karşılaştırma (2026-09-27, kullanıcının istediği tefsir akışının parçası)
+- [x] Kullanıcının tarif ettiği akış: ayet seç → Arapça (zaten vardı) → **birden fazla meal karşılaştırması**
+      (yeni) → tefsir listesi → bir tefsire tıkla → o tefsirin Arapçası + "Türkçeye Çevir" ile yan yana Türkçesi
+      (zaten vardı, artık grid'de yan yana). Yeni `meal_sources`/`meal_entries` tabloları (quran.db), her meal
+      kaydı `origin_url` + `license_note` alanlarını zorunlu tutuyor — bir importer bunları sessizce
+      kaybedemez. Ekranda meal'in lisans notu artık doğrudan görünüyor (sadece bir bağlantı değil), hangisinin
+      kamu malı hangisinin doğrulanması gerektiği ayet başında belli oluyor.
+- [x] Dört meal içe aktarıldı: **Elmalılı** (alquran.cloud/Tanzil üzerinden, kaynağın kendi notu "Public
+      domain"), **Diyanet** (aynı kaynaktan ama kamu malı iddiası yok, sadece atıf), **Kur'an Yolu** (Diyanet'in
+      resmi `kuran.diyanet.gov.tr` sayfa API'sinden doğrudan çekildi, 6236 ayetin 6232'si — kalan 4'ü kaynağın
+      kendisi boş döndürdü), **Ömer Nasuhi Bilmen** (GitHub aynası, lisansı doğrulanmamış).
+- [ ] **Önemli telif notu:** Diyanet, Kur'an Yolu ve Ömer Nasuhi Bilmen meâlleri muhtemelen hâlâ telif altında
+      ve üçüncü parti kaynaklardan (doğrulanmamış lisanslı GitHub aynaları / Diyanet'in kendi sitesi) alındı.
+      Bu, projenin kendi kuralıyla ("modern mealler uygulamaya gömülmez, kullanıcı kendi ekler") çelişiyor.
+      **Kullanıcıya soruldu ve bilerek kişisel/tek kullanıcılık kullanım için kalmasına karar verildi**
+      (dağıtılmıyor/satılmıyor, sadece kendi bilgisayarında). Uygulama dışına dağıtılacaksa bu karar yeniden
+      gözden geçirilmeli.
+- [ ] Bir veri kalitesi hatası bulundu ve düzeltildi: `download_meals.py` GitHub aynasının kendi `source`/
+      `license` alanlarını (ör. Elmalılı için gerçek "Public domain" notu) kontrol etmeden genel bir "doğrulanmalı"
+      notuyla eziyordu; artık önce kaynağın kendi alanlarına bakıyor.

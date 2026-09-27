@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type {
   Ayah,
+  MealEntry,
   Book,
   BookmarkWithLabel,
   BookSection,
@@ -29,6 +30,8 @@ import type { ChatMessage, OllamaModel } from '../main/ollama'
 const api = {
   listSurahs: (): Promise<Surah[]> => ipcRenderer.invoke('quran:list-surahs'),
   getAyahs: (surah: number): Promise<Ayah[]> => ipcRenderer.invoke('quran:get-ayahs', surah),
+  getMealsForAyah: (surah: number, ayah: number): Promise<MealEntry[]> =>
+    ipcRenderer.invoke('quran:get-meals-for-ayah', surah, ayah),
   getTafsirsForAyah: (surah: number, ayah: number): Promise<TafsirEntry[]> =>
     ipcRenderer.invoke('tefsir:get-for-ayah', surah, ayah),
   searchAyahs: (query: string): Promise<Ayah[]> => ipcRenderer.invoke('quran:search', query),

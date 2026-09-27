@@ -27,6 +27,25 @@ export interface Ayah {
   text_simple: string
 }
 
+export interface MealEntry {
+  source_id: string
+  title: string
+  translator: string
+  origin_url: string
+  license_note: string
+  text: string
+}
+
+export function getMealsForAyah(dbs: Databases, surah: number, ayah: number): MealEntry[] {
+  return dbs.quran
+    .prepare(
+      `SELECT m.source_id, s.title, s.translator, s.origin_url, s.license_note, m.text
+       FROM meal_entries m JOIN meal_sources s ON s.id = m.source_id
+       WHERE m.surah = ? AND m.ayah = ? ORDER BY s.ordering, s.title`
+    )
+    .all(surah, ayah) as MealEntry[]
+}
+
 export interface TafsirEntry {
   source_id: string
   title: string

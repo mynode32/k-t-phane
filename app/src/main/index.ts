@@ -12,6 +12,7 @@ import {
   clearChatHistory,
   deleteNote,
   getAyahs,
+  getMealsForAyah,
   getBookProgress,
   getBookSections,
   getHadithByNumber,
@@ -92,6 +93,7 @@ app.whenReady().then(() => {
 
   ipcMain.handle('quran:list-surahs', () => listSurahs(dbs))
   ipcMain.handle('quran:get-ayahs', (_e, surah: number) => getAyahs(dbs, surah))
+  ipcMain.handle('quran:get-meals-for-ayah', (_e, surah: number, ayah: number) => getMealsForAyah(dbs, surah, ayah))
   ipcMain.handle('tefsir:get-for-ayah', (_e, surah: number, ayah: number) => getTafsirsForAyah(dbs, surah, ayah))
   ipcMain.handle('quran:search', (_e, query: string) => searchAyahs(dbs, query))
   ipcMain.handle('tefsir:search', (_e, query: string) => searchTafsirs(dbs, query))

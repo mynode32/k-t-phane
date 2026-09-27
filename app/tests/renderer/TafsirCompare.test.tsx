@@ -60,6 +60,36 @@ describe('TafsirCompare', () => {
     )
   })
 
+  it('shows imported meals and lets the reader hide one without hiding the others', async () => {
+    vi.stubGlobal('api', {
+      getTafsirsForAyah: vi.fn().mockResolvedValue([
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî tefsiri metni', mezhep: null }
+      ]),
+      getMealsForAyah: vi.fn().mockResolvedValue([
+        {
+          source_id: 'elmalili-hamdi-yazir', title: 'Hak Dini Kur’an Dili - Meal', translator: 'Elmalılı Hamdi Yazır',
+          origin_url: 'https://example.test/elmalili', license_note: 'Public domain (kaynak: Tanzil).',
+          text: 'Elmalılı meal metni'
+        },
+        {
+          source_id: 'diyanet', title: 'Kur’an-ı Kerim Meali', translator: 'Diyanet İşleri Başkanlığı',
+          origin_url: 'https://example.test/diyanet', license_note: 'Kaynak deposunun lisansı doğrulanmalıdır.',
+          text: 'Diyanet meal metni'
+        }
+      ])
+    })
+    render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
+    expect(await screen.findByText('Elmalılı meal metni')).toBeInTheDocument()
+    expect(screen.getByText('Diyanet meal metni')).toBeInTheDocument()
+    // the per-meal license note must be visible, not just linked away to --
+    // it's the whole point of tracking it (see queries.ts's MealEntry doc)
+    expect(screen.getByText(/Public domain/)).toBeInTheDocument()
+    expect(screen.getByText(/lisansı doğrulanmalıdır/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Diyanet İşleri Başkanlığı' }))
+    expect(screen.queryByText('Diyanet meal metni')).not.toBeInTheDocument()
+    expect(screen.getByText('Elmalılı meal metni')).toBeInTheDocument()
+  })
+
   it('filters tafsirs by mezhep using the tag checkboxes', async () => {
     vi.stubGlobal('api', {
       getTafsirsForAyah: vi.fn().mockResolvedValue([

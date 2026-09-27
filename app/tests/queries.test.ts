@@ -16,6 +16,7 @@ import {
   getHadithByNumber,
   getHadiths,
   getHadithSections,
+  getMealsForAyah,
   getReadingProgress,
   getSiraEventSections,
   getTafsirsForAyah,
@@ -85,6 +86,16 @@ function buildDbs(): Databases {
     `INSERT INTO ayahs (surah, ayah, text_uthmani, text_simple, text_normalized) VALUES
      (1, 1, 'بِسْمِ اللَّهِ', 'بسم الله', 'بسم الله'),
      (1, 2, 'الرَّحْمَٰنِ الرَّحِيمِ', 'الرحمن الرحيم', 'الرحمن الرحيم')`
+  )
+  quran.exec(
+    `INSERT INTO meal_sources (id, title, translator, origin_url, license_note, ordering) VALUES
+     ('elmalili-hamdi-yazir', 'Hak Dini Kur’an Dili - Meal', 'Elmalılı Muhammed Hamdi Yazır', 'https://example.test/elmalili', 'Test source', 10),
+     ('diyanet', 'Kur’an-ı Kerim Meali', 'Diyanet İşleri Başkanlığı', 'https://example.test/diyanet', 'Test source', 20)`
+  )
+  quran.exec(
+    `INSERT INTO meal_entries (source_id, surah, ayah, text) VALUES
+     ('elmalili-hamdi-yazir', 1, 1, 'Elmalılı meal metni'),
+     ('diyanet', 1, 1, 'Diyanet meal metni')`
   )
   quran.exec(
     `INSERT INTO ayahs_fts (surah, ayah, text_normalized) VALUES
@@ -201,6 +212,14 @@ describe('queries', () => {
 
   it('returns an empty array when no source has a tafsir for that ayah', () => {
     expect(getTafsirsForAyah(dbs, 1, 2)).toEqual([])
+  })
+
+  it('returns every imported meal for an ayah with its attribution', () => {
+    expect(getMealsForAyah(dbs, 1, 1)).toEqual([
+      expect.objectContaining({ source_id: 'elmalili-hamdi-yazir', text: 'Elmalılı meal metni' }),
+      expect.objectContaining({ source_id: 'diyanet', text: 'Diyanet meal metni' })
+    ])
+    expect(getMealsForAyah(dbs, 1, 2)).toEqual([])
   })
 
   it('returns a tafsir entry that spans a range of ayahs, for any ayah inside it (Faz 5 rivayet tefsirs)', () => {

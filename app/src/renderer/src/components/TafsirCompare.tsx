@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { TafsirEntry } from '../../../main/db/queries'
+import type { MealEntry, TafsirEntry } from '../../../main/db/queries'
 
 interface TafsirCompareProps {
   selected: { surah: number; ayah: number } | null
@@ -61,6 +61,50 @@ function MezhepFilter({
   )
 }
 
+function MealComparison({ meals }: { meals: MealEntry[] }): React.JSX.Element | null {
+  const [visible, setVisible] = useState<Set<string>>(() => new Set(meals.map((m) => m.source_id)))
+
+  useEffect(() => setVisible(new Set(meals.map((m) => m.source_id))), [meals])
+  if (meals.length === 0) return null
+  return (
+    <section className="mb-8 border-y border-stone-300 py-4">
+      <p className="mb-3 text-xs tracking-wider text-stone-400">MEAL KARŞILAŞTIRMA</p>
+      <div className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-600">
+        {meals.map((meal) => (
+          <label key={meal.source_id} className="flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={visible.has(meal.source_id)}
+              onChange={() => setVisible((previous) => {
+                const next = new Set(previous)
+                if (next.has(meal.source_id)) next.delete(meal.source_id)
+                else next.add(meal.source_id)
+                return next
+              })}
+              className="accent-rubric-600"
+            />
+            {meal.translator}
+          </label>
+        ))}
+      </div>
+      <div className="space-y-4">
+        {meals.filter((meal) => visible.has(meal.source_id)).map((meal) => (
+          <article key={meal.source_id} className="border-t border-stone-200 pt-3">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-rubric-700">{meal.title}</h3>
+            <p className="mt-1 whitespace-pre-line text-sm leading-6 text-stone-800">{meal.text}</p>
+            <p className="mt-1 text-[11px] text-stone-500">
+              {meal.license_note} —{' '}
+              <a href={meal.origin_url} className="hover:underline">
+                kaynak
+              </a>
+            </p>
+          </article>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 const TRANSLATE_SYSTEM_PROMPT =
   'Sen bir Arapça-Türkçe çevirmensin. Sana verilen klasik Arapça tefsir metnini akıcı bir Türkçeye çevir. ' +
   'Sadece çeviriyi ver; yorum, ek açıklama veya dipnot ekleme. Cevabın SADECE Türkçe olsun; İngilizce, Çince ' +
@@ -68,6 +112,7 @@ const TRANSLATE_SYSTEM_PROMPT =
 
 export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): React.JSX.Element {
   const [tafsirs, setTafsirs] = useState<TafsirEntry[] | null>(null)
+  const [meals, setMeals] = useState<MealEntry[]>([])
   const [hiddenMezheps, setHiddenMezheps] = useState<Set<string>>(new Set())
   const [translations, setTranslations] = useState<Record<string, string>>({})
   const [translatingId, setTranslatingId] = useState<string | null>(null)
@@ -79,9 +124,15 @@ export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): Re
     setTranslatingId(null)
     if (!selected) {
       setTafsirs(null)
+      setMeals([])
       return
     }
     window.api.getTafsirsForAyah(selected.surah, selected.ayah).then(setTafsirs)
+    // Allows a renderer hot reload to remain usable while an old preload is
+    // still attached; normal startup always provides this method.
+    if (typeof window.api.getMealsForAyah === 'function') {
+      window.api.getMealsForAyah(selected.surah, selected.ayah).then(setMeals)
+    }
   }, [selected])
 
   async function translateToTurkish(t: TafsirEntry): Promise<void> {
@@ -157,6 +208,7 @@ export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): Re
   return (
     <div>
       <Header selected={selected} />
+      <MealComparison meals={meals} />
       <MezhepFilter mezheps={mezheps} hidden={hiddenMezheps} onToggle={toggleMezhep} />
       {onSummarize ? (
         <button
@@ -187,8 +239,10 @@ export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): Re
                 {translatingId === t.source_id ? 'Çevriliyor…' : 'Türkçeye Çevir (yapay zekâ)'}
               </button>
             </div>
+            <div className={translations[t.source_id] !== undefined ? 'grid gap-5 lg:grid-cols-2' : ''}>
             {translations[t.source_id] !== undefined ? (
               <div className="mb-3 rounded-sm border border-gold-600/40 bg-mushaf-100 px-3 py-2">
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-rubric-700">Türkçe karşılık</p>
                 <p className="whitespace-pre-line text-sm text-stone-800">
                   {translations[t.source_id] || '…'}
                 </p>
@@ -207,6 +261,7 @@ export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): Re
             >
               {t.text}
             </p>
+            </div>
           </article>
         ))}
       </div>
