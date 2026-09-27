@@ -61,17 +61,56 @@ function MezhepFilter({
   )
 }
 
+const TRANSLATE_SYSTEM_PROMPT =
+  'Sen bir Arapça-Türkçe çevirmensin. Sana verilen klasik Arapça tefsir metnini akıcı bir Türkçeye çevir. ' +
+  'Sadece çeviriyi ver; yorum, ek açıklama veya dipnot ekleme. Cevabın SADECE Türkçe olsun; İngilizce, Çince ' +
+  'veya başka bir dilden tek bir kelime bile kullanma.'
+
 export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): React.JSX.Element {
   const [tafsirs, setTafsirs] = useState<TafsirEntry[] | null>(null)
   const [hiddenMezheps, setHiddenMezheps] = useState<Set<string>>(new Set())
+  const [translations, setTranslations] = useState<Record<string, string>>({})
+  const [translatingId, setTranslatingId] = useState<string | null>(null)
+  const [translateErrors, setTranslateErrors] = useState<Record<string, string>>({})
 
   useEffect(() => {
+    setTranslations({})
+    setTranslateErrors({})
+    setTranslatingId(null)
     if (!selected) {
       setTafsirs(null)
       return
     }
     window.api.getTafsirsForAyah(selected.surah, selected.ayah).then(setTafsirs)
   }, [selected])
+
+  async function translateToTurkish(t: TafsirEntry): Promise<void> {
+    setTranslatingId(t.source_id)
+    setTranslateErrors((prev) => {
+      const next = { ...prev }
+      delete next[t.source_id]
+      return next
+    })
+    setTranslations((prev) => ({ ...prev, [t.source_id]: '' }))
+    let unsubscribe: (() => void) | null = null
+    try {
+      const models = await window.api.listAiModels()
+      const model = models.find((m) => m.capabilities.includes('completion'))
+      if (!model) throw new Error('Kullanılabilir bir yapay zekâ modeli bulunamadı (Ollama çalışıyor mu?).')
+      unsubscribe = window.api.onAiChatChunk((delta) => {
+        setTranslations((prev) => ({ ...prev, [t.source_id]: (prev[t.source_id] ?? '') + delta }))
+      })
+      await window.api.aiChatStream(model.name, [
+        { role: 'system', content: TRANSLATE_SYSTEM_PROMPT },
+        { role: 'user', content: t.text }
+      ])
+    } catch (e) {
+      setTranslateErrors((prev) => ({ ...prev, [t.source_id]: e instanceof Error ? e.message : String(e) }))
+    } finally {
+      unsubscribe?.()
+      setTranslatingId((current) => (current === t.source_id ? null : current))
+    }
+  }
 
   const mezheps = useMemo(
     () => Array.from(new Set((tafsirs ?? []).map((t) => t.mezhep).filter((m): m is string => Boolean(m)))),
@@ -134,10 +173,33 @@ export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): Re
       <div className="flex flex-col gap-8">
         {visible.map((t) => (
           <article key={t.source_id} className="border-t-2 border-stone-300 pt-3">
-            <h3 className="mb-2 text-xs font-semibold tracking-wider text-rubric-700 uppercase">
-              {t.title}
-              {t.author ? <span className="font-normal text-stone-500 normal-case"> — {t.author}</span> : null}
-            </h3>
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <h3 className="text-xs font-semibold tracking-wider text-rubric-700 uppercase">
+                {t.title}
+                {t.author ? <span className="font-normal text-stone-500 normal-case"> — {t.author}</span> : null}
+              </h3>
+              <button
+                type="button"
+                onClick={() => translateToTurkish(t)}
+                disabled={translatingId !== null}
+                className="shrink-0 text-xs normal-case text-rubric-700 hover:underline disabled:opacity-40"
+              >
+                {translatingId === t.source_id ? 'Çevriliyor…' : 'Türkçeye Çevir (yapay zekâ)'}
+              </button>
+            </div>
+            {translations[t.source_id] !== undefined ? (
+              <div className="mb-3 rounded-sm border border-gold-600/40 bg-mushaf-100 px-3 py-2">
+                <p className="whitespace-pre-line text-sm text-stone-800">
+                  {translations[t.source_id] || '…'}
+                </p>
+                <p className="mt-1 text-[11px] text-red-700">
+                  Yapay zekâ çevirisi, kaynak değil — yanlış olabilir, doğrulamadan güvenmeyin.
+                </p>
+              </div>
+            ) : null}
+            {translateErrors[t.source_id] ? (
+              <p className="mb-3 text-xs text-red-700">Hata: {translateErrors[t.source_id]}</p>
+            ) : null}
             <p
               dir="rtl"
               className="max-w-prose whitespace-pre-line text-right font-arabic leading-[1.95] text-stone-800"

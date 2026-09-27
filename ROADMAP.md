@@ -53,7 +53,21 @@
       doğrudan sonucun yanına kırmızı ve net bir uyarıyla gösteriliyor: "Yapay zekâ tahmini, sözlük değil —
       yanlış olabilir, doğrulamadan güvenmeyin." `think: false` hız için varsayılan yapıldı (doğruluğu
       değiştirmedi, sadece 78s→4s indirdi). Gerçek bir Türkçe Arapça-Kur'an kelime sözlüğü verisi hâlâ
-      bulunamadı; bulunursa bu yapay zekâ tahmini yerine geçmeli.
+      bulunamadı; bulunursa bu yapay zekâ tahmini yerine geçmeli. Ayrıca kelime tıklamasında art
+      arda İngilizce gösterimi kaldırıldı (kullanıcı istemiyordu) ve çeviri artık düğmeye basmadan,
+      kelime seçilir seçilmez otomatik tetikleniyor.
+- [x] **Tefsir metinleri için "Türkçeye Çevir" eklendi, ciddi bir güvenilirlik uyarısıyla (2026-09-27,
+      kullanıcı isteğiyle — "Arapça tefsiri Türkçe okumak istiyorum"):** TafsirCompare'da her kaynağın yanına
+      bir düğme eklendi; Faz 8'in mevcut `aiChatStream` altyapısını (AI Asistan'la aynı) kullanarak seçili
+      tefsirin tam metnini akışlı şekilde Türkçeye çeviriyor. **Ciddi dürüstlük notu, gerçek Ollama'ya karşı
+      ölçüldü:** qwen3:14b, gerçek bir Kummî tefsir paragrafında (münafıklar hakkında) `think:false` ile ya
+      "metin bozuk/anlaşılamıyor" dedi ya da **tamamen alakasız, uydurma bir çeviri** üretti (namazla ilgili,
+      konuyla hiç ilgisi olmayan bir cevap) — bu, tek kelime çevirisinden daha ciddi bir hata, çünkü dini bir
+      metne yanlış/uydurma bir görüş atfediyor. `think:true` ile aynı paragraf 150 saniyede bile
+      tamamlanmadı (zaman aşımına uğradı), yani bu modelde pratik bir çözüm değil. Özellik, güçlü bir
+      uyarıyla ("kaynak değil, doğrulamadan güvenmeyin") kalıyor çünkü altyapı doğru ve gelecekte daha
+      yetenekli bir yerel model ile işe yarayabilir — ama qwen3:14b ile **şu haliyle güvenilir değil**,
+      kullanıcıya doğrudan söylendi.
 - [ ] Klasik sözlüklerin (Lisânü'l-Arab, el-Kâmûsü'l-Muhît, Tâcü'l-Arûs, es-Sıhâh, Müfredât, Lane's Lexicon)
       tam metni henüz içe aktarılmadı — bunlar temiz/yapılandırılmış veri olarak kolayca bulunamadı, ayrı bir
       araştırma gerektiriyor (muhtemelen Şâmile kaynaklı, Faz 5'in kapsamına daha yakın).

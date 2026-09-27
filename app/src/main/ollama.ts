@@ -35,7 +35,13 @@ export async function ollamaChatStream(
   const res = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages, stream: true })
+    // think: false -- measured against a real local Ollama (qwen3:14b): its
+    // "thinking" phase produces no streamed message.content at all, so the
+    // user sees zero progress (not even the placeholder growing) for the
+    // entire phase, indistinguishable from a hang. It also didn't produce
+    // better answers in the word-translate case this was first found in.
+    // Ignored by models that don't support it.
+    body: JSON.stringify({ model, messages, stream: true, think: false })
   })
   if (!res.ok) throw new Error(`Ollama sohbet isteği başarısız (HTTP ${res.status})`)
   if (!res.body) throw new Error('Ollama akış yanıtı alınamadı')
@@ -84,7 +90,8 @@ export async function translateArabicWord(model: string, word: string, ayahText:
           content:
             'Sen bir Arapça-Türkçe Kur\'an sözlüğüsün. Sadece verilen kelimenin bu ayet içindeki Türkçe ' +
             'karşılığını, en fazla birkaç kelimeyle ver. Açıklama, dipnot, gramer bilgisi veya alternatif ' +
-            'anlam ekleme; sadece anlamı yaz.'
+            'anlam ekleme; sadece anlamı yaz. Cevabın SADECE Türkçe olsun; İngilizce, Çince veya başka bir ' +
+            'dilden tek bir kelime veya karakter bile kullanma.'
         },
         { role: 'user', content: `Ayet: "${ayahText}"\n\nBu ayetteki "${word}" kelimesinin Türkçe anlamı nedir?` }
       ],

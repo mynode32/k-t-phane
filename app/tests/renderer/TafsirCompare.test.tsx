@@ -3,6 +3,21 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { TafsirCompare } from '../../src/renderer/src/components/TafsirCompare'
 
+// Mirrors the real IPC round-trip: registers the onAiChatChunk callback,
+// then delivers `reply` through it once aiChatStream is invoked.
+function streamingChatMock(reply: string): { aiChatStream: ReturnType<typeof vi.fn>; onAiChatChunk: ReturnType<typeof vi.fn> } {
+  let chunkCallback: ((delta: string) => void) | null = null
+  const onAiChatChunk = vi.fn((cb: (delta: string) => void) => {
+    chunkCallback = cb
+    return vi.fn()
+  })
+  const aiChatStream = vi.fn().mockImplementation(async () => {
+    chunkCallback?.(reply)
+    return reply
+  })
+  return { aiChatStream, onAiChatChunk }
+}
+
 describe('TafsirCompare', () => {
   it('prompts to pick an ayah when nothing is selected', () => {
     render(<TafsirCompare selected={null} />)
@@ -92,5 +107,93 @@ describe('TafsirCompare', () => {
     expect(prompt).toContain('1:1')
     expect(prompt).toContain('Taberî metni')
     expect(prompt).not.toContain('Zemahşerî metni')
+  })
+
+  it('streams a Turkish AI translation of one tafsir, with a not-a-source disclaimer', async () => {
+    const { aiChatStream, onAiChatChunk } = streamingChatMock('Taberî metninin Türkçe çevirisi.')
+    vi.stubGlobal('api', {
+      getTafsirsForAyah: vi.fn().mockResolvedValue([
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: null }
+      ]),
+      listAiModels: vi.fn().mockResolvedValue([{ name: 'qwen3:14b', capabilities: ['completion'] }]),
+      aiChatStream,
+      onAiChatChunk
+    })
+    render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
+    await screen.findByText('Taberî metni')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Türkçeye Çevir (yapay zekâ)' }))
+
+    expect(await screen.findByText('Taberî metninin Türkçe çevirisi.')).toBeInTheDocument()
+    expect(screen.getByText(/doğrulamadan güvenmeyin/)).toBeInTheDocument()
+    const sentMessages = aiChatStream.mock.calls[0][1] as { role: string; content: string }[]
+    expect(sentMessages.find((m) => m.role === 'user')?.content).toBe('Taberî metni')
+  })
+
+  it('shows a graceful error when translation fails (e.g. Ollama not running)', async () => {
+    vi.stubGlobal('api', {
+      getTafsirsForAyah: vi.fn().mockResolvedValue([
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: null }
+      ]),
+      listAiModels: vi.fn().mockRejectedValue(new Error('fetch failed')),
+      aiChatStream: vi.fn(),
+      onAiChatChunk: vi.fn()
+    })
+    render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
+    await screen.findByText('Taberî metni')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Türkçeye Çevir (yapay zekâ)' }))
+
+    expect(await screen.findByText(/Hata:/)).toBeInTheDocument()
+  })
+
+  it('disables every translate button while one translation is in flight', async () => {
+    let resolveStream: (() => void) | null = null
+    const aiChatStream = vi.fn().mockImplementation(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveStream = () => resolve('çeviri')
+        })
+    )
+    vi.stubGlobal('api', {
+      getTafsirsForAyah: vi.fn().mockResolvedValue([
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: null },
+        { source_id: 'ibnkathir', title: "Tefsîru'l-Kur'âni'l-Azîm", author: 'İbn Kesîr', text: 'İbn Kesîr metni', mezhep: null }
+      ]),
+      listAiModels: vi.fn().mockResolvedValue([{ name: 'qwen3:14b', capabilities: ['completion'] }]),
+      aiChatStream,
+      onAiChatChunk: vi.fn().mockReturnValue(vi.fn())
+    })
+    render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
+    await screen.findByText('Taberî metni')
+
+    const buttons = screen.getAllByRole('button', { name: 'Türkçeye Çevir (yapay zekâ)' })
+    fireEvent.click(buttons[0])
+
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Çevriliyor…' })).toHaveLength(1))
+    expect(screen.getByRole('button', { name: 'Türkçeye Çevir (yapay zekâ)' })).toBeDisabled()
+
+    resolveStream?.()
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Türkçeye Çevir (yapay zekâ)' })).toHaveLength(2))
+  })
+
+  it('clears any translation when the selected ayah changes', async () => {
+    const { aiChatStream, onAiChatChunk } = streamingChatMock('çeviri metni')
+    vi.stubGlobal('api', {
+      getTafsirsForAyah: vi.fn().mockResolvedValue([
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: null }
+      ]),
+      listAiModels: vi.fn().mockResolvedValue([{ name: 'qwen3:14b', capabilities: ['completion'] }]),
+      aiChatStream,
+      onAiChatChunk
+    })
+    const { rerender } = render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
+    await screen.findByText('Taberî metni')
+    fireEvent.click(screen.getByRole('button', { name: 'Türkçeye Çevir (yapay zekâ)' }))
+    await screen.findByText('çeviri metni')
+
+    rerender(<TafsirCompare selected={{ surah: 1, ayah: 2 }} />)
+
+    await waitFor(() => expect(screen.queryByText('çeviri metni')).not.toBeInTheDocument())
   })
 })

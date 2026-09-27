@@ -38,11 +38,13 @@ function WordInfoPanel({
   const [turkish, setTurkish] = useState<string | null>(null)
   const [translateError, setTranslateError] = useState<string | null>(null)
 
-  if (!word.info) return <p className="text-xs text-stone-500">Yükleniyor…</p>
-  const { segments, gloss_en: glossEn, transliteration } = word.info
-  const wordText = segments.map((s) => s.text_ar).join('')
+  const wordText = word.info ? word.info.segments.map((s) => s.text_ar).join('') : ''
 
-  function translate(): void {
+  // Auto-translates as soon as the word's morphology loads (word.info goes
+  // from null to set) -- the user asked for the meaning "kelimeye tıklayınca"
+  // (right when the word is clicked), not behind a second button press.
+  useEffect(() => {
+    if (!word.info) return
     setTranslating(true)
     setTranslateError(null)
     window.api
@@ -55,7 +57,13 @@ function WordInfoPanel({
       .then(setTurkish)
       .catch((e) => setTranslateError(e instanceof Error ? e.message : String(e)))
       .finally(() => setTranslating(false))
-  }
+    // wordText/ayahText are derived from word.info and stable per mount
+    // (this component is remounted via a `key` per word, see QuranReader).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [word.info])
+
+  if (!word.info) return <p className="text-xs text-stone-500">Yükleniyor…</p>
+  const { segments } = word.info
 
   return (
     <div dir="rtl" className="space-y-1 text-right text-sm text-stone-700">
@@ -88,12 +96,6 @@ function WordInfoPanel({
           ) : null}
         </p>
       ))}
-      {glossEn ? (
-        <p dir="ltr" className="text-left text-xs text-stone-500">
-          (İng.) {glossEn}
-          {transliteration ? ` · ${transliteration}` : ''}
-        </p>
-      ) : null}
       <div dir="ltr" className="text-left text-xs">
         {turkish ? (
           <div>
@@ -104,16 +106,9 @@ function WordInfoPanel({
               Yapay zekâ tahmini, sözlük değil — yanlış olabilir, doğrulamadan güvenmeyin.
             </p>
           </div>
-        ) : (
-          <button
-            type="button"
-            onClick={translate}
-            disabled={translating}
-            className="text-rubric-700 hover:underline disabled:opacity-50"
-          >
-            {translating ? 'Çevriliyor…' : 'Türkçe anlamını göster (yapay zekâ)'}
-          </button>
-        )}
+        ) : translating ? (
+          <p className="text-stone-400">Türkçe anlamı getiriliyor…</p>
+        ) : null}
         {translateError ? <p className="mt-1 text-red-700">Hata: {translateError}</p> : null}
       </div>
     </div>

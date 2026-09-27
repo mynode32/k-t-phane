@@ -68,7 +68,8 @@ describe('ollama', () => {
     expect(body).toEqual({
       model: 'qwen3:14b',
       messages: [{ role: 'user', content: 'Selam' }],
-      stream: true
+      stream: true,
+      think: false
     })
   })
 
