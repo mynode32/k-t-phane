@@ -21,6 +21,7 @@ import {
   globalSearch,
   getWirdForDay,
   getWirdLog,
+  getWirdLogMonth,
   getWordInfo,
   deleteNote,
   isBookmarked,
@@ -304,6 +305,18 @@ describe('queries', () => {
     expect(getWirdLog(dbs, '2026-09-27')).toEqual({ 'dalail-hizb-1': true })
     setWirdDone(dbs, '2026-09-27', 'dalail-hizb-1', false)
     expect(getWirdLog(dbs, '2026-09-27')).toEqual({ 'dalail-hizb-1': false })
+  })
+
+  it('counts completed wirds per day for a month, for the Zikir calendar', () => {
+    expect(getWirdLogMonth(dbs, '2026-09')).toEqual({})
+
+    setWirdDone(dbs, '2026-09-27', 'dalail-hizb-1', true)
+    setWirdDone(dbs, '2026-09-27', 'dalail-hizb-2', true)
+    setWirdDone(dbs, '2026-09-28', 'dalail-hizb-1', true)
+    setWirdDone(dbs, '2026-09-29', 'dalail-hizb-1', false)
+    setWirdDone(dbs, '2026-08-15', 'dalail-hizb-1', true)
+
+    expect(getWirdLogMonth(dbs, '2026-09')).toEqual({ '2026-09-27': 2, '2026-09-28': 1 })
   })
 
   it('lists books and their sections for the general book reader', () => {

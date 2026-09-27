@@ -21,6 +21,7 @@ import {
   globalSearch,
   getWirdForDay,
   getWirdLog,
+  getWirdLogMonth,
   getWordInfo,
   isBookmarked,
   isLibraryEmpty,
@@ -107,6 +108,7 @@ app.whenReady().then(() => {
   ipcMain.handle('zikir:list-wirds', () => listWirdTexts(dbs))
   ipcMain.handle('zikir:get-for-day', (_e, dayOfWeek: number) => getWirdForDay(dbs, dayOfWeek))
   ipcMain.handle('zikir:get-log', (_e, date: string) => getWirdLog(dbs, date))
+  ipcMain.handle('zikir:get-log-month', (_e, yearMonth: string) => getWirdLogMonth(dbs, yearMonth))
   ipcMain.handle('zikir:set-done', (_e, date: string, wirdId: string, done: boolean) =>
     setWirdDone(dbs, date, wirdId, done)
   )

@@ -79,7 +79,8 @@
 - [x] "Bugünün virdi" ekranı: uygulama açık gün hangisiyse o günün hizbini otomatik gösteriyor (spec §2.7).
 - [x] Günlük "okudum" işaretleme, user.db'de tarihe göre kayıtlı (wird_log tablosu).
 - [x] Zikir sayacı (tesbih) — say/sıfırla, oturum içi (kaydedilmiyor, kalıcı sayaç istenirse eklenebilir).
-- [ ] Takvim görünümü (hangi gün ne okundu) henüz yok, sadece bugünün durumu gösteriliyor.
+- [x] Takvim görünümü eklendi (2026-09-27): ay bazlı ızgara, o gün tamamlanan vird sayısını gösteriyor, bugün
+      çerçeveyle vurgulanıyor, önceki/sonraki aya geçilebiliyor.
 - [ ] Cevşenü'l-Kebîr, Hizbü'l-Bahr, Evrâd-ı Fethiyye, Evrâd-ı Bahâiyye, el-Hizbü'l-A'zam gibi diğer virdler
       henüz eklenmedi — Delâil dışında temiz/yapılandırılmış kaynak bulunamadı, ayrı araştırma gerekiyor.
 - [ ] Tam ekran okuma modu / gece modu henüz yok (spec §2.7, genel tema sistemiyle birlikte Faz 9'da gelecek).

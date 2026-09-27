@@ -253,6 +253,13 @@ export function getWirdLog(dbs: Databases, date: string): Record<string, boolean
   return Object.fromEntries(rows.map((r) => [r.wird_id, r.done === 1]))
 }
 
+export function getWirdLogMonth(dbs: Databases, yearMonth: string): Record<string, number> {
+  const rows = dbs.user
+    .prepare("SELECT date, COUNT(*) AS count FROM wird_log WHERE date LIKE ? AND done = 1 GROUP BY date")
+    .all(`${yearMonth}-%`) as { date: string; count: number }[]
+  return Object.fromEntries(rows.map((r) => [r.date, r.count]))
+}
+
 export function setWirdDone(dbs: Databases, date: string, wirdId: string, done: boolean): void {
   dbs.user
     .prepare(

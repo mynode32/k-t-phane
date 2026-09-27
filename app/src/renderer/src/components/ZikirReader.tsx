@@ -11,10 +11,88 @@ function todayDayOfWeek(): number {
   return jsDay === 0 ? 7 : jsDay // 1=Monday..7=Sunday
 }
 
+const WEEKDAY_LABELS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']
+const MONTH_LABELS = [
+  'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'
+]
+
+function yearMonthKey(year: number, month: number): string {
+  return `${year}-${String(month + 1).padStart(2, '0')}`
+}
+
+function WirdCalendar({ refreshSignal }: { refreshSignal: number }): React.JSX.Element {
+  const [cursor, setCursor] = useState(() => new Date())
+  const [monthLog, setMonthLog] = useState<Record<string, number>>({})
+  const today = todayIso()
+
+  const year = cursor.getFullYear()
+  const month = cursor.getMonth()
+
+  useEffect(() => {
+    window.api.getWirdLogMonth(yearMonthKey(year, month)).then(setMonthLog)
+  }, [year, month, refreshSignal])
+
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+  const firstJsDay = new Date(year, month, 1).getDay() // 0=Sunday..6=Saturday
+  const leadingBlanks = firstJsDay === 0 ? 6 : firstJsDay - 1 // Monday-first offset
+
+  const cells: (number | null)[] = [...Array(leadingBlanks).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)]
+
+  return (
+    <div className="mb-8 rounded-sm border border-stone-300 p-4">
+      <div className="mb-3 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setCursor(new Date(year, month - 1, 1))}
+          aria-label="Önceki ay"
+          className="text-xs uppercase text-stone-500 hover:text-rubric-700"
+        >
+          ◂
+        </button>
+        <p className="text-xs tracking-wider text-stone-500">
+          {MONTH_LABELS[month]} {year}
+        </p>
+        <button
+          type="button"
+          onClick={() => setCursor(new Date(year, month + 1, 1))}
+          aria-label="Sonraki ay"
+          className="text-xs uppercase text-stone-500 hover:text-rubric-700"
+        >
+          ▸
+        </button>
+      </div>
+      <div className="grid grid-cols-7 gap-1 text-center text-xs">
+        {WEEKDAY_LABELS.map((label) => (
+          <div key={label} className="pb-1 text-stone-400">
+            {label}
+          </div>
+        ))}
+        {cells.map((day, i) => {
+          if (day === null) return <div key={`blank-${i}`} />
+          const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+          const count = monthLog[iso] ?? 0
+          return (
+            <div
+              key={iso}
+              title={count > 0 ? `${count} vird okundu` : undefined}
+              className={`rounded-sm py-1 ${
+                iso === today ? 'border border-rubric-600' : ''
+              } ${count > 0 ? 'bg-mushaf-200 font-semibold text-stone-900' : 'text-stone-500'}`}
+            >
+              {day}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 export function ZikirReader(): React.JSX.Element {
   const [wirds, setWirds] = useState<WirdText[]>([])
   const [log, setLog] = useState<Record<string, boolean>>({})
   const [tesbih, setTesbih] = useState(0)
+  const [calendarRefresh, setCalendarRefresh] = useState(0)
   const today = todayIso()
 
   useEffect(() => {
@@ -29,6 +107,7 @@ export function ZikirReader(): React.JSX.Element {
     const next = !log[wirdId]
     setLog((prev) => ({ ...prev, [wirdId]: next }))
     window.api.setWirdDone(today, wirdId, next)
+    setCalendarRefresh((n) => n + 1)
   }
 
   return (
@@ -57,6 +136,8 @@ export function ZikirReader(): React.JSX.Element {
           </button>
         </div>
       </div>
+
+      <WirdCalendar refreshSignal={calendarRefresh} />
 
       {wirds.length === 0 ? (
         <p className="text-sm text-stone-500">Bugün için kayıtlı bir vird yok.</p>
