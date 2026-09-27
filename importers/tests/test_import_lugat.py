@@ -54,6 +54,27 @@ def test_import_morphology_writes_rows_and_is_idempotent(isolated_repo, monkeypa
     assert total == 2
 
 
+def test_fetch_morphology_lines_decodes_utf8_when_server_omits_charset(monkeypatch):
+    # Regression: the real server sends Content-Type: application/octet-stream
+    # with no charset, so requests' auto-detected .text mis-guessed the
+    # encoding and turned Arabic into CJK-range mojibake. Must decode the raw
+    # bytes as UTF-8 explicitly instead of trusting resp.text.
+    import import_lugat as il
+
+    class FakeResponse:
+        content = "1:1:1:1\tبِ\tP\tP|PREF|LEM:ب".encode("utf-8")
+        # Simulates requests guessing the wrong encoding (as it does for the
+        # real server, which sends no charset) -- .text must NOT be used.
+        text = content.decode("latin-1")
+
+        def raise_for_status(self):
+            pass
+
+    monkeypatch.setattr(il.requests, "get", lambda *a, **k: FakeResponse())
+    lines = il.fetch_morphology_lines()
+    assert lines == ["1:1:1:1\tبِ\tP\tP|PREF|LEM:ب"]
+
+
 def test_import_glosses_writes_rows(isolated_repo, monkeypatch):
     import common
     import import_lugat as il

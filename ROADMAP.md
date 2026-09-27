@@ -71,6 +71,16 @@
 - [ ] Klasik sözlüklerin (Lisânü'l-Arab, el-Kâmûsü'l-Muhît, Tâcü'l-Arûs, es-Sıhâh, Müfredât, Lane's Lexicon)
       tam metni henüz içe aktarılmadı — bunlar temiz/yapılandırılmış veri olarak kolayca bulunamadı, ayrı bir
       araştırma gerektiriyor (muhtemelen Şâmile kaynaklı, Faz 5'in kapsamına daha yakın).
+- [x] **Kritik hata düzeltmesi: kelime paneli Çince karakter gösteriyordu (2026-09-27, kullanıcı bildirdi —
+      "bu neden hala cince aga bunu düzelt"):** Kök sebep `import_lugat.py`'nin morfoloji kaynağını
+      (`quran-morphology.txt`, GitHub raw) `resp.text` ile okumasıydı; kaynak sunucu `Content-Type` başlığında
+      karakter kümesi bildirmediğinden (`application/octet-stream`), `requests` kütüphanesi kodlamayı yanlış
+      tahmin edip UTF-8 Arapça baytlarını Çince/CJK aralığına bozuyordu (ör. "بِ" → "亘賽"). `lugat.db`'deki
+      130.030 `word_morphology` satırının 129.822'si etkilenmişti (diğer tüm veritabanları — tefsir, hadis,
+      kitaplar, meal, Kur'an metni — temiz çıktı, bu yalnızca bu tabloyu etkiliyordu). Düzeltme:
+      `resp.content.decode("utf-8")` ile açık kodlama; veriler yeniden içe aktarıldı ve 0/130.030 bozuk olarak
+      doğrulandı. Regresyon testi eklendi (`test_fetch_morphology_lines_decodes_utf8_when_server_omits_charset`).
+      Paketlenmiş uygulamanın `%AppData%\Roaming\kutuphanem\data\library\lugat.db` dosyası da güncellendi.
 - [ ] Kelime tıklama sadece `text_uthmani`'nin boşlukla bölünmesiyle çalışıyor; Faz 9'da not edilen ~1735 ayetteki
       hatalı boşluk sorunu bu ayetlerde kelime hizalamasını da kaydırıyor (aynı kök sebep, aynı ertelenmiş çözüm).
 - [x] Kök arama ekranı eklendi (2026-09-27): yeni "Lügat (Kök Arama)" sekmesi, sonuçları listeleyip ilgili ayete

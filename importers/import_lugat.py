@@ -42,7 +42,10 @@ def parse_morphology_line(line: str) -> dict | None:
 def fetch_morphology_lines() -> list[str]:
     resp = requests.get(MORPHOLOGY_URL, timeout=60)
     resp.raise_for_status()
-    return resp.text.splitlines()
+    # Server sends no charset (Content-Type: application/octet-stream), so
+    # requests' auto-detected .text mis-guesses the encoding and corrupts the
+    # Arabic into CJK-range mojibake. Decode explicitly as UTF-8 instead.
+    return resp.content.decode("utf-8").splitlines()
 
 
 def import_morphology(conn) -> int:
