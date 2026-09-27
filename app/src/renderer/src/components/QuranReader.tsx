@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Ayah, Surah, WordInfo } from '../../../main/db/queries'
+import { NotesBookmark } from './NotesBookmark'
 
 interface QuranReaderProps {
   selected: { surah: number; ayah: number } | null
@@ -252,6 +253,9 @@ export function QuranReader({ selected, onAyahSelect, onSearchRoot }: QuranReade
               <div className="mb-2 rounded-sm border border-gold-600/40 bg-mushaf-100 px-3 py-2">
                 <WordInfoPanel word={activeWord} onSearchRoot={onSearchRoot} />
               </div>
+            ) : null}
+            {selected?.surah === a.surah && selected.ayah === a.ayah ? (
+              <NotesBookmark targetType="ayah" targetId={`${a.surah}:${a.ayah}`} />
             ) : null}
           </li>
         ))}

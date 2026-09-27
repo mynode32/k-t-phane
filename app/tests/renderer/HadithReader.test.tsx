@@ -13,7 +13,9 @@ beforeEach(() => {
     getHadiths: vi
       .fn()
       .mockResolvedValue([{ book_id: 'bukhari', hadith_number: 1, section_number: 1, text_ar: 'حديث الأول' }]),
-    getHadithByNumber: vi.fn()
+    getHadithByNumber: vi.fn(),
+    isBookmarked: vi.fn().mockResolvedValue(false),
+    listNotes: vi.fn().mockResolvedValue([])
   })
 })
 
@@ -37,7 +39,9 @@ describe('HadithReader', () => {
       ]),
       getHadithSections: vi.fn().mockResolvedValue([]),
       getHadiths: vi.fn().mockResolvedValue([]),
-      getHadithByNumber
+      getHadithByNumber,
+      isBookmarked: vi.fn().mockResolvedValue(false),
+      listNotes: vi.fn().mockResolvedValue([])
     })
     render(<HadithReader />)
 
@@ -62,7 +66,9 @@ describe('HadithReader', () => {
       ]),
       getHadithSections: vi.fn().mockResolvedValue([]),
       getHadiths: vi.fn().mockResolvedValue([]),
-      getHadithByNumber
+      getHadithByNumber,
+      isBookmarked: vi.fn().mockResolvedValue(false),
+      listNotes: vi.fn().mockResolvedValue([])
     })
 
     render(<HadithReader goTo={{ bookId: 'muslim', hadithNumber: 3 }} />)

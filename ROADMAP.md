@@ -114,8 +114,7 @@
 - [ ] Künye/basılı sayfa numarası takibi (`Kurtubî, c. 3, s. 45` gibi alıntı) hâlâ yapılmadı — OpenITI
       metinlerindeki "PageVxxPxxx" işaretleri içe aktarımda atıldı (Faz 9'daki tefsir sayfa-numarası notuyla
       aynı, bilinçli olarak ertelenen kapsam).
-- [ ] Not/vurgu (highlight) özellikleri (spec'in `notes`/`highlights` şeması) hâlâ hiçbir bölümde yok —
-      Faz 1'den beri tutarlı şekilde ertelenen bir kapsam.
+- [x] Not alma: Faz 9'da tüm bölümlere eklendi (bkz. Faz 9 notu). Vurgu (highlight) hâlâ yok.
 
 ## Faz 8 — Yapay zekâ asistanı, yerel Ollama ile (2026-09-27)
 - [x] Gerçek, çalışan Ollama bağlantısı (`http://localhost:11434`, tamamen yerel/offline — bulut yedeği yok,
@@ -168,9 +167,14 @@
       bunu her bileşende (QuranReader, TafsirCompare, HadithReader, ZikirReader, BookReader, FikihCompare,
       AiAssistant, PersonalLibrary, GlobalSearch, Sidebar, App) semantik renk token'larına geçirmeyi
       gerektirir — riskli, geniş kapsamlı bir görsel refactor; yarım bırakmaktansa ayrı bir oturuma bırakıldı.
-- [ ] Not alma / vurgulama (spec'in `notes`/`highlights` şeması) hâlâ hiçbir ekranda yok — Faz 1'den beri
-      tutarlı şekilde ertelenen bir kapsam; şema zaten user.db'de hazır.
-- [ ] Yer imleri / favoriler / son okunanlar ekranı yapılmadı.
+- [x] **Not alma ve yer imi eklendi (2026-09-27):** Ayet, hadis ve kitap bölümü ekranlarında (seçili/açık öğe
+      için) "☆ Yer imi" ve "Not ekle" araçları var — jenerik `target_type`/`target_id` şeması (Faz 1'den beri
+      hazırdı) üzerinden çalışıyor, tek bir `NotesBookmark` bileşeni her üç ekranda da kullanılıyor. Yeni bir
+      "Favoriler" sekmesi tüm yer imlerini, notları ve son okunanları (reading_progress'ten) listeleyip ilgili
+      yere "Git" düğmesiyle gidiyor.
+- [ ] **Vurgulama (highlight) hâlâ yok:** spec'in `highlights` şeması (metin aralığı + renk) hiç migrate
+      edilmedi — Arapça RTL metinde aralık seçimi/offset saklama ayrı, daha riskli bir iş; bilinçli olarak bu
+      turda kapsam dışı bırakıldı.
 - [ ] Replace the placeholder app icon with real artwork.
 - [ ] Kur'an metni gösterim kaynağını değerlendir: `ara-quranuthmanihaf` (fawazahmed0/quran-api) 1735 ayette
       hareke işaretiyle harf arasına gerçek bir boşluk koyuyor (ör. 2:2 "هُدࣰ ى" — font'a özel bir kodlama

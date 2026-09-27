@@ -10,6 +10,7 @@ import { AiAssistant } from './components/AiAssistant'
 import { PersonalLibrary } from './components/PersonalLibrary'
 import { GlobalSearch } from './components/GlobalSearch'
 import { RootSearch } from './components/RootSearch'
+import { Favorites } from './components/Favorites'
 import { EmptyLibraryNotice } from './components/EmptyLibraryNotice'
 import { useArabicZoom } from './useArabicZoom'
 import type { Section } from './types'
@@ -22,6 +23,7 @@ const SECTIONS: Section[] = [
   { id: 'siyer', title: 'Siyer', icon: 'book', screen: 'genel_okuyucu' },
   { id: 'fikih', title: 'Fıkıh', icon: 'layers', screen: 'konu_karsilastirma' },
   { id: 'lugat', title: 'Lügat (Kök Arama)', icon: 'search', screen: 'sozluk' },
+  { id: 'favoriler', title: 'Favoriler', icon: 'heart', screen: 'genel_okuyucu' },
   { id: 'asistan', title: 'Yapay Zekâ Asistanı', icon: 'sparkles', screen: 'sohbet' },
   { id: 'kisisel', title: 'Kişisel Kitaplık', icon: 'library', screen: 'genel_okuyucu' },
   { id: 'arama', title: 'Genel Arama', icon: 'search', screen: 'genel_okuyucu' }
@@ -41,6 +43,21 @@ export default function App(): React.JSX.Element {
     window.api.isLibraryEmpty().then(setLibraryEmpty)
     window.api.getDataDir().then(setDataDir)
   }, [])
+
+  function goToAyah(surah: number, ayah: number): void {
+    setSelected({ surah, ayah })
+    setActiveId('quran')
+  }
+
+  function goToHadith(bookId: string, hadithNumber: number): void {
+    setHadithGoTo({ bookId, hadithNumber })
+    setActiveId('hadis')
+  }
+
+  function goToBookSection(bookId: string, sectionId: number): void {
+    setBookGoTo({ bookId, sectionId })
+    setActiveId('siyer')
+  }
 
   return (
     <div className="flex h-screen flex-col bg-stone-100 text-stone-900">
@@ -101,13 +118,11 @@ export default function App(): React.JSX.Element {
               </section>
             ) : activeId === 'lugat' ? (
               <section className="w-full overflow-auto p-8">
-                <RootSearch
-                  initialRoot={rootQuery}
-                  onGoToAyah={(surah, ayah) => {
-                    setSelected({ surah, ayah })
-                    setActiveId('quran')
-                  }}
-                />
+                <RootSearch initialRoot={rootQuery} onGoToAyah={goToAyah} />
+              </section>
+            ) : activeId === 'favoriler' ? (
+              <section className="w-full overflow-auto p-8">
+                <Favorites onGoToAyah={goToAyah} onGoToHadith={goToHadith} onGoToBookSection={goToBookSection} />
               </section>
             ) : activeId === 'asistan' ? (
               <section className="w-full overflow-auto p-8">
@@ -119,27 +134,14 @@ export default function App(): React.JSX.Element {
               </section>
             ) : activeId === 'arama' ? (
               <section className="w-full overflow-auto p-8">
-                <GlobalSearch
-                  onGoToAyah={(surah, ayah) => {
-                    setSelected({ surah, ayah })
-                    setActiveId('quran')
-                  }}
-                  onGoToHadith={(bookId, hadithNumber) => {
-                    setHadithGoTo({ bookId, hadithNumber })
-                    setActiveId('hadis')
-                  }}
-                  onGoToBookSection={(bookId, sectionId) => {
-                    setBookGoTo({ bookId, sectionId })
-                    setActiveId('siyer')
-                  }}
-                />
+                <GlobalSearch onGoToAyah={goToAyah} onGoToHadith={goToHadith} onGoToBookSection={goToBookSection} />
               </section>
             ) : (
               <div className="flex flex-1 divide-x divide-stone-300 overflow-hidden">
                 <section className="w-1/2 overflow-auto bg-mushaf-50 p-8">
                   <QuranReader
                     selected={selected}
-                    onAyahSelect={(surah, ayah) => setSelected({ surah, ayah })}
+                    onAyahSelect={goToAyah}
                     onSearchRoot={(root) => {
                       setRootQuery(root)
                       setActiveId('lugat')

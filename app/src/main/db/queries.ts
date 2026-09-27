@@ -431,6 +431,157 @@ export function globalSearch(dbs: Databases, query: string): GlobalSearchResults
   }
 }
 
+export interface Note {
+  id: number
+  target_type: string
+  target_id: string
+  text: string
+  created_at: string
+}
+
+export function listNotes(dbs: Databases, targetType: string, targetId: string): Note[] {
+  return dbs.user
+    .prepare(
+      'SELECT id, target_type, target_id, text, created_at FROM notes WHERE target_type = ? AND target_id = ? ORDER BY created_at'
+    )
+    .all(targetType, targetId) as Note[]
+}
+
+export function addNote(dbs: Databases, targetType: string, targetId: string, text: string): Note {
+  const createdAt = new Date().toISOString()
+  const info = dbs.user
+    .prepare('INSERT INTO notes (target_type, target_id, text, created_at) VALUES (?, ?, ?, ?)')
+    .run(targetType, targetId, text, createdAt)
+  return { id: Number(info.lastInsertRowid), target_type: targetType, target_id: targetId, text, created_at: createdAt }
+}
+
+export function deleteNote(dbs: Databases, id: number): void {
+  dbs.user.prepare('DELETE FROM notes WHERE id = ?').run(id)
+}
+
+export interface Bookmark {
+  id: number
+  target_type: string
+  target_id: string
+  created_at: string
+}
+
+export function isBookmarked(dbs: Databases, targetType: string, targetId: string): boolean {
+  const row = dbs.user
+    .prepare('SELECT 1 FROM bookmarks WHERE target_type = ? AND target_id = ?')
+    .get(targetType, targetId)
+  return row !== undefined
+}
+
+export function addBookmark(dbs: Databases, targetType: string, targetId: string): Bookmark {
+  const createdAt = new Date().toISOString()
+  const info = dbs.user
+    .prepare('INSERT INTO bookmarks (target_type, target_id, created_at) VALUES (?, ?, ?)')
+    .run(targetType, targetId, createdAt)
+  return { id: Number(info.lastInsertRowid), target_type: targetType, target_id: targetId, created_at: createdAt }
+}
+
+export function removeBookmark(dbs: Databases, targetType: string, targetId: string): void {
+  dbs.user.prepare('DELETE FROM bookmarks WHERE target_type = ? AND target_id = ?').run(targetType, targetId)
+}
+
+export interface LabeledTarget {
+  target_type: string
+  target_id: string
+  label: string
+  preview: string
+}
+
+function resolveTargetLabel(dbs: Databases, targetType: string, targetId: string): LabeledTarget | null {
+  if (targetType === 'ayah') {
+    const [surah, ayah] = targetId.split(':').map(Number)
+    const row = dbs.quran
+      .prepare('SELECT text_uthmani FROM ayahs WHERE surah = ? AND ayah = ?')
+      .get(surah, ayah) as { text_uthmani: string } | undefined
+    if (!row) return null
+    return { target_type: targetType, target_id: targetId, label: `${surah}:${ayah}`, preview: row.text_uthmani }
+  }
+  if (targetType === 'hadith') {
+    const [bookId, hadithNumberStr] = targetId.split(':')
+    const hadithNumber = Number(hadithNumberStr)
+    const row = dbs.hadis
+      .prepare(
+        `SELECT h.text_ar AS text_ar, b.title AS title FROM hadiths h
+         JOIN hadith_books b ON b.id = h.book_id
+         WHERE h.book_id = ? AND h.hadith_number = ?`
+      )
+      .get(bookId, hadithNumber) as { text_ar: string; title: string } | undefined
+    if (!row) return null
+    return {
+      target_type: targetType,
+      target_id: targetId,
+      label: `${row.title} — No. ${hadithNumber}`,
+      preview: row.text_ar
+    }
+  }
+  if (targetType === 'book_section') {
+    const [bookId, sectionIdStr] = targetId.split(':')
+    const sectionId = Number(sectionIdStr)
+    const row = dbs.kitaplar
+      .prepare(
+        `SELECT bs.title AS title, bs.text AS text, b.title AS book_title FROM book_sections bs
+         JOIN books b ON b.id = bs.book_id
+         WHERE bs.book_id = ? AND bs.id = ?`
+      )
+      .get(bookId, sectionId) as { title: string; text: string; book_title: string } | undefined
+    if (!row) return null
+    return {
+      target_type: targetType,
+      target_id: targetId,
+      label: `${row.book_title}${row.title ? ' — ' + row.title : ''}`,
+      preview: row.text
+    }
+  }
+  return null
+}
+
+export interface BookmarkWithLabel extends Bookmark, LabeledTarget {}
+
+export function listBookmarks(dbs: Databases): BookmarkWithLabel[] {
+  const rows = dbs.user
+    .prepare('SELECT id, target_type, target_id, created_at FROM bookmarks ORDER BY created_at DESC')
+    .all() as Bookmark[]
+  return rows.flatMap((row) => {
+    const resolved = resolveTargetLabel(dbs, row.target_type, row.target_id)
+    return resolved ? [{ ...row, ...resolved }] : []
+  })
+}
+
+export interface NoteWithLabel extends Note, LabeledTarget {}
+
+export function listAllNotes(dbs: Databases): NoteWithLabel[] {
+  const rows = dbs.user.prepare('SELECT id, target_type, target_id, text, created_at FROM notes ORDER BY created_at DESC').all() as Note[]
+  return rows.flatMap((row) => {
+    const resolved = resolveTargetLabel(dbs, row.target_type, row.target_id)
+    return resolved ? [{ ...row, ...resolved }] : []
+  })
+}
+
+export interface RecentlyRead {
+  book_id: string
+  title: string
+  position: string
+  updated_at: string
+}
+
+export function listRecentlyRead(dbs: Databases): RecentlyRead[] {
+  const rows = dbs.user
+    .prepare('SELECT book_id, position, updated_at FROM reading_progress ORDER BY updated_at DESC')
+    .all() as { book_id: string; position: string; updated_at: string }[]
+  return rows.map((row) => {
+    if (row.book_id === 'quran') return { ...row, title: "Kur'an-ı Kerim" }
+    const book = dbs.kitaplar.prepare('SELECT title FROM books WHERE id = ?').get(row.book_id) as
+      | { title: string }
+      | undefined
+    return { ...row, title: book?.title ?? row.book_id }
+  })
+}
+
 export function isLibraryEmpty(dbs: Databases): boolean {
   const row = dbs.quran.prepare('SELECT COUNT(*) AS count FROM surahs').get() as { count: number }
   return row.count === 0

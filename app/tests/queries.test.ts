@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { attachCatalog } from '../src/main/db/attachCatalog'
 import { runMigrations } from '../src/main/db/migrate'
 import {
+  addBookmark,
+  addNote,
   addPersonalBook,
   getBookProgress,
   getBookSections,
@@ -20,14 +22,21 @@ import {
   getWirdForDay,
   getWirdLog,
   getWordInfo,
+  deleteNote,
+  isBookmarked,
   isLibraryEmpty,
+  listAllNotes,
   listBooks,
+  listBookmarks,
   listHadithBooks,
+  listNotes,
   listPersonalBooks,
+  listRecentlyRead,
   listSiraEvents,
   listSurahs,
   listTopics,
   listWirdTexts,
+  removeBookmark,
   removePersonalBook,
   searchAyahs,
   searchByRoot,
@@ -384,6 +393,82 @@ describe('queries', () => {
     expect(hadithResult.hadiths).toEqual([
       { book_id: 'bukhari', hadith_number: 2, section_number: 1, text_ar: 'حديث الثاني' }
     ])
+  })
+
+  it('adds, lists, and deletes notes on an ayah target, in user.db', () => {
+    expect(listNotes(dbs, 'ayah', '1:1')).toEqual([])
+
+    const note = addNote(dbs, 'ayah', '1:1', 'Besmele üzerine düşünce')
+    expect(note).toMatchObject({ target_type: 'ayah', target_id: '1:1', text: 'Besmele üzerine düşünce' })
+    expect(listNotes(dbs, 'ayah', '1:1')).toEqual([note])
+    expect(listNotes(dbs, 'ayah', '1:2')).toEqual([])
+
+    deleteNote(dbs, note.id)
+    expect(listNotes(dbs, 'ayah', '1:1')).toEqual([])
+  })
+
+  it('adds, checks, and removes bookmarks, in user.db', () => {
+    expect(isBookmarked(dbs, 'ayah', '1:1')).toBe(false)
+
+    addBookmark(dbs, 'ayah', '1:1')
+    expect(isBookmarked(dbs, 'ayah', '1:1')).toBe(true)
+
+    removeBookmark(dbs, 'ayah', '1:1')
+    expect(isBookmarked(dbs, 'ayah', '1:1')).toBe(false)
+  })
+
+  it('lists bookmarks resolved with a display label and preview, across ayah/hadith/book_section targets', () => {
+    addBookmark(dbs, 'ayah', '1:1')
+    addBookmark(dbs, 'hadith', 'bukhari:1')
+    addBookmark(dbs, 'book_section', 'kuduri:1')
+
+    const bookmarks = listBookmarks(dbs)
+    expect(bookmarks).toHaveLength(3)
+    expect(bookmarks.find((b) => b.target_type === 'ayah')).toMatchObject({
+      target_id: '1:1',
+      label: '1:1',
+      preview: 'بِسْمِ اللَّهِ'
+    })
+    expect(bookmarks.find((b) => b.target_type === 'hadith')).toMatchObject({
+      target_id: 'bukhari:1',
+      label: 'Sahîh-i Buhârî — No. 1',
+      preview: 'حديث الأول'
+    })
+    expect(bookmarks.find((b) => b.target_type === 'book_section')).toMatchObject({
+      target_id: 'kuduri:1',
+      label: "Muhtasaru'l-Kudûrî — كتاب الطهارة"
+    })
+  })
+
+  it('drops a bookmark from the resolved list if its target no longer exists', () => {
+    addBookmark(dbs, 'ayah', '99:99')
+    expect(listBookmarks(dbs)).toEqual([])
+  })
+
+  it('lists all notes resolved with a display label and preview', () => {
+    addNote(dbs, 'hadith', 'bukhari:2', 'ikinci hadis hakkında not')
+    const notes = listAllNotes(dbs)
+    expect(notes).toEqual([
+      expect.objectContaining({
+        target_type: 'hadith',
+        target_id: 'bukhari:2',
+        text: 'ikinci hadis hakkında not',
+        label: 'Sahîh-i Buhârî — No. 2',
+        preview: 'حديث الثاني'
+      })
+    ])
+  })
+
+  it('lists recently-read positions, resolving the Qur\'an and book titles', () => {
+    expect(listRecentlyRead(dbs)).toEqual([])
+
+    setReadingProgress(dbs, 1, 2)
+    setBookProgress(dbs, 'kuduri', 1)
+
+    const recent = listRecentlyRead(dbs)
+    expect(recent).toHaveLength(2)
+    expect(recent.find((r) => r.book_id === 'quran')).toMatchObject({ title: "Kur'an-ı Kerim" })
+    expect(recent.find((r) => r.book_id === 'kuduri')).toMatchObject({ title: "Muhtasaru'l-Kudûrî", position: '1' })
   })
 
   it('reports the library as empty until surahs are imported', () => {

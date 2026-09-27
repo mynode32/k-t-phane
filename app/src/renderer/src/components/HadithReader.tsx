@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Hadith, HadithBook, HadithSection } from '../../../main/db/queries'
+import { NotesBookmark } from './NotesBookmark'
 
 export interface HadithGoTo {
   bookId: string
@@ -18,6 +19,7 @@ export function HadithReader({ goTo }: HadithReaderProps = {}): React.JSX.Elemen
   const [hadiths, setHadiths] = useState<Hadith[]>([])
   const [jumpNumber, setJumpNumber] = useState('')
   const [jumped, setJumped] = useState<Hadith | null>(null)
+  const [expanded, setExpanded] = useState<number | null>(null)
 
   useEffect(() => {
     window.api.listHadithBooks().then((b) => {
@@ -102,6 +104,7 @@ export function HadithReader({ goTo }: HadithReaderProps = {}): React.JSX.Elemen
           <p dir="rtl" className="max-w-prose text-right font-arabic text-lg leading-[1.9] text-stone-800">
             {jumped.text_ar}
           </p>
+          <NotesBookmark targetType="hadith" targetId={`${jumped.book_id}:${jumped.hadith_number}`} />
         </div>
       ) : null}
 
@@ -120,11 +123,18 @@ export function HadithReader({ goTo }: HadithReaderProps = {}): React.JSX.Elemen
 
       <ul className="space-y-6">
         {hadiths.map((h) => (
-          <li key={h.hadith_number} className="border-t border-stone-300 pt-3">
+          <li
+            key={h.hadith_number}
+            className="cursor-pointer border-t border-stone-300 pt-3"
+            onClick={() => setExpanded((current) => (current === h.hadith_number ? null : h.hadith_number))}
+          >
             <p className="mb-1 text-xs text-stone-400">Hadis No. {h.hadith_number}</p>
             <p dir="rtl" className="max-w-prose text-right font-arabic text-lg leading-[1.9] text-stone-800">
               {h.text_ar}
             </p>
+            {expanded === h.hadith_number ? (
+              <NotesBookmark targetType="hadith" targetId={`${h.book_id}:${h.hadith_number}`} />
+            ) : null}
           </li>
         ))}
       </ul>

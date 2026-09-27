@@ -4,7 +4,10 @@ import { is } from '@electron-toolkit/utils'
 import { closeDatabases, getDataDir, openDatabases } from './db/connection'
 import { listOllamaModels, ollamaChat, type ChatMessage } from './ollama'
 import {
+  addBookmark,
+  addNote,
   addPersonalBook,
+  deleteNote,
   getAyahs,
   getBookProgress,
   getBookSections,
@@ -19,14 +22,20 @@ import {
   getWirdForDay,
   getWirdLog,
   getWordInfo,
+  isBookmarked,
   isLibraryEmpty,
+  listAllNotes,
   listBooks,
+  listBookmarks,
   listHadithBooks,
+  listNotes,
   listPersonalBooks,
+  listRecentlyRead,
   listSiraEvents,
   listSurahs,
   listTopics,
   listWirdTexts,
+  removeBookmark,
   removePersonalBook,
   searchAyahs,
   searchByRoot,
@@ -112,6 +121,19 @@ app.whenReady().then(() => {
   ipcMain.handle('kitaplar:list-sira-events', () => listSiraEvents(dbs))
   ipcMain.handle('kitaplar:get-sira-event-sections', (_e, eventId: string) => getSiraEventSections(dbs, eventId))
   ipcMain.handle('search:global', (_e, query: string) => globalSearch(dbs, query))
+  ipcMain.handle('notes:list', (_e, targetType: string, targetId: string) => listNotes(dbs, targetType, targetId))
+  ipcMain.handle('notes:add', (_e, targetType: string, targetId: string, text: string) =>
+    addNote(dbs, targetType, targetId, text)
+  )
+  ipcMain.handle('notes:delete', (_e, id: number) => deleteNote(dbs, id))
+  ipcMain.handle('notes:list-all', () => listAllNotes(dbs))
+  ipcMain.handle('bookmarks:is', (_e, targetType: string, targetId: string) => isBookmarked(dbs, targetType, targetId))
+  ipcMain.handle('bookmarks:add', (_e, targetType: string, targetId: string) => addBookmark(dbs, targetType, targetId))
+  ipcMain.handle('bookmarks:remove', (_e, targetType: string, targetId: string) =>
+    removeBookmark(dbs, targetType, targetId)
+  )
+  ipcMain.handle('bookmarks:list', () => listBookmarks(dbs))
+  ipcMain.handle('progress:list-recent', () => listRecentlyRead(dbs))
   ipcMain.handle('ai:list-models', () => listOllamaModels())
   ipcMain.handle('ai:chat', (_e, model: string, messages: ChatMessage[]) => ollamaChat(model, messages))
   ipcMain.handle('personal:list-books', () => listPersonalBooks(dbs))

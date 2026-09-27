@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Book, BookSection, SiraEvent } from '../../../main/db/queries'
+import { NotesBookmark } from './NotesBookmark'
 
 export interface BookGoTo {
   bookId: string
@@ -144,6 +145,7 @@ export function BookReader({ goTo }: BookReaderProps = {}): React.JSX.Element {
             >
               {active.text}
             </p>
+            <NotesBookmark targetType="book_section" targetId={`${active.book_id}:${active.id}`} />
           </article>
         ) : (
           <p className="text-sm text-stone-500">Soldan bir bölüm seçin.</p>

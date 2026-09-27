@@ -15,7 +15,9 @@ beforeEach(() => {
     getBookProgress: vi.fn().mockResolvedValue(null),
     setBookProgress: vi.fn().mockResolvedValue(undefined),
     listSiraEvents: vi.fn().mockResolvedValue([{ id: 'uhud', name: 'Uhud Gazvesi', year_hijri: 3, place: 'Uhud' }]),
-    getSiraEventSections: vi.fn().mockResolvedValue([SECTIONS[1]])
+    getSiraEventSections: vi.fn().mockResolvedValue([SECTIONS[1]]),
+    isBookmarked: vi.fn().mockResolvedValue(false),
+    listNotes: vi.fn().mockResolvedValue([])
   })
 })
 

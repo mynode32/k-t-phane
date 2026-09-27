@@ -2,12 +2,16 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type {
   Ayah,
   Book,
+  BookmarkWithLabel,
   BookSection,
   GlobalSearchResults,
   Hadith,
   HadithBook,
   HadithSection,
+  Note,
+  NoteWithLabel,
   PersonalBook,
+  RecentlyRead,
   RootOccurrence,
   SiraEvent,
   Surah,
@@ -66,7 +70,21 @@ const api = {
   openPersonalBook: (filePath: string): Promise<void> => ipcRenderer.invoke('personal:open-book', filePath),
   pickAndAddPersonalBook: (shelf: string | null): Promise<PersonalBook | null> =>
     ipcRenderer.invoke('personal:pick-and-add', shelf),
-  globalSearch: (query: string): Promise<GlobalSearchResults> => ipcRenderer.invoke('search:global', query)
+  globalSearch: (query: string): Promise<GlobalSearchResults> => ipcRenderer.invoke('search:global', query),
+  listNotes: (targetType: string, targetId: string): Promise<Note[]> =>
+    ipcRenderer.invoke('notes:list', targetType, targetId),
+  addNote: (targetType: string, targetId: string, text: string): Promise<Note> =>
+    ipcRenderer.invoke('notes:add', targetType, targetId, text),
+  deleteNote: (id: number): Promise<void> => ipcRenderer.invoke('notes:delete', id),
+  listAllNotes: (): Promise<NoteWithLabel[]> => ipcRenderer.invoke('notes:list-all'),
+  isBookmarked: (targetType: string, targetId: string): Promise<boolean> =>
+    ipcRenderer.invoke('bookmarks:is', targetType, targetId),
+  addBookmark: (targetType: string, targetId: string): Promise<void> =>
+    ipcRenderer.invoke('bookmarks:add', targetType, targetId),
+  removeBookmark: (targetType: string, targetId: string): Promise<void> =>
+    ipcRenderer.invoke('bookmarks:remove', targetType, targetId),
+  listBookmarks: (): Promise<BookmarkWithLabel[]> => ipcRenderer.invoke('bookmarks:list'),
+  listRecentlyRead: (): Promise<RecentlyRead[]> => ipcRenderer.invoke('progress:list-recent')
 }
 
 contextBridge.exposeInMainWorld('api', api)
