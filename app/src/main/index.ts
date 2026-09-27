@@ -1,9 +1,10 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { is } from '@electron-toolkit/utils'
 import { closeDatabases, getDataDir, openDatabases } from './db/connection'
 import { listOllamaModels, ollamaChat, type ChatMessage } from './ollama'
 import {
+  addPersonalBook,
   getAyahs,
   getBookProgress,
   getBookSections,
@@ -14,16 +15,19 @@ import {
   getSiraEventSections,
   getTafsirsForAyah,
   getTopicComparison,
+  globalSearch,
   getWirdForDay,
   getWirdLog,
   getWordInfo,
   isLibraryEmpty,
   listBooks,
   listHadithBooks,
+  listPersonalBooks,
   listSiraEvents,
   listSurahs,
   listTopics,
   listWirdTexts,
+  removePersonalBook,
   searchAyahs,
   searchByRoot,
   setBookProgress,
@@ -105,8 +109,24 @@ app.whenReady().then(() => {
   ipcMain.handle('kitaplar:get-topic-comparison', (_e, topicId: string) => getTopicComparison(dbs, topicId))
   ipcMain.handle('kitaplar:list-sira-events', () => listSiraEvents(dbs))
   ipcMain.handle('kitaplar:get-sira-event-sections', (_e, eventId: string) => getSiraEventSections(dbs, eventId))
+  ipcMain.handle('search:global', (_e, query: string) => globalSearch(dbs, query))
   ipcMain.handle('ai:list-models', () => listOllamaModels())
   ipcMain.handle('ai:chat', (_e, model: string, messages: ChatMessage[]) => ollamaChat(model, messages))
+  ipcMain.handle('personal:list-books', () => listPersonalBooks(dbs))
+  ipcMain.handle('personal:remove-book', (_e, id: number) => removePersonalBook(dbs, id))
+  ipcMain.handle('personal:open-book', (_e, filePath: string) => shell.openPath(filePath))
+  ipcMain.handle('personal:pick-and-add', async (_e, shelf: string | null) => {
+    const result = await dialog.showOpenDialog({
+      properties: ['openFile'],
+      filters: [{ name: 'PDF / EPUB', extensions: ['pdf', 'epub'] }]
+    })
+    if (result.canceled || result.filePaths.length === 0) return null
+    const filePath = result.filePaths[0]
+    const kind = filePath.toLowerCase().endsWith('.epub') ? 'epub' : 'pdf'
+    const title = basename(filePath).replace(/\.(pdf|epub)$/i, '')
+    const id = addPersonalBook(dbs, title, filePath, kind, shelf)
+    return { id, title, file_path: filePath, kind, shelf, added_at: new Date().toISOString() }
+  })
 
   createWindow()
   app.on('activate', () => {

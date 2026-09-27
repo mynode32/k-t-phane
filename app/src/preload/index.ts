@@ -3,9 +3,11 @@ import type {
   Ayah,
   Book,
   BookSection,
+  GlobalSearchResults,
   Hadith,
   HadithBook,
   HadithSection,
+  PersonalBook,
   RootOccurrence,
   SiraEvent,
   Surah,
@@ -56,7 +58,13 @@ const api = {
   getSiraEventSections: (eventId: string): Promise<BookSection[]> =>
     ipcRenderer.invoke('kitaplar:get-sira-event-sections', eventId),
   listAiModels: (): Promise<OllamaModel[]> => ipcRenderer.invoke('ai:list-models'),
-  aiChat: (model: string, messages: ChatMessage[]): Promise<string> => ipcRenderer.invoke('ai:chat', model, messages)
+  aiChat: (model: string, messages: ChatMessage[]): Promise<string> => ipcRenderer.invoke('ai:chat', model, messages),
+  listPersonalBooks: (): Promise<PersonalBook[]> => ipcRenderer.invoke('personal:list-books'),
+  removePersonalBook: (id: number): Promise<void> => ipcRenderer.invoke('personal:remove-book', id),
+  openPersonalBook: (filePath: string): Promise<void> => ipcRenderer.invoke('personal:open-book', filePath),
+  pickAndAddPersonalBook: (shelf: string | null): Promise<PersonalBook | null> =>
+    ipcRenderer.invoke('personal:pick-and-add', shelf),
+  globalSearch: (query: string): Promise<GlobalSearchResults> => ipcRenderer.invoke('search:global', query)
 }
 
 contextBridge.exposeInMainWorld('api', api)

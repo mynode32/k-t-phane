@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { attachCatalog } from '../src/main/db/attachCatalog'
 import { runMigrations } from '../src/main/db/migrate'
 import {
+  addPersonalBook,
   getBookProgress,
   getBookSections,
   getHadithByNumber,
@@ -15,18 +16,23 @@ import {
   getSiraEventSections,
   getTafsirsForAyah,
   getTopicComparison,
+  globalSearch,
   getWirdForDay,
   getWirdLog,
   getWordInfo,
   isLibraryEmpty,
   listBooks,
   listHadithBooks,
+  listPersonalBooks,
   listSiraEvents,
   listSurahs,
   listTopics,
   listWirdTexts,
+  removePersonalBook,
   searchAyahs,
   searchByRoot,
+  searchBookSections,
+  searchHadiths,
   setBookProgress,
   setReadingProgress,
   setWirdDone,
@@ -92,6 +98,11 @@ function buildDbs(): Databases {
      ('bukhari', 1, 1, 'حديث الأول'),
      ('bukhari', 2, 1, 'حديث الثاني')`
   )
+  hadis.exec(
+    `INSERT INTO hadiths_fts (book_id, hadith_number, text_normalized) VALUES
+     ('bukhari', 1, 'حديث الاول'),
+     ('bukhari', 2, 'حديث الثاني')`
+  )
 
   lugat.exec(
     `INSERT INTO word_morphology (surah, ayah, word_position, segment_position, text_ar, pos, root, lemma, features) VALUES
@@ -128,6 +139,11 @@ function buildDbs(): Databases {
      (1, 'kuduri', NULL, 0, 'كتاب الطهارة', 'metin taharet'),
      (2, 'kuduri', NULL, 1, 'كتاب الصلاة', 'metin namaz'),
      (3, 'sira', NULL, 0, 'حديث الفيل', 'fil vakasi metni')`
+  )
+  kitaplar.exec(
+    `INSERT INTO book_sections_fts (book_id, section_id, text_normalized) VALUES
+     ('kuduri', 1, 'كتاب الطهاره متن طهارت'),
+     ('sira', 3, 'حديث الفيل فيل واقعه متني')`
   )
   kitaplar.exec(`INSERT INTO topics (id, title) VALUES ('taharet', 'Taharet / Abdest')`)
   kitaplar.exec(`INSERT INTO topic_links (topic_id, book_section_id) VALUES ('taharet', 1)`)
@@ -311,6 +327,51 @@ describe('queries', () => {
     expect(listSiraEvents(dbs)).toEqual([{ id: 'fil-vakasi', name: 'Fil Vakası', year_hijri: null, place: 'Mekke' }])
     expect(getSiraEventSections(dbs, 'fil-vakasi')).toEqual([
       { id: 3, book_id: 'sira', parent_id: null, sort: 0, title: 'حديث الفيل', text: 'fil vakasi metni' }
+    ])
+  })
+
+  it('adds, lists, and removes personal PDF/EPUB shelf books, in user.db', () => {
+    expect(listPersonalBooks(dbs)).toEqual([])
+
+    const id = addPersonalBook(dbs, 'Şerh-i Mevâkıf', 'C:\\kitaplar\\sherh.pdf', 'pdf', 'Kelâm')
+    const books = listPersonalBooks(dbs)
+    expect(books).toHaveLength(1)
+    expect(books[0]).toMatchObject({
+      id,
+      title: 'Şerh-i Mevâkıf',
+      file_path: 'C:\\kitaplar\\sherh.pdf',
+      kind: 'pdf',
+      shelf: 'Kelâm'
+    })
+
+    removePersonalBook(dbs, id)
+    expect(listPersonalBooks(dbs)).toEqual([])
+  })
+
+  it('finds hadiths via normalized full-text search', () => {
+    expect(searchHadiths(dbs, 'الاول')).toEqual([
+      { book_id: 'bukhari', hadith_number: 1, section_number: 1, text_ar: 'حديث الأول' }
+    ])
+    expect(searchHadiths(dbs, 'yoktur')).toEqual([])
+  })
+
+  it('finds book sections via normalized full-text search', () => {
+    expect(searchBookSections(dbs, 'الفيل')).toEqual([
+      { id: 3, book_id: 'sira', parent_id: null, sort: 0, title: 'حديث الفيل', text: 'fil vakasi metni' }
+    ])
+  })
+
+  it('searches the whole library at once and groups results by kind', () => {
+    const result = globalSearch(dbs, 'بسم')
+    expect(result.ayahs).toEqual([{ surah: 1, ayah: 1, text_uthmani: 'بِسْمِ اللَّهِ' }])
+
+    const filResult = globalSearch(dbs, 'الفيل')
+    expect(filResult.bookSections).toHaveLength(1)
+    expect(filResult.bookSections[0].title).toBe('حديث الفيل')
+
+    const hadithResult = globalSearch(dbs, 'الثاني')
+    expect(hadithResult.hadiths).toEqual([
+      { book_id: 'bukhari', hadith_number: 2, section_number: 1, text_ar: 'حديث الثاني' }
     ])
   })
 

@@ -143,7 +143,29 @@
 - [ ] Yanıt akışı (streaming) yok — cevap tamamlanana kadar bekleniyor; qwen3 gibi "thinking" modlu
       modellerde bu 30-60 saniyeyi bulabiliyor (ölçüldü). Basitlik için bilinçli tercih edildi.
 
-## Faz 9 (not yet started) — carried over from Faz 1
+## Faz 9 — Kişisel kitaplık ve cila (2026-09-27)
+- [x] **Kişisel kitaplık** (spec §2.8): dosya seçici ile PDF/EPUB ekleme (`personal_books`, user.db —
+      kütüphane sıfırdan kurulsa bile silinmez), raf/etiket alanı, listeden kaldırma. Açma, işletim
+      sisteminin kendi varsayılan PDF/EPUB görüntüleyicisine devrediliyor.
+- [x] **Genel arama** (spec §2.10): tek kutudan Kur'an + Hadis + (Faz 7'nin) genel kitap bölümleri aynı anda
+      aranıyor, sonuçlar türe göre gruplanıyor. Bu, Faz 3 ve Faz 7'de "arayüzü yok" diye not edilen hadis ve
+      kitap tam-metin aramasını da fiilen tamamlıyor. Kur'an sonuçlarına tıklayınca ilgili ayete gidiliyor.
+- [ ] **Tefsir tam metin araması genel aramaya dahil değil:** `tafsir_entries_fts` (Faz 1/2'den kalma)
+      harekeli/ham metni indeksliyor, normalize edilmiş bir sütunu yok (diğer tüm FTS tablolarının aksine).
+      Bu yüzden kullanıcının yazdığı normalize edilmiş arama sorgusu güvenilir eşleşmeyecektir. Düzeltmek
+      için ayrı bir migration + yeniden indeksleme gerekiyor; riski düşük ama kapsam dışı bırakıldı.
+- [ ] Hadis/kitap arama sonuçlarına tıklayınca ilgili ekrana/bölüme gitme henüz yok (yalnızca Kur'an için var);
+      sonuçlar şimdilik salt metin olarak gösteriliyor.
+- [ ] PDF/EPUB için uygulama içi okuma modu (pdf.js/epub.js), kaldığı sayfayı hatırlama, ve metin çıkarımı
+      ile genel aramaya dahil etme henüz yapılmadı — bunlar ayrı, daha büyük bir entegrasyon işi.
+- [ ] **Tema seçimi (açık/koyu/sepya) bilinçli olarak yapılmadı:** mevcut arayüzün tamamı `stone-*`/`rubric-*`
+      Tailwind renklerini doğrudan (semantik token'lar üzerinden değil) kullanıyor. Gerçek bir tema sistemi,
+      bunu her bileşende (QuranReader, TafsirCompare, HadithReader, ZikirReader, BookReader, FikihCompare,
+      AiAssistant, PersonalLibrary, GlobalSearch, Sidebar, App) semantik renk token'larına geçirmeyi
+      gerektirir — riskli, geniş kapsamlı bir görsel refactor; yarım bırakmaktansa ayrı bir oturuma bırakıldı.
+- [ ] Not alma / vurgulama (spec'in `notes`/`highlights` şeması) hâlâ hiçbir ekranda yok — Faz 1'den beri
+      tutarlı şekilde ertelenen bir kapsam; şema zaten user.db'de hazır.
+- [ ] Yer imleri / favoriler / son okunanlar ekranı yapılmadı.
 - [ ] Replace the placeholder app icon with real artwork.
 - [ ] Kur'an metni gösterim kaynağını değerlendir: `ara-quranuthmanihaf` (fawazahmed0/quran-api) 1735 ayette
       hareke işaretiyle harf arasına gerçek bir boşluk koyuyor (ör. 2:2 "هُدࣰ ى" — font'a özel bir kodlama

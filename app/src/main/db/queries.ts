@@ -144,6 +144,19 @@ export function getHadithByNumber(dbs: Databases, bookId: string, hadithNumber: 
   return row ?? null
 }
 
+export function searchHadiths(dbs: Databases, query: string): Hadith[] {
+  const normalized = normalizeArabic(query)
+  if (!normalized) return []
+  return dbs.hadis
+    .prepare(
+      `SELECT h.book_id AS book_id, h.hadith_number AS hadith_number, h.section_number AS section_number, h.text_ar AS text_ar
+       FROM hadiths_fts f
+       JOIN hadiths h ON h.book_id = f.book_id AND h.hadith_number = f.hadith_number
+       WHERE f.text_normalized MATCH ? LIMIT 30`
+    )
+    .all(`${normalized}*`) as Hadith[]
+}
+
 export interface WordSegment {
   segment_position: number
   text_ar: string
@@ -252,6 +265,19 @@ export function getBookSections(dbs: Databases, bookId: string): BookSection[] {
     .all(bookId) as BookSection[]
 }
 
+export function searchBookSections(dbs: Databases, query: string): BookSection[] {
+  const normalized = normalizeArabic(query)
+  if (!normalized) return []
+  return dbs.kitaplar
+    .prepare(
+      `SELECT bs.id, bs.book_id, bs.parent_id, bs.sort, bs.title, bs.text
+       FROM book_sections_fts f
+       JOIN book_sections bs ON bs.id = f.section_id
+       WHERE f.text_normalized MATCH ? LIMIT 30`
+    )
+    .all(`${normalized}*`) as BookSection[]
+}
+
 export function getBookProgress(dbs: Databases, bookId: string): number | null {
   const row = dbs.user.prepare('SELECT position FROM reading_progress WHERE book_id = ?').get(bookId) as
     | { position: string }
@@ -333,6 +359,52 @@ export function getSiraEventSections(dbs: Databases, eventId: string): BookSecti
        WHERE sl.event_id = ? ORDER BY bs.sort`
     )
     .all(eventId) as BookSection[]
+}
+
+export interface PersonalBook {
+  id: number
+  title: string
+  file_path: string
+  kind: 'pdf' | 'epub'
+  shelf: string | null
+  added_at: string
+}
+
+export function addPersonalBook(
+  dbs: Databases,
+  title: string,
+  filePath: string,
+  kind: 'pdf' | 'epub',
+  shelf: string | null
+): number {
+  const info = dbs.user
+    .prepare('INSERT INTO personal_books (title, file_path, kind, shelf, added_at) VALUES (?, ?, ?, ?, ?)')
+    .run(title, filePath, kind, shelf, new Date().toISOString())
+  return Number(info.lastInsertRowid)
+}
+
+export function listPersonalBooks(dbs: Databases): PersonalBook[] {
+  return dbs.user
+    .prepare('SELECT id, title, file_path, kind, shelf, added_at FROM personal_books ORDER BY added_at DESC')
+    .all() as PersonalBook[]
+}
+
+export function removePersonalBook(dbs: Databases, id: number): void {
+  dbs.user.prepare('DELETE FROM personal_books WHERE id = ?').run(id)
+}
+
+export interface GlobalSearchResults {
+  ayahs: Ayah[]
+  hadiths: Hadith[]
+  bookSections: BookSection[]
+}
+
+export function globalSearch(dbs: Databases, query: string): GlobalSearchResults {
+  return {
+    ayahs: searchAyahs(dbs, query),
+    hadiths: searchHadiths(dbs, query),
+    bookSections: searchBookSections(dbs, query)
+  }
 }
 
 export function isLibraryEmpty(dbs: Databases): boolean {

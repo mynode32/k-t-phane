@@ -7,6 +7,8 @@ import { ZikirReader } from './components/ZikirReader'
 import { BookReader } from './components/BookReader'
 import { FikihCompare } from './components/FikihCompare'
 import { AiAssistant } from './components/AiAssistant'
+import { PersonalLibrary } from './components/PersonalLibrary'
+import { GlobalSearch } from './components/GlobalSearch'
 import { EmptyLibraryNotice } from './components/EmptyLibraryNotice'
 import { useArabicZoom } from './useArabicZoom'
 import type { Section } from './types'
@@ -18,7 +20,9 @@ const SECTIONS: Section[] = [
   { id: 'zikir', title: 'Zikir ve Evrâd', icon: 'heart', screen: 'genel_okuyucu' },
   { id: 'siyer', title: 'Siyer', icon: 'book', screen: 'genel_okuyucu' },
   { id: 'fikih', title: 'Fıkıh', icon: 'layers', screen: 'konu_karsilastirma' },
-  { id: 'asistan', title: 'Yapay Zekâ Asistanı', icon: 'sparkles', screen: 'sohbet' }
+  { id: 'asistan', title: 'Yapay Zekâ Asistanı', icon: 'sparkles', screen: 'sohbet' },
+  { id: 'kisisel', title: 'Kişisel Kitaplık', icon: 'library', screen: 'genel_okuyucu' },
+  { id: 'arama', title: 'Genel Arama', icon: 'search', screen: 'genel_okuyucu' }
 ]
 
 export default function App(): React.JSX.Element {
@@ -93,6 +97,19 @@ export default function App(): React.JSX.Element {
             ) : activeId === 'asistan' ? (
               <section className="w-full overflow-auto p-8">
                 <AiAssistant selected={selected} />
+              </section>
+            ) : activeId === 'kisisel' ? (
+              <section className="w-full overflow-auto p-8">
+                <PersonalLibrary />
+              </section>
+            ) : activeId === 'arama' ? (
+              <section className="w-full overflow-auto p-8">
+                <GlobalSearch
+                  onGoToAyah={(surah, ayah) => {
+                    setSelected({ surah, ayah })
+                    setActiveId('quran')
+                  }}
+                />
               </section>
             ) : (
               <div className="flex flex-1 divide-x divide-stone-300 overflow-hidden">
