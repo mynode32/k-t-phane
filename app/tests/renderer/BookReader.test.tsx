@@ -40,4 +40,11 @@ describe('BookReader', () => {
 
     expect(await screen.findByText('uhud metni')).toBeInTheDocument()
   })
+
+  it('jumps to an externally-requested book section (e.g. from Genel Arama)', async () => {
+    render(<BookReader goTo={{ bookId: 'sira', sectionId: 2 }} />)
+
+    expect(await screen.findByText('uhud metni')).toBeInTheDocument()
+    expect(window.api.setBookProgress).toHaveBeenCalledWith('sira', 2)
+  })
 })

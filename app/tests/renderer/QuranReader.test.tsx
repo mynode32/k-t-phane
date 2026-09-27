@@ -63,6 +63,33 @@ describe('QuranReader', () => {
     expect(screen.getByText('In (the) name', { exact: false })).toBeInTheDocument()
   })
 
+  it('calls onSearchRoot when the root badge is clicked in the word panel', async () => {
+    const getWordInfo = vi.fn().mockResolvedValue({
+      segments: [{ segment_position: 1, text_ar: 'سْمِ', pos: 'N', root: 'سمو', lemma: 'اسْم' }],
+      gloss_en: null,
+      transliteration: null
+    })
+    vi.stubGlobal('api', {
+      listSurahs: vi.fn().mockResolvedValue([
+        { number: 1, name_ar: 'الفاتحة', name_tr: 'Fatiha', ayah_count: 2, revelation_place: 'Mekki' }
+      ]),
+      getAyahs: vi
+        .fn()
+        .mockResolvedValue([{ surah: 1, ayah: 1, text_uthmani: 'بِسْمِ اللَّهِ', text_simple: 'بسم الله' }]),
+      getReadingProgress: vi.fn().mockResolvedValue(null),
+      setReadingProgress: vi.fn().mockResolvedValue(undefined),
+      searchAyahs: vi.fn().mockResolvedValue([]),
+      getWordInfo
+    })
+    const onSearchRoot = vi.fn()
+    render(<QuranReader selected={null} onAyahSelect={() => {}} onSearchRoot={onSearchRoot} />)
+
+    fireEvent.click(await screen.findByText('بِسْمِ'))
+    fireEvent.click(await screen.findByText('سمو'))
+
+    expect(onSearchRoot).toHaveBeenCalledWith('سمو')
+  })
+
   it('disables "previous surah" on surah 1 and "next surah" on the last surah', async () => {
     render(<QuranReader selected={null} onAyahSelect={() => {}} />)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Önceki sure' })).toBeDisabled())

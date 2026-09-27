@@ -9,6 +9,7 @@ import { FikihCompare } from './components/FikihCompare'
 import { AiAssistant } from './components/AiAssistant'
 import { PersonalLibrary } from './components/PersonalLibrary'
 import { GlobalSearch } from './components/GlobalSearch'
+import { RootSearch } from './components/RootSearch'
 import { EmptyLibraryNotice } from './components/EmptyLibraryNotice'
 import { useArabicZoom } from './useArabicZoom'
 import type { Section } from './types'
@@ -20,6 +21,7 @@ const SECTIONS: Section[] = [
   { id: 'zikir', title: 'Zikir ve Evrâd', icon: 'heart', screen: 'genel_okuyucu' },
   { id: 'siyer', title: 'Siyer', icon: 'book', screen: 'genel_okuyucu' },
   { id: 'fikih', title: 'Fıkıh', icon: 'layers', screen: 'konu_karsilastirma' },
+  { id: 'lugat', title: 'Lügat (Kök Arama)', icon: 'search', screen: 'sozluk' },
   { id: 'asistan', title: 'Yapay Zekâ Asistanı', icon: 'sparkles', screen: 'sohbet' },
   { id: 'kisisel', title: 'Kişisel Kitaplık', icon: 'library', screen: 'genel_okuyucu' },
   { id: 'arama', title: 'Genel Arama', icon: 'search', screen: 'genel_okuyucu' }
@@ -30,6 +32,7 @@ export default function App(): React.JSX.Element {
   const [selected, setSelected] = useState<{ surah: number; ayah: number } | null>(null)
   const [hadithGoTo, setHadithGoTo] = useState<HadithGoTo | null>(null)
   const [bookGoTo, setBookGoTo] = useState<BookGoTo | null>(null)
+  const [rootQuery, setRootQuery] = useState<string | null>(null)
   const [libraryEmpty, setLibraryEmpty] = useState<boolean | null>(null)
   const [dataDir, setDataDir] = useState('')
   const { zoom, zoomIn, zoomOut, reset } = useArabicZoom()
@@ -96,6 +99,16 @@ export default function App(): React.JSX.Element {
               <section className="w-full overflow-auto p-8">
                 <FikihCompare />
               </section>
+            ) : activeId === 'lugat' ? (
+              <section className="w-full overflow-auto p-8">
+                <RootSearch
+                  initialRoot={rootQuery}
+                  onGoToAyah={(surah, ayah) => {
+                    setSelected({ surah, ayah })
+                    setActiveId('quran')
+                  }}
+                />
+              </section>
             ) : activeId === 'asistan' ? (
               <section className="w-full overflow-auto p-8">
                 <AiAssistant selected={selected} />
@@ -124,7 +137,14 @@ export default function App(): React.JSX.Element {
             ) : (
               <div className="flex flex-1 divide-x divide-stone-300 overflow-hidden">
                 <section className="w-1/2 overflow-auto bg-mushaf-50 p-8">
-                  <QuranReader selected={selected} onAyahSelect={(surah, ayah) => setSelected({ surah, ayah })} />
+                  <QuranReader
+                    selected={selected}
+                    onAyahSelect={(surah, ayah) => setSelected({ surah, ayah })}
+                    onSearchRoot={(root) => {
+                      setRootQuery(root)
+                      setActiveId('lugat')
+                    }}
+                  />
                 </section>
                 <section className="w-1/2 overflow-auto p-8">
                   <TafsirCompare selected={selected} />

@@ -4,6 +4,7 @@ import type { Ayah, Surah, WordInfo } from '../../../main/db/queries'
 interface QuranReaderProps {
   selected: { surah: number; ayah: number } | null
   onAyahSelect: (surah: number, ayah: number) => void
+  onSearchRoot?: (root: string) => void
 }
 
 interface ActiveWord {
@@ -23,7 +24,13 @@ const POS_TR: Record<string, string> = {
   ADJ: 'Sıfat'
 }
 
-function WordInfoPanel({ word }: { word: ActiveWord }): React.JSX.Element {
+function WordInfoPanel({
+  word,
+  onSearchRoot
+}: {
+  word: ActiveWord
+  onSearchRoot?: (root: string) => void
+}): React.JSX.Element {
   if (!word.info) return <p className="text-xs text-stone-500">Yükleniyor…</p>
   const { segments, gloss_en: glossEn, transliteration } = word.info
   return (
@@ -41,7 +48,18 @@ function WordInfoPanel({ word }: { word: ActiveWord }): React.JSX.Element {
           {s.root ? (
             <>
               {' '}
-              — kök: <span className="font-arabic">{s.root}</span>
+              — kök:{' '}
+              {onSearchRoot ? (
+                <button
+                  type="button"
+                  onClick={() => onSearchRoot(s.root as string)}
+                  className="font-arabic text-rubric-700 hover:underline"
+                >
+                  {s.root}
+                </button>
+              ) : (
+                <span className="font-arabic">{s.root}</span>
+              )}
             </>
           ) : null}
         </p>
@@ -56,7 +74,7 @@ function WordInfoPanel({ word }: { word: ActiveWord }): React.JSX.Element {
   )
 }
 
-export function QuranReader({ selected, onAyahSelect }: QuranReaderProps): React.JSX.Element {
+export function QuranReader({ selected, onAyahSelect, onSearchRoot }: QuranReaderProps): React.JSX.Element {
   const [surahs, setSurahs] = useState<Surah[]>([])
   const [currentSurah, setCurrentSurah] = useState(1)
   const [ayahs, setAyahs] = useState<Ayah[]>([])
@@ -232,7 +250,7 @@ export function QuranReader({ selected, onAyahSelect }: QuranReaderProps): React
             </div>
             {activeWord && activeWord.surah === a.surah && activeWord.ayah === a.ayah ? (
               <div className="mb-2 rounded-sm border border-gold-600/40 bg-mushaf-100 px-3 py-2">
-                <WordInfoPanel word={activeWord} />
+                <WordInfoPanel word={activeWord} onSearchRoot={onSearchRoot} />
               </div>
             ) : null}
           </li>

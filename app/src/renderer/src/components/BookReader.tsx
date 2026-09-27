@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Book, BookSection, SiraEvent } from '../../../main/db/queries'
 
 export interface BookGoTo {
@@ -16,6 +16,10 @@ export function BookReader({ goTo }: BookReaderProps = {}): React.JSX.Element {
   const [sections, setSections] = useState<BookSection[]>([])
   const [activeId, setActiveId] = useState<number | null>(null)
   const [events, setEvents] = useState<SiraEvent[]>([])
+  // A goTo/jumpToEvent that switches books sets bookId, which also re-triggers
+  // the bookId-effect below; without this, that effect's own getBookProgress
+  // call for the new book races the requested section and can clobber it.
+  const pendingSectionRef = useRef<number | null>(null)
 
   useEffect(() => {
     window.api.listBooks().then((b) => {
@@ -29,7 +33,14 @@ export function BookReader({ goTo }: BookReaderProps = {}): React.JSX.Element {
   useEffect(() => {
     if (!bookId) return
     window.api.getBookSections(bookId).then(setSections)
-    window.api.getBookProgress(bookId).then(setActiveId)
+    const pending = pendingSectionRef.current
+    pendingSectionRef.current = null
+    if (pending !== null) {
+      setActiveId(pending)
+      window.api.setBookProgress(bookId, pending)
+    } else {
+      window.api.getBookProgress(bookId).then(setActiveId)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookId])
 
@@ -42,11 +53,8 @@ export function BookReader({ goTo }: BookReaderProps = {}): React.JSX.Element {
     if (targetBookId === bookId) {
       selectSection(sectionId)
     } else {
+      pendingSectionRef.current = sectionId
       setBookId(targetBookId)
-      window.api.getBookSections(targetBookId).then((s) => {
-        setSections(s)
-        selectSection(sectionId)
-      })
     }
   }
 

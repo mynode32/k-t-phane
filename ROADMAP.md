@@ -51,7 +51,9 @@
       araştırma gerektiriyor (muhtemelen Şâmile kaynaklı, Faz 5'in kapsamına daha yakın).
 - [ ] Kelime tıklama sadece `text_uthmani`'nin boşlukla bölünmesiyle çalışıyor; Faz 9'da not edilen ~1735 ayetteki
       hatalı boşluk sorunu bu ayetlerde kelime hizalamasını da kaydırıyor (aynı kök sebep, aynı ertelenmiş çözüm).
-- [ ] Kök arama ekranı (sonuçları listeleyip gezinme) henüz yapılmadı, sadece sorgu/IPC hazır.
+- [x] Kök arama ekranı eklendi (2026-09-27): yeni "Lügat (Kök Arama)" sekmesi, sonuçları listeleyip ilgili ayete
+      gidiliyor. Kur'an okuma ekranındaki kelime panelinde kök artık tıklanabilir bir düğme — tıklanınca doğrudan
+      bu ekrana geçip o kökü arıyor.
 
 ## Faz 5 — Büyük korpus: sadece keşif adımı yapıldı (2026-09-27)
 - [x] spec §2.2'nin "otomatik keşif" yönteminin 1. adımı: `importers/discover_openiti_tafsirs.py`,

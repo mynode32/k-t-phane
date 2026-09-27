@@ -47,4 +47,27 @@ describe('HadithReader', () => {
     expect(await screen.findByText('yedinci hadis metni')).toBeInTheDocument()
     expect(getHadithByNumber).toHaveBeenCalledWith('bukhari', 7)
   })
+
+  it('jumps to an externally-requested hadith (e.g. from Genel Arama)', async () => {
+    const getHadithByNumber = vi.fn().mockResolvedValue({
+      book_id: 'muslim',
+      hadith_number: 3,
+      section_number: 1,
+      text_ar: 'uçüncü hadis metni'
+    })
+    vi.stubGlobal('api', {
+      listHadithBooks: vi.fn().mockResolvedValue([
+        { id: 'bukhari', title: 'Sahîh-i Buhârî', author: 'İmam Buhârî', death_year_hijri: 256, total_hadiths: 2 },
+        { id: 'muslim', title: 'Sahîh-i Müslim', author: 'İmam Müslim', death_year_hijri: 261, total_hadiths: 1 }
+      ]),
+      getHadithSections: vi.fn().mockResolvedValue([]),
+      getHadiths: vi.fn().mockResolvedValue([]),
+      getHadithByNumber
+    })
+
+    render(<HadithReader goTo={{ bookId: 'muslim', hadithNumber: 3 }} />)
+
+    expect(await screen.findByText('uçüncü hadis metni')).toBeInTheDocument()
+    expect(getHadithByNumber).toHaveBeenCalledWith('muslim', 3)
+  })
 })
