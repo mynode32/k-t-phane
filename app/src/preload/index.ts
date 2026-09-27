@@ -78,6 +78,8 @@ const api = {
   addChatMessage: (role: 'user' | 'assistant', content: string): Promise<void> =>
     ipcRenderer.invoke('ai:history-add', role, content),
   clearChatHistory: (): Promise<void> => ipcRenderer.invoke('ai:history-clear'),
+  translateArabicWord: (model: string, word: string, ayahText: string): Promise<string> =>
+    ipcRenderer.invoke('ai:translate-word', model, word, ayahText),
   listPersonalBooks: (): Promise<PersonalBook[]> => ipcRenderer.invoke('personal:list-books'),
   removePersonalBook: (id: number): Promise<void> => ipcRenderer.invoke('personal:remove-book', id),
   openPersonalBook: (filePath: string): Promise<void> => ipcRenderer.invoke('personal:open-book', filePath),

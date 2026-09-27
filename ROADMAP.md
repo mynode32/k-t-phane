@@ -42,10 +42,18 @@
 - [x] Kur'an okuma ekranında kelimeye tıkla → kök, sarf bilgisi (Türkçeleştirilmiş: İsim/Fiil/Edat/Özel isim vb.),
       lügat (lemma) açılıyor (spec §2.4).
 - [x] `searchByRoot` sorgusu ve IPC'si hazır (bir kökün Kur'an'da geçtiği her yeri bulur) ama henüz kendi ekranı yok.
-- [ ] **Türkçe anlam eksik:** kelime paneli şu an sadece quran.com'un İngilizce kelime-kelime çevirisini
-      gösteriyor ("(İng.)" etiketiyle, Türkçe diye yutturulmuyor). Gerçek bir Türkçe Arapça-Kur'an kelime
-      sözlüğü verisi bulunamadı; Faz 8'in yerel yapay zekâsı bunu üretebilir, ya da ayrı bir Türkçe sözlük
-      kaynağı araştırılmalı.
+- [x] **Türkçe anlam eklendi, isteğe bağlı yapay zekâ tahmini olarak (2026-09-27, kullanıcı isteğiyle):**
+      kelime paneline "Türkçe anlamını göster (yapay zekâ)" düğmesi eklendi — Faz 8'in yerel Ollama'sını
+      kullanıyor (`translateArabicWord`, `ai:translate-word` IPC'si). **Dürüstlük notu, gerçek Ollama'ya karşı
+      ölçüldü:** qwen3:14b bu dar görevde güvenilir değil — aynı "الرحمن" kelimesi için "thinking" moduyla
+      "Koruyucu" (yanlış, ayrıca 78 saniye sürdü), `think:false` ile "Gökyüzü" (yanlış, ~4 saniye), kök
+      bilgisiyle birlikte "İyilik" (yanlış ama tema olarak yakın) cevapları alındı — üçü de hatalı. Bu, spec'in
+      kendi "kaynaksız cümle kurmaz" AI kuralıyla doğrudan çelişiyor çünkü bu özellik için gerçekten kaynaksız
+      bir sözlük tahmini dışında bir yöntem yok. Bu yüzden sonuç, uygulamanın genelindeki AI uyarısından ayrı,
+      doğrudan sonucun yanına kırmızı ve net bir uyarıyla gösteriliyor: "Yapay zekâ tahmini, sözlük değil —
+      yanlış olabilir, doğrulamadan güvenmeyin." `think: false` hız için varsayılan yapıldı (doğruluğu
+      değiştirmedi, sadece 78s→4s indirdi). Gerçek bir Türkçe Arapça-Kur'an kelime sözlüğü verisi hâlâ
+      bulunamadı; bulunursa bu yapay zekâ tahmini yerine geçmeli.
 - [ ] Klasik sözlüklerin (Lisânü'l-Arab, el-Kâmûsü'l-Muhît, Tâcü'l-Arûs, es-Sıhâh, Müfredât, Lane's Lexicon)
       tam metni henüz içe aktarılmadı — bunlar temiz/yapılandırılmış veri olarak kolayca bulunamadı, ayrı bir
       araştırma gerektiriyor (muhtemelen Şâmile kaynaklı, Faz 5'in kapsamına daha yakın).

@@ -27,13 +27,36 @@ const POS_TR: Record<string, string> = {
 
 function WordInfoPanel({
   word,
+  ayahText,
   onSearchRoot
 }: {
   word: ActiveWord
+  ayahText: string
   onSearchRoot?: (root: string) => void
 }): React.JSX.Element {
+  const [translating, setTranslating] = useState(false)
+  const [turkish, setTurkish] = useState<string | null>(null)
+  const [translateError, setTranslateError] = useState<string | null>(null)
+
   if (!word.info) return <p className="text-xs text-stone-500">Yükleniyor…</p>
   const { segments, gloss_en: glossEn, transliteration } = word.info
+  const wordText = segments.map((s) => s.text_ar).join('')
+
+  function translate(): void {
+    setTranslating(true)
+    setTranslateError(null)
+    window.api
+      .listAiModels()
+      .then((models) => {
+        const model = models.find((m) => m.capabilities.includes('completion'))
+        if (!model) throw new Error('Kullanılabilir bir yapay zekâ modeli bulunamadı (Ollama çalışıyor mu?).')
+        return window.api.translateArabicWord(model.name, wordText, ayahText)
+      })
+      .then(setTurkish)
+      .catch((e) => setTranslateError(e instanceof Error ? e.message : String(e)))
+      .finally(() => setTranslating(false))
+  }
+
   return (
     <div dir="rtl" className="space-y-1 text-right text-sm text-stone-700">
       {segments.map((s) => (
@@ -71,6 +94,28 @@ function WordInfoPanel({
           {transliteration ? ` · ${transliteration}` : ''}
         </p>
       ) : null}
+      <div dir="ltr" className="text-left text-xs">
+        {turkish ? (
+          <div>
+            <p className="text-stone-700">
+              <span className="text-stone-400">(TR)</span> {turkish}
+            </p>
+            <p className="mt-0.5 text-[11px] text-red-700">
+              Yapay zekâ tahmini, sözlük değil — yanlış olabilir, doğrulamadan güvenmeyin.
+            </p>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={translate}
+            disabled={translating}
+            className="text-rubric-700 hover:underline disabled:opacity-50"
+          >
+            {translating ? 'Çevriliyor…' : 'Türkçe anlamını göster (yapay zekâ)'}
+          </button>
+        )}
+        {translateError ? <p className="mt-1 text-red-700">Hata: {translateError}</p> : null}
+      </div>
     </div>
   )
 }
@@ -251,7 +296,12 @@ export function QuranReader({ selected, onAyahSelect, onSearchRoot }: QuranReade
             </div>
             {activeWord && activeWord.surah === a.surah && activeWord.ayah === a.ayah ? (
               <div className="mb-2 rounded-sm border border-gold-600/40 bg-mushaf-100 px-3 py-2">
-                <WordInfoPanel word={activeWord} onSearchRoot={onSearchRoot} />
+                <WordInfoPanel
+                  key={`${activeWord.surah}:${activeWord.ayah}:${activeWord.position}`}
+                  word={activeWord}
+                  ayahText={a.text_uthmani}
+                  onSearchRoot={onSearchRoot}
+                />
               </div>
             ) : null}
             {selected?.surah === a.surah && selected.ayah === a.ayah ? (
