@@ -195,3 +195,65 @@
   tags:
     mezhep: "Mu'tezile"
     tur: "Dirâyet"
+
+# Faz 7 — genel kitap okuyucu (spec §2.5, §2.6): siyer + mezheplerin temel
+# fıkıh metinleri. Her biri OpenITI'nin gerçek, doğrulanmış Şamele/JK
+# dijitalleştirmelerinden (raw.githubusercontent.com/OpenITI/...) alınmıştır.
+- id: sirat-ibn-ishaq
+  title: "Sîretü İbn İshâk (Kitâbü's-Siyer ve'l-Megâzî)"
+  author: "İbn İshâk"
+  death_year_hijri: 151
+  language: ar
+  type: kitap
+  origin_url: "https://raw.githubusercontent.com/OpenITI/0175AH/master/data/0151IbnIshaq/0151IbnIshaq.Sira/0151IbnIshaq.Sira.Shamela0009862-ara2.mARkdown"
+  license: "serbest (klasik Arapça metin, OpenITI/Şamele dijitalleştirmesi)"
+  tags:
+    tur: "Siyer"
+
+- id: mukhtasar-al-quduri
+  title: "Muhtasaru'l-Kudûrî"
+  author: "Kudûrî"
+  death_year_hijri: 428
+  language: ar
+  type: kitap
+  origin_url: "https://raw.githubusercontent.com/OpenITI/0450AH/master/data/0428AbuHusaynQuduri/0428AbuHusaynQuduri.Mukhtasar/0428AbuHusaynQuduri.Mukhtasar.Sham19Y0124336-ara1"
+  license: "serbest (klasik Arapça metin, OpenITI/Şamele dijitalleştirmesi)"
+  tags:
+    mezhep: "Hanefî"
+    tur: "Fıkıh"
+
+- id: mukhtasar-al-muzani
+  title: "Muhtasaru'l-Müzenî"
+  author: "Müzenî"
+  death_year_hijri: 264
+  language: ar
+  type: kitap
+  origin_url: "https://raw.githubusercontent.com/OpenITI/0275AH/master/data/0264IbnYahyaMuzani/0264IbnYahyaMuzani.Mukhtasar/0264IbnYahyaMuzani.Mukhtasar.Shamela0001661-ara1"
+  license: "serbest (klasik Arapça metin, OpenITI/Şamele dijitalleştirmesi)"
+  tags:
+    mezhep: "Şâfiî"
+    tur: "Fıkıh"
+
+- id: mukhtasar-khalil
+  title: "Muhtasaru Halîl"
+  author: "Halîl b. İshâk"
+  death_year_hijri: 767
+  language: ar
+  type: kitap
+  origin_url: "https://raw.githubusercontent.com/OpenITI/0775AH/master/data/0767KhalilIbnIshaq/0767KhalilIbnIshaq.MukhtasarKhalil/0767KhalilIbnIshaq.MukhtasarKhalil.Shamela0011355-ara1"
+  license: "serbest (klasik Arapça metin, OpenITI/Şamele dijitalleştirmesi)"
+  tags:
+    mezhep: "Mâlikî"
+    tur: "Fıkıh"
+
+- id: mukhtasar-al-khiraqi
+  title: "Muhtasaru'l-Hırakî"
+  author: "Hırakî"
+  death_year_hijri: 334
+  language: ar
+  type: kitap
+  origin_url: "https://raw.githubusercontent.com/OpenITI/0350AH/master/data/0334IbnHusaynKhiraqi/0334IbnHusaynKhiraqi.MukhtasarMinMasailIbnHanbal/0334IbnHusaynKhiraqi.MukhtasarMinMasailIbnHanbal.Shamela0002977-ara1"
+  license: "serbest (klasik Arapça metin, OpenITI/Şamele dijitalleştirmesi)"
+  tags:
+    mezhep: "Hanbelî"
+    tur: "Fıkıh"

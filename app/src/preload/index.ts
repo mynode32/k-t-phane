@@ -1,12 +1,17 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type {
   Ayah,
+  Book,
+  BookSection,
   Hadith,
   HadithBook,
   HadithSection,
   RootOccurrence,
+  SiraEvent,
   Surah,
   TafsirEntry,
+  Topic,
+  TopicMatch,
   WirdText,
   WordInfo
 } from '../main/db/queries'
@@ -37,7 +42,18 @@ const api = {
   getWirdForDay: (dayOfWeek: number): Promise<WirdText[]> => ipcRenderer.invoke('zikir:get-for-day', dayOfWeek),
   getWirdLog: (date: string): Promise<Record<string, boolean>> => ipcRenderer.invoke('zikir:get-log', date),
   setWirdDone: (date: string, wirdId: string, done: boolean): Promise<void> =>
-    ipcRenderer.invoke('zikir:set-done', date, wirdId, done)
+    ipcRenderer.invoke('zikir:set-done', date, wirdId, done),
+  listBooks: (): Promise<Book[]> => ipcRenderer.invoke('kitaplar:list-books'),
+  getBookSections: (bookId: string): Promise<BookSection[]> => ipcRenderer.invoke('kitaplar:get-sections', bookId),
+  getBookProgress: (bookId: string): Promise<number | null> => ipcRenderer.invoke('kitaplar:get-progress', bookId),
+  setBookProgress: (bookId: string, sectionId: number): Promise<void> =>
+    ipcRenderer.invoke('kitaplar:set-progress', bookId, sectionId),
+  listTopics: (): Promise<Topic[]> => ipcRenderer.invoke('kitaplar:list-topics'),
+  getTopicComparison: (topicId: string): Promise<TopicMatch[]> =>
+    ipcRenderer.invoke('kitaplar:get-topic-comparison', topicId),
+  listSiraEvents: (): Promise<SiraEvent[]> => ipcRenderer.invoke('kitaplar:list-sira-events'),
+  getSiraEventSections: (eventId: string): Promise<BookSection[]> =>
+    ipcRenderer.invoke('kitaplar:get-sira-event-sections', eventId)
 }
 
 contextBridge.exposeInMainWorld('api', api)

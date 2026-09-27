@@ -4,6 +4,8 @@ import { QuranReader } from './components/QuranReader'
 import { TafsirCompare } from './components/TafsirCompare'
 import { HadithReader } from './components/HadithReader'
 import { ZikirReader } from './components/ZikirReader'
+import { BookReader } from './components/BookReader'
+import { FikihCompare } from './components/FikihCompare'
 import { EmptyLibraryNotice } from './components/EmptyLibraryNotice'
 import { useArabicZoom } from './useArabicZoom'
 import type { Section } from './types'
@@ -12,7 +14,9 @@ const SECTIONS: Section[] = [
   { id: 'quran', title: "Kur'an-ı Kerim", icon: 'book-open', screen: 'ayet_karsilastirma' },
   { id: 'tefsir', title: 'Tefsir', icon: 'layers', screen: 'ayet_karsilastirma' },
   { id: 'hadis', title: 'Hadis', icon: 'book', screen: 'genel_okuyucu' },
-  { id: 'zikir', title: 'Zikir ve Evrâd', icon: 'heart', screen: 'genel_okuyucu' }
+  { id: 'zikir', title: 'Zikir ve Evrâd', icon: 'heart', screen: 'genel_okuyucu' },
+  { id: 'siyer', title: 'Siyer', icon: 'book', screen: 'genel_okuyucu' },
+  { id: 'fikih', title: 'Fıkıh', icon: 'layers', screen: 'konu_karsilastirma' }
 ]
 
 export default function App(): React.JSX.Element {
@@ -75,6 +79,14 @@ export default function App(): React.JSX.Element {
             ) : activeId === 'zikir' ? (
               <section className="w-full overflow-auto p-8">
                 <ZikirReader />
+              </section>
+            ) : activeId === 'siyer' ? (
+              <section className="w-full overflow-auto p-8">
+                <BookReader />
+              </section>
+            ) : activeId === 'fikih' ? (
+              <section className="w-full overflow-auto p-8">
+                <FikihCompare />
               </section>
             ) : (
               <div className="flex flex-1 divide-x divide-stone-300 overflow-hidden">

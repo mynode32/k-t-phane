@@ -6,20 +6,28 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { attachCatalog } from '../src/main/db/attachCatalog'
 import { runMigrations } from '../src/main/db/migrate'
 import {
+  getBookProgress,
+  getBookSections,
   getHadithByNumber,
   getHadiths,
   getHadithSections,
   getReadingProgress,
+  getSiraEventSections,
   getTafsirsForAyah,
+  getTopicComparison,
   getWirdForDay,
   getWirdLog,
   getWordInfo,
   isLibraryEmpty,
+  listBooks,
   listHadithBooks,
+  listSiraEvents,
   listSurahs,
+  listTopics,
   listWirdTexts,
   searchAyahs,
   searchByRoot,
+  setBookProgress,
   setReadingProgress,
   setWirdDone,
   type Databases
@@ -38,6 +46,7 @@ function buildDbs(): Databases {
   const hadis = new Database(join(dir, 'hadis.db'))
   const lugat = new Database(join(dir, 'lugat.db'))
   const zikir = new Database(join(dir, 'zikir.db'))
+  const kitaplar = new Database(join(dir, 'kitaplar.db'))
   const user = new Database(join(dir, 'user.db'))
 
   runMigrations(catalog, join(MIGRATIONS_ROOT, 'catalog'))
@@ -46,6 +55,7 @@ function buildDbs(): Databases {
   runMigrations(hadis, join(MIGRATIONS_ROOT, 'hadis'))
   runMigrations(lugat, join(MIGRATIONS_ROOT, 'lugat'))
   runMigrations(zikir, join(MIGRATIONS_ROOT, 'zikir'))
+  runMigrations(kitaplar, join(MIGRATIONS_ROOT, 'kitaplar'))
   runMigrations(user, join(MIGRATIONS_ROOT, 'user'))
 
   quran.exec(`INSERT INTO surahs VALUES (1, 'سُورَةُ ٱلْفَاتِحَةِ', 'Fatiha', 2, 'Mekki')`)
@@ -101,7 +111,31 @@ function buildDbs(): Databases {
      ('dalail-hizb-2', 'Hizb 2', 'dalail-khayrat', 2, 2, 'الرَّحْمَٰنِ')`
   )
 
-  return { catalog, quran, tefsir, hadis, lugat, zikir, user }
+  catalog.exec(
+    `INSERT INTO sources (id, title, author, language, type) VALUES
+     ('kuduri', 'Muhtasaru''l-Kudûrî', 'Kudûrî', 'ar', 'kitap'),
+     ('sira', 'Sîret', 'İbn İshâk', 'ar', 'kitap')`
+  )
+  catalog.exec(`INSERT INTO tags (id, group_name, name) VALUES (2, 'mezhep', 'Hanefî'), (3, 'tur', 'Siyer')`)
+  catalog.exec(`INSERT INTO source_tags (source_id, tag_id) VALUES ('kuduri', 2), ('sira', 3)`)
+  kitaplar.exec(
+    `INSERT INTO books (id, source_id, title, author) VALUES
+     ('kuduri', 'kuduri', 'Muhtasaru''l-Kudûrî', 'Kudûrî'),
+     ('sira', 'sira', 'Sîret', 'İbn İshâk')`
+  )
+  kitaplar.exec(
+    `INSERT INTO book_sections (id, book_id, parent_id, sort, title, text) VALUES
+     (1, 'kuduri', NULL, 0, 'كتاب الطهارة', 'metin taharet'),
+     (2, 'kuduri', NULL, 1, 'كتاب الصلاة', 'metin namaz'),
+     (3, 'sira', NULL, 0, 'حديث الفيل', 'fil vakasi metni')`
+  )
+  kitaplar.exec(`INSERT INTO topics (id, title) VALUES ('taharet', 'Taharet / Abdest')`)
+  kitaplar.exec(`INSERT INTO topic_links (topic_id, book_section_id) VALUES ('taharet', 1)`)
+  kitaplar.exec(`INSERT INTO sira_events (id, name, year_hijri, place) VALUES ('fil-vakasi', 'Fil Vakası', NULL, 'Mekke')`)
+  kitaplar.exec(`INSERT INTO sira_links (event_id, book_section_id) VALUES ('fil-vakasi', 3)`)
+  attachCatalog(kitaplar, catalog.name)
+
+  return { catalog, quran, tefsir, hadis, lugat, zikir, kitaplar, user }
 }
 
 describe('queries', () => {
@@ -154,6 +188,7 @@ describe('queries', () => {
     dbs.quran.close()
     dbs.tefsir.close()
     dbs.hadis.close()
+    dbs.kitaplar.close()
     dbs.user.close()
     rmSync(join(dir, 'catalog.db'))
     rmSync(join(dir, 'quran.db'))
@@ -180,6 +215,7 @@ describe('queries', () => {
       hadis: rebuiltHadis,
       lugat: dbs.lugat,
       zikir: dbs.zikir,
+      kitaplar: dbs.kitaplar,
       user: reopenedUser
     }
     expect(isLibraryEmpty(rebuilt)).toBe(true) // content really was wiped
@@ -239,6 +275,43 @@ describe('queries', () => {
     expect(getWirdLog(dbs, '2026-09-27')).toEqual({ 'dalail-hizb-1': true })
     setWirdDone(dbs, '2026-09-27', 'dalail-hizb-1', false)
     expect(getWirdLog(dbs, '2026-09-27')).toEqual({ 'dalail-hizb-1': false })
+  })
+
+  it('lists books and their sections for the general book reader', () => {
+    expect(listBooks(dbs)).toEqual([
+      { id: 'kuduri', title: "Muhtasaru'l-Kudûrî", author: 'Kudûrî' },
+      { id: 'sira', title: 'Sîret', author: 'İbn İshâk' }
+    ])
+    expect(getBookSections(dbs, 'kuduri')).toEqual([
+      { id: 1, book_id: 'kuduri', parent_id: null, sort: 0, title: 'كتاب الطهارة', text: 'metin taharet' },
+      { id: 2, book_id: 'kuduri', parent_id: null, sort: 1, title: 'كتاب الصلاة', text: 'metin namaz' }
+    ])
+  })
+
+  it('persists and restores a general book\'s reading progress separately from the Qur\'an\'s', () => {
+    expect(getBookProgress(dbs, 'kuduri')).toBeNull()
+    setBookProgress(dbs, 'kuduri', 2)
+    expect(getBookProgress(dbs, 'kuduri')).toBe(2)
+    expect(getReadingProgress(dbs)).toBeNull()
+  })
+
+  it('opens the fıkıh topic comparison screen with each madhhab\'s matching bab side by side', () => {
+    expect(listTopics(dbs)).toEqual([{ id: 'taharet', title: 'Taharet / Abdest' }])
+    expect(getTopicComparison(dbs, 'taharet')).toEqual([
+      {
+        book_id: 'kuduri',
+        book_title: "Muhtasaru'l-Kudûrî",
+        mezhep: 'Hanefî',
+        sections: [{ id: 1, book_id: 'kuduri', parent_id: null, sort: 0, title: 'كتاب الطهارة', text: 'metin taharet' }]
+      }
+    ])
+  })
+
+  it('opens the siyer olay indeksi with the sections narrating that event', () => {
+    expect(listSiraEvents(dbs)).toEqual([{ id: 'fil-vakasi', name: 'Fil Vakası', year_hijri: null, place: 'Mekke' }])
+    expect(getSiraEventSections(dbs, 'fil-vakasi')).toEqual([
+      { id: 3, book_id: 'sira', parent_id: null, sort: 0, title: 'حديث الفيل', text: 'fil vakasi metni' }
+    ])
   })
 
   it('reports the library as empty until surahs are imported', () => {

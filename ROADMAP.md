@@ -82,6 +82,39 @@
       henüz eklenmedi — Delâil dışında temiz/yapılandırılmış kaynak bulunamadı, ayrı araştırma gerekiyor.
 - [ ] Tam ekran okuma modu / gece modu henüz yok (spec §2.7, genel tema sistemiyle birlikte Faz 9'da gelecek).
 
+## Faz 7 — Siyer, fıkıh ve genel kitap okuyucu (2026-09-27)
+- [x] **Genel kitap okuyucu** (spec §2.6): yeni `kitaplar.db` + `books`/`book_sections` şeması, İçindekiler
+      (iki seviyeli: kitap/cüz → bab), tam metin gösterimi, kaldığın-yer takibi (user.db'deki mevcut
+      `reading_progress` tablosu Kur'an'dan bağımsız olarak `book_id` bazında yeniden kullanıldı).
+- [x] Siyer: İbn İshâk'ın *Kitâbü's-Siyer ve'l-Megâzî*'si (Yûnus b. Bükeyr rivayeti), OpenITI'nin gerçek
+      Şamele dijitalleştirmesinden (doğrulanmış URL, bkz. catalog.yaml) içe aktarıldı — sadece Arapça, 69 bölüm.
+- [x] Fıkıh: dört Sünni mezhebin temel muhtasar metinleri, hepsi OpenITI/Şamele'den gerçek, doğrulanmış
+      kaynaklardan: Hanefî (Kudûrî), Şâfiî (Müzenî), Mâlikî (Halîl), Hanbelî (Hırakî) — toplam 923 bölüm.
+- [x] `konu_karsilastirma` ekranı ("Fıkıh" sekmesi): 5 temel konu (Taharet, Namaz, Zekât, Oruç, Hac);
+      her mezhebin metnindeki **kendi bab başlıklarıyla** eşleşen bölümler otomatik bulunup yan yana açılıyor
+      (uydurma/elle etiketleme yok — sadece kaynağın kendi başlık metniyle tam-kelime eşleştirmesi;
+      "الحجر" gibi alt dizeleri "حج" ile yanlışlıkla eşleştirmeyen kelime-sınırlı eşleştirme test edildi).
+- [x] Siyer olay indeksi ("Siyer" sekmesinde bir kenar paneli): olay adına tıklayınca ilgili bölüme atlıyor.
+      Sadece bu içe aktarılan parçanın gerçekten anlattığı olaylar eklendi: Fil Vakası, Habeşistan'a İlk
+      Hicret, Uhud Gazvesi.
+- [ ] **Önemli sınırlama:** İbn İshâk'ın bu rivayeti tam değil, bir parça (5. cüzün ortasında, Uhud'un hemen
+      başında kesiliyor). Spec'in istediği Bedir, Hendek, Hudeybiye, Mekke'nin Fethi, Vedâ Haccı gibi olaylar
+      bu kaynakta yok — bunlar için İbn Hişâm'ın tam nüshası veya başka bir tam siyer kaynağı gerekiyor
+      (ayrı bir araştırma/indirme işi, bilinçli olarak bu fazda yapılmadı).
+- [ ] Ca'ferî (Şîa) fıkhı için gerçek bir aday bulundu (el-Muhtasaru'n-Nâfi', Muhakkik-i Hillî) ama bu tek
+      dijitalleştirmesinde `###` bab başlığı işaretlemesi yok (düz, işaretsiz metin) — güvenilir bölümleme
+      yapılamadığından içe aktarılmadı; başka bir dijitalleştirme aranmalı.
+- [ ] Hadis Usûlü terimler sözlüğü (sahih/hasen/zayıf/mürsel tanımları) ve Nahiv konu listesi yapılmadı:
+      temiz, yapılandırılmış, telif durumu net bir kaynak bulunamadı; bu tanımları kendimiz yazmak
+      "orijinal kaynağı asla değiştirme/uydurma" ilkesine aykırı olacağından tercih edilmedi.
+- [ ] Şahıs indeksi ve harita/yer indeksi (spec §2.5) yapılmadı; olay indeksiyle aynı `book_sections`
+      altyapısı üzerine kurulabilir, ayrı bir oturum gerektiriyor.
+- [ ] Künye/basılı sayfa numarası takibi (`Kurtubî, c. 3, s. 45` gibi alıntı) hâlâ yapılmadı — OpenITI
+      metinlerindeki "PageVxxPxxx" işaretleri içe aktarımda atıldı (Faz 9'daki tefsir sayfa-numarası notuyla
+      aynı, bilinçli olarak ertelenen kapsam).
+- [ ] Not/vurgu (highlight) özellikleri (spec'in `notes`/`highlights` şeması) hâlâ hiçbir bölümde yok —
+      Faz 1'den beri tutarlı şekilde ertelenen bir kapsam.
+
 ## Faz 9 (not yet started) — carried over from Faz 1
 - [ ] Replace the placeholder app icon with real artwork.
 - [ ] Kur'an metni gösterim kaynağını değerlendir: `ara-quranuthmanihaf` (fawazahmed0/quran-api) 1735 ayette

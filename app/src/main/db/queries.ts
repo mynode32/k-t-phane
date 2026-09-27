@@ -8,6 +8,7 @@ export interface Databases {
   hadis: Database.Database
   lugat: Database.Database
   zikir: Database.Database
+  kitaplar: Database.Database
   user: Database.Database
 }
 
@@ -224,6 +225,114 @@ export function setWirdDone(dbs: Databases, date: string, wirdId: string, done: 
        ON CONFLICT(date, wird_id) DO UPDATE SET done = excluded.done`
     )
     .run(date, wirdId, done ? 1 : 0)
+}
+
+export interface Book {
+  id: string
+  title: string
+  author: string | null
+}
+
+export interface BookSection {
+  id: number
+  book_id: string
+  parent_id: number | null
+  sort: number
+  title: string
+  text: string
+}
+
+export function listBooks(dbs: Databases): Book[] {
+  return dbs.kitaplar.prepare('SELECT id, title, author FROM books ORDER BY title').all() as Book[]
+}
+
+export function getBookSections(dbs: Databases, bookId: string): BookSection[] {
+  return dbs.kitaplar
+    .prepare('SELECT id, book_id, parent_id, sort, title, text FROM book_sections WHERE book_id = ? ORDER BY sort')
+    .all(bookId) as BookSection[]
+}
+
+export function getBookProgress(dbs: Databases, bookId: string): number | null {
+  const row = dbs.user.prepare('SELECT position FROM reading_progress WHERE book_id = ?').get(bookId) as
+    | { position: string }
+    | undefined
+  return row ? Number(row.position) : null
+}
+
+export function setBookProgress(dbs: Databases, bookId: string, sectionId: number): void {
+  dbs.user
+    .prepare(
+      `INSERT INTO reading_progress (book_id, position, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT(book_id) DO UPDATE SET position = excluded.position, updated_at = excluded.updated_at`
+    )
+    .run(bookId, String(sectionId), new Date().toISOString())
+}
+
+export interface Topic {
+  id: string
+  title: string
+}
+
+export function listTopics(dbs: Databases): Topic[] {
+  return dbs.kitaplar.prepare('SELECT id, title FROM topics ORDER BY rowid').all() as Topic[]
+}
+
+export interface TopicMatch {
+  book_id: string
+  book_title: string
+  mezhep: string | null
+  sections: BookSection[]
+}
+
+export function getTopicComparison(dbs: Databases, topicId: string): TopicMatch[] {
+  const bookRows = dbs.kitaplar
+    .prepare(
+      `SELECT DISTINCT b.id AS book_id, b.title AS book_title,
+              (SELECT tg.name FROM catalog.source_tags st
+               JOIN catalog.tags tg ON tg.id = st.tag_id
+               WHERE st.source_id = b.source_id AND tg.group_name = 'mezhep'
+               LIMIT 1) AS mezhep
+       FROM topic_links tl
+       JOIN book_sections bs ON bs.id = tl.book_section_id
+       JOIN books b ON b.id = bs.book_id
+       WHERE tl.topic_id = ?
+       ORDER BY b.title`
+    )
+    .all(topicId) as { book_id: string; book_title: string; mezhep: string | null }[]
+
+  return bookRows.map((row) => ({
+    ...row,
+    sections: dbs.kitaplar
+      .prepare(
+        `SELECT bs.id, bs.book_id, bs.parent_id, bs.sort, bs.title, bs.text FROM topic_links tl
+         JOIN book_sections bs ON bs.id = tl.book_section_id
+         WHERE tl.topic_id = ? AND bs.book_id = ? ORDER BY bs.sort`
+      )
+      .all(topicId, row.book_id) as BookSection[]
+  }))
+}
+
+export interface SiraEvent {
+  id: string
+  name: string
+  year_hijri: number | null
+  place: string | null
+}
+
+export function listSiraEvents(dbs: Databases): SiraEvent[] {
+  return dbs.kitaplar
+    .prepare('SELECT id, name, year_hijri, place FROM sira_events ORDER BY rowid')
+    .all() as SiraEvent[]
+}
+
+export function getSiraEventSections(dbs: Databases, eventId: string): BookSection[] {
+  return dbs.kitaplar
+    .prepare(
+      `SELECT bs.id, bs.book_id, bs.parent_id, bs.sort, bs.title, bs.text FROM sira_links sl
+       JOIN book_sections bs ON bs.id = sl.book_section_id
+       WHERE sl.event_id = ? ORDER BY bs.sort`
+    )
+    .all(eventId) as BookSection[]
 }
 
 export function isLibraryEmpty(dbs: Databases): boolean {

@@ -4,20 +4,28 @@ import { is } from '@electron-toolkit/utils'
 import { closeDatabases, getDataDir, openDatabases } from './db/connection'
 import {
   getAyahs,
+  getBookProgress,
+  getBookSections,
   getHadithByNumber,
   getHadiths,
   getHadithSections,
   getReadingProgress,
+  getSiraEventSections,
   getTafsirsForAyah,
+  getTopicComparison,
   getWirdForDay,
   getWirdLog,
   getWordInfo,
   isLibraryEmpty,
+  listBooks,
   listHadithBooks,
+  listSiraEvents,
   listSurahs,
+  listTopics,
   listWirdTexts,
   searchAyahs,
   searchByRoot,
+  setBookProgress,
   setReadingProgress,
   setWirdDone
 } from './db/queries'
@@ -86,6 +94,16 @@ app.whenReady().then(() => {
   ipcMain.handle('zikir:set-done', (_e, date: string, wirdId: string, done: boolean) =>
     setWirdDone(dbs, date, wirdId, done)
   )
+  ipcMain.handle('kitaplar:list-books', () => listBooks(dbs))
+  ipcMain.handle('kitaplar:get-sections', (_e, bookId: string) => getBookSections(dbs, bookId))
+  ipcMain.handle('kitaplar:get-progress', (_e, bookId: string) => getBookProgress(dbs, bookId))
+  ipcMain.handle('kitaplar:set-progress', (_e, bookId: string, sectionId: number) =>
+    setBookProgress(dbs, bookId, sectionId)
+  )
+  ipcMain.handle('kitaplar:list-topics', () => listTopics(dbs))
+  ipcMain.handle('kitaplar:get-topic-comparison', (_e, topicId: string) => getTopicComparison(dbs, topicId))
+  ipcMain.handle('kitaplar:list-sira-events', () => listSiraEvents(dbs))
+  ipcMain.handle('kitaplar:get-sira-event-sections', (_e, eventId: string) => getSiraEventSections(dbs, eventId))
 
   createWindow()
   app.on('activate', () => {
