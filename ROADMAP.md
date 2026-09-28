@@ -302,6 +302,19 @@
       `license` alanlarını (ör. Elmalılı için gerçek "Public domain" notu) kontrol etmeden genel bir "doğrulanmalı"
       notuyla eziyordu; artık önce kaynağın kendi alanlarına bakıyor.
 
+## Tefsir/meal ekranı: hepsi otomatik değil, kendin seç (2026-09-28, kullanıcı isteğiyle)
+- [x] Kütüphane 33 tefsire (16 Arapça + 17 Türkçe) çıkınca "ayet seçilince hepsi otomatik dolsun, istemediğini
+      mezhep filtresiyle gizle" akışı kalabalıklaştı. Kullanıcı: "hepsi olmasın, gözükmesin, ben seçeyim" dedi.
+      Artık ayet seçilince hiçbir tefsir/meal otomatik gözükmüyor; "Tefsir Seç" / "Meal Seç" düğmeleriyle açılan
+      bir kaynak listesinden (Türkçe/Arapça gruplu, mezhep bilgisiyle) istediği kaynakları işaretliyor.
+- [x] Seçim **kalıcı** (kullanıcı onayıyla): `user.db`'nin `settings` tablosuna kaydediliyor
+      (`tefsir:selected-sources`, `meal:selected-sources`), bir dahaki ayete/oturuma geçince de aynı seçim
+      duruyor — "benim favori tefsirlerim" gibi çalışıyor, spec §2.2'nin öngördüğü filtre fikrinin daha net hali.
+      Eski mezhep-checkbox-ile-gizle yaklaşımı (`MezhepFilter`) tamamen kaldırıldı.
+- [x] `listTafsirSources`/`listMealSources` IPC'leri eklendi (seçim ekranının o anki ayetten bağımsız,
+      kütüphanedeki tüm kaynaklarla dolabilmesi için); yeniden kullanılabilir `SourcePicker.tsx` bileşeni yazıldı.
+      12 test güncellendi/eklendi, hepsi geçiyor.
+
 ## Gerçek Türkçe tefsir çevirileri — tefsirkutuphanesi.net (2026-09-27, kullanıcı isteğiyle)
 - [~] **Yapay zekâ çevirisi yerine gerçek kaynak:** kullanıcı "çeviri kısmında sıkıntılar var, Türkçe kaynak
       bulabilirsek daha iyi olur" dedi ve tefsirkutuphanesi.net'i gösterdi. Site 17 Türkçe tefsir/meal içeriyor;
