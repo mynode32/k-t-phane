@@ -64,7 +64,16 @@ def import_source(catalog_conn, tefsir_conn, entry: dict, ayah_counts: dict[int,
     inserted = 0
     for surah, count in ayah_counts.items():
         for ayah in range(1, count + 1):
-            text = clean_text(fetch_page(folder, surah, ayah))
+            try:
+                text = clean_text(fetch_page(folder, surah, ayah))
+            except UnicodeDecodeError:
+                # Verified live against the real server (not our own cache or
+                # a transfer glitch): a handful of pages are served broken --
+                # genuinely truncated mid UTF-8 byte -- on every request, e.g.
+                # /Kitaplar/Tefsir/15/003/010.htm. Skipping is honest: we have
+                # no valid text for that ayah in this source, not a guess at one.
+                print(f"  UYARI: {entry['id']} {surah}:{ayah} sunucudan bozuk geldi, atlandı")
+                continue
             if not text:
                 continue
             tefsir_conn.execute(

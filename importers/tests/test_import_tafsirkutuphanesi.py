@@ -90,6 +90,38 @@ def test_import_source_writes_sources_tags_and_entries(isolated_repo, monkeypatc
     assert entry_row == ("2 test tefsiri",)
 
 
+def test_import_source_skips_a_page_the_server_serves_permanently_broken(isolated_repo, monkeypatch, capsys):
+    """Regression, verified against the live site: some pages (e.g.
+    İbn Kesîr 3:10) are served genuinely truncated mid UTF-8 byte on every
+    request -- not a caching or transfer glitch on our end, since a fresh
+    curl reproduces the exact same broken bytes. One such page must not
+    crash the whole 17-book import; it must be skipped like a missing one."""
+    import common
+    import import_tafsirkutuphanesi as itk
+
+    entry = _entry()
+
+    def fake_fetch_page(folder, surah, ayah):
+        if surah == 1 and ayah == 1:
+            return "İ".encode("utf-8")[:-1]  # truncated mid multi-byte char
+        if surah == 1 and ayah == 2:
+            return b"<p>2 saglam tefsir</p>"
+        return b""
+
+    monkeypatch.setattr(itk, "fetch_page", fake_fetch_page)
+
+    catalog_conn = common.open_db("catalog")
+    tefsir_conn = common.open_db("tefsir")
+    count = itk.import_source(catalog_conn, tefsir_conn, entry, ayah_counts={1: 2})
+
+    assert count == 1
+    assert "UYARI" in capsys.readouterr().out
+    rows = tefsir_conn.execute(
+        "SELECT ayah_from FROM tafsir_entries WHERE source_id = 'tr-tefsir-test'"
+    ).fetchall()
+    assert rows == [(2,)]
+
+
 def test_import_source_skips_pages_that_clean_to_empty_text(isolated_repo, monkeypatch):
     """A 404 or an unexpectedly empty page must not create a blank tafsir
     entry that would silently outrank real content in search results."""
