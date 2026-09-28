@@ -323,9 +323,24 @@
 - [x] `TafsirEntry`'ye `language` alanı eklendi (`getTafsirsForAyah` artık `s.language` de döndürüyor);
       TafsirCompare ekranında Türkçe kaynaklar küçük bir "TR" rozetiyle, soldan sağa ve normal fontla gösteriliyor,
       "Türkçeye Çevir (yapay zekâ)" düğmesi zaten Türkçe olan kaynaklarda gizleniyor.
-- [~] **Devam ediyor:** 17 kitap teker teker indirilip içe aktarılıyor (kitap başına ~6236 sayfa, kütüphaneye
-      nazik davranmak için sayfa başı gecikmeyle ~15-20 dakika/kitap sürüyor). İlk kitap (Celâleyn) pilot olarak
-      indirilip doğrulandıktan sonra kalan 16'sı sırayla yapılacak.
+- [x] **Tamamlandı (2026-09-28):** 17 tefsirin tamamı indirildi (106.012 sayfa) ve içe aktarıldı (106.004 kayıt,
+      17 kaynak). Doğrulama: 0 CJK/kodlama bozulması, 0 boş/aşırı kısa kayıt, FTS araması her yeni kaynakta
+      test edildi ve çalışıyor. `catalog.db` + `tefsir.db` (artık 2,78 GB) paketli uygulamanın veri klasörüne
+      senkronize edildi. Birkaç kaynakta (Beyzâvî -1, Dürrü'l-Mensûr -4, Besâir -1, İbn Kesîr -2) beklenenden
+      birkaç kayıt eksik — kaynağın kendi sayfalarının boş/erişilemez çıkması, uydurulmadı.
+- [x] **İki gerçek hata bulundu ve düzeltildi, saatler süren indirme sırasında canlı ortamda:**
+      (1) Sunucu tek bir uzun oturumda bir noktada bağlantıyı koparıyor (`ConnectionResetError`) — `fetch_page`
+      artık üstel beklemeyle 5 kez yeniden deniyor, bir kitap tüm denemelere rağmen başarısız olursa o kitap
+      atlanıp devam ediliyor. (2) Bu ortam (Claude Code) bellek baskısı altında arka plan işlemini iki kez
+      kendiliğinden durdurdu (bir hata değil, kaynak koruması) — kullanıcı onayıyla kaldığı yerden (önbellek
+      sayesinde) yeniden başlatıldı.
+- [x] **Üçüncü, farklı bir hata: sunucunun KENDİSİ tek bir sayfayı kalıcı olarak bozuk servis ediyor**
+      (`/Kitaplar/Tefsir/15/003/010.htm`, İbn Kesîr 3:10) — taze bir `curl` isteğiyle bile doğrulandı, bizim
+      önbelleğimizin veya ağ bağlantımızın sorunu değil. `import_source` artık böyle bir sayfayı (UTF-8 çok
+      baytlı dizinin ortasında kesik) uyarı basıp atlıyor, tüm 17 kitaplık içe aktarmayı çökertmiyor.
+- [x] İndiriciye ayrıca önbellek bütünlüğü kontrolü eklendi: önbellekteki bir dosya UTF-8 olarak decode
+      edilemiyorsa (ör. bizim tarafımızda yarım kalmış bir yazma), bozuk sayılıp ağdan yeniden indiriliyor —
+      "dosya var" kontrolü artık tek başına yeterli sayılmıyor.
 - [ ] **Bilinen veri kalitesi notu:** Keşşâf gibi bazı kaynakların ham metninde satır sonu tirelemesi kalmış
       görünüyor (ör. "oku- nan" = "okunan") — kaynağın kendi PDF/dijitalleştirme kalıntısı, "orijinali bozma"
       kuralı gereği elle düzeltilmedi.
@@ -333,3 +348,5 @@
       uydurulmadı — doğrulanırsa güncellenmeli.
 - [ ] Telif durumu meal kararıyla aynı: site "Tüm hakları saklıdır" diyor, kişisel kullanım kararıyla eklendi;
       dağıtım söz konusu olursa yeniden değerlendirilmeli.
+- [ ] Ham HTML önbelleği (`data/raw/tefsirkutuphanesi/`, ~106.012 küçük dosya) artık silinebilir — importer
+      her zaman yeniden indirebilir; şu an sadece disk yer kaplıyor, henüz temizlenmedi.
