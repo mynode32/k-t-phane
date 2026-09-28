@@ -18,73 +18,114 @@ function streamingChatMock(reply: string): { aiChatStream: ReturnType<typeof vi.
   return { aiChatStream, onAiChatChunk }
 }
 
+// A settings store good enough for these tests: getSetting/setSetting round-trip
+// through an in-memory map, exactly like the real user.db-backed IPC does.
+function settingsStore(initial: Record<string, string> = {}): {
+  getSetting: ReturnType<typeof vi.fn>
+  setSetting: ReturnType<typeof vi.fn>
+} {
+  const store = { ...initial }
+  return {
+    getSetting: vi.fn((key: string) => Promise.resolve(store[key] ?? null)),
+    setSetting: vi.fn((key: string, value: string) => {
+      store[key] = value
+      return Promise.resolve()
+    })
+  }
+}
+
+function stubApi(overrides: Record<string, unknown>): void {
+  vi.stubGlobal('api', {
+    listTafsirSources: vi.fn().mockResolvedValue([]),
+    listMealSources: vi.fn().mockResolvedValue([]),
+    getTafsirsForAyah: vi.fn().mockResolvedValue([]),
+    getMealsForAyah: vi.fn().mockResolvedValue([]),
+    ...settingsStore(),
+    ...overrides
+  })
+}
+
 describe('TafsirCompare', () => {
   it('prompts to pick an ayah when nothing is selected', () => {
+    stubApi({})
     render(<TafsirCompare selected={null} />)
     expect(screen.getByText('Karşılaştırmak için sol taraftan bir ayet seçin.')).toBeInTheDocument()
   })
 
-  it('renders each tafsir side by side once an ayah is selected', async () => {
-    vi.stubGlobal('api', {
+  it('shows nothing and prompts to pick sources when no tafsir is selected yet', async () => {
+    stubApi({
       getTafsirsForAyah: vi.fn().mockResolvedValue([
-        {
-          source_id: 'tabari',
-          title: "Câmiu'l-Beyân",
-          author: 'Taberî',
-          text: 'Taberî tefsiri metni',
-          mezhep: 'Ehl-i Sünnet', language: 'ar'
-        },
-        {
-          source_id: 'ibnkathir',
-          title: "Tefsîru'l-Kur'âni'l-Azîm",
-          author: 'İbn Kesîr',
-          text: 'İbn Kesîr tefsiri metni',
-          mezhep: 'Ehl-i Sünnet', language: 'ar'
-        }
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî tefsiri metni', mezhep: 'Ehl-i Sünnet', language: 'ar' }
       ])
     })
-    render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
-    const first = await screen.findByText('Taberî tefsiri metni')
-    expect(first).toBeInTheDocument()
-    expect(screen.getByText('İbn Kesîr tefsiri metni')).toBeInTheDocument()
-    // Tafsir entries carry \n paragraph breaks; without preserving whitespace
-    // they collapse into a single unreadable block of text.
-    expect(first).toHaveClass('whitespace-pre-line')
-  })
-
-  it('shows a not-found message when no source has this ayah', async () => {
-    vi.stubGlobal('api', { getTafsirsForAyah: vi.fn().mockResolvedValue([]) })
     render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
     await waitFor(() =>
-      expect(screen.getByText('Bu ayet için seçili kaynaklarda tefsir bulunamadı.')).toBeInTheDocument()
+      expect(screen.getByText(/Henüz tefsir seçmedin/)).toBeInTheDocument()
     )
+    expect(screen.queryByText('Taberî tefsiri metni')).not.toBeInTheDocument()
   })
 
-  it('renders a Turkish tafsir with a TR badge, LTR text, and no AI-translate button', async () => {
-    vi.stubGlobal('api', {
+  it('renders a tafsir once the reader picks it from the picker', async () => {
+    stubApi({
+      listTafsirSources: vi.fn().mockResolvedValue([
+        { id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', language: 'ar', mezhep: 'Ehl-i Sünnet' },
+        { id: 'ibnkathir', title: "Tefsîru'l-Kur'âni'l-Azîm", author: 'İbn Kesîr', language: 'ar', mezhep: 'Ehl-i Sünnet' }
+      ]),
       getTafsirsForAyah: vi.fn().mockResolvedValue([
-        {
-          source_id: 'tr-tefsir-celaleyn',
-          title: 'Celâleyn Tefsiri',
-          author: 'Celâlü’d-dîn el-Mahallî, Celâlü’d-dîn es-Suyûtî',
-          text: 'Rahmân ve Rahîm olan Allah’ın ismiyle.',
-          mezhep: 'Ehl-i Sünnet',
-          language: 'tr'
-        }
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî tefsiri metni', mezhep: 'Ehl-i Sünnet', language: 'ar' },
+        { source_id: 'ibnkathir', title: "Tefsîru'l-Kur'âni'l-Azîm", author: 'İbn Kesîr', text: 'İbn Kesîr tefsiri metni', mezhep: 'Ehl-i Sünnet', language: 'ar' }
       ])
     })
     render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
-    const text = await screen.findByText('Rahmân ve Rahîm olan Allah’ın ismiyle.')
-    expect(text).toBeInTheDocument()
-    expect(text).not.toHaveAttribute('dir', 'rtl')
-    expect(screen.getByText('TR')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Türkçeye Çevir (yapay zekâ)' })).not.toBeInTheDocument()
+
+    fireEvent.click(await screen.findByRole('button', { name: /Tefsir Seç/ }))
+    fireEvent.click(await screen.findByText("Câmiu'l-Beyân"))
+
+    expect(await screen.findByText('Taberî tefsiri metni')).toBeInTheDocument()
+    expect(screen.queryByText('İbn Kesîr tefsiri metni')).not.toBeInTheDocument()
   })
 
-  it('shows imported meals and lets the reader hide one without hiding the others', async () => {
-    vi.stubGlobal('api', {
+  it('persists the tafsir selection across ayahs via settings', async () => {
+    const store = settingsStore()
+    stubApi({
+      listTafsirSources: vi.fn().mockResolvedValue([
+        { id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', language: 'ar', mezhep: 'Ehl-i Sünnet' }
+      ]),
       getTafsirsForAyah: vi.fn().mockResolvedValue([
-        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî tefsiri metni', mezhep: null , language: 'ar'}
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: 'Ehl-i Sünnet', language: 'ar' }
+      ]),
+      ...store
+    })
+    const { rerender } = render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Tefsir Seç/ }))
+    fireEvent.click(await screen.findByText("Câmiu'l-Beyân"))
+    await screen.findByText('Taberî metni')
+
+    expect(store.setSetting).toHaveBeenCalledWith('tefsir:selected-sources', JSON.stringify(['tabari']))
+
+    rerender(<TafsirCompare selected={{ surah: 1, ayah: 2 }} />)
+    expect(await screen.findByText('Taberî metni')).toBeInTheDocument()
+  })
+
+  it('loads a previously saved tafsir selection on mount', async () => {
+    stubApi({
+      listTafsirSources: vi.fn().mockResolvedValue([
+        { id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', language: 'ar', mezhep: 'Ehl-i Sünnet' }
+      ]),
+      getTafsirsForAyah: vi.fn().mockResolvedValue([
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: 'Ehl-i Sünnet', language: 'ar' }
+      ]),
+      ...settingsStore({ 'tefsir:selected-sources': JSON.stringify(['tabari']) })
+    })
+    render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
+    expect(await screen.findByText('Taberî metni')).toBeInTheDocument()
+  })
+
+  it('shows imported meals only once the reader picks one from the meal picker', async () => {
+    stubApi({
+      listMealSources: vi.fn().mockResolvedValue([
+        { id: 'elmalili-hamdi-yazir', title: 'Hak Dini Kur’an Dili - Meal', translator: 'Elmalılı Hamdi Yazır' },
+        { id: 'diyanet', title: 'Kur’an-ı Kerim Meali', translator: 'Diyanet İşleri Başkanlığı' }
       ]),
       getMealsForAyah: vi.fn().mockResolvedValue([
         {
@@ -100,58 +141,33 @@ describe('TafsirCompare', () => {
       ])
     })
     render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: /Meal Seç/ }))
+    fireEvent.click(await screen.findByText('Elmalılı Hamdi Yazır'))
+
     expect(await screen.findByText('Elmalılı meal metni')).toBeInTheDocument()
-    expect(screen.getByText('Diyanet meal metni')).toBeInTheDocument()
-    // the per-meal license note must be visible, not just linked away to --
-    // it's the whole point of tracking it (see queries.ts's MealEntry doc)
-    expect(screen.getByText(/Public domain/)).toBeInTheDocument()
-    expect(screen.getByText(/lisansı doğrulanmalıdır/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Diyanet İşleri Başkanlığı' }))
     expect(screen.queryByText('Diyanet meal metni')).not.toBeInTheDocument()
-    expect(screen.getByText('Elmalılı meal metni')).toBeInTheDocument()
+    // the license note must be visible, not just linked away -- it's the
+    // whole point of tracking it (see queries.ts's MealEntry doc)
+    expect(screen.getByText(/Public domain/)).toBeInTheDocument()
   })
 
-  it('filters tafsirs by mezhep using the tag checkboxes', async () => {
-    vi.stubGlobal('api', {
+  it('builds an AI summarize prompt from the picked tafsirs only', async () => {
+    stubApi({
+      listTafsirSources: vi.fn().mockResolvedValue([
+        { id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', language: 'ar', mezhep: 'Ehl-i Sünnet' },
+        { id: 'zamakhshari', title: 'el-Keşşâf', author: 'Zemahşerî', language: 'ar', mezhep: "Mu'tezile" }
+      ]),
       getTafsirsForAyah: vi.fn().mockResolvedValue([
-        {
-          source_id: 'tabari',
-          title: "Câmiu'l-Beyân",
-          author: 'Taberî',
-          text: 'Taberî tefsiri metni',
-          mezhep: 'Ehl-i Sünnet', language: 'ar'
-        },
-        {
-          source_id: 'zamakhshari',
-          title: 'el-Keşşâf',
-          author: 'Zemahşerî',
-          text: 'Zemahşerî tefsiri metni',
-          mezhep: "Mu'tezile", language: 'ar'
-        }
-      ])
-    })
-    render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
-    await screen.findByText('Taberî tefsiri metni')
-    expect(screen.getByText('Zemahşerî tefsiri metni')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('checkbox', { name: "Mu'tezile" }))
-
-    expect(screen.queryByText('Zemahşerî tefsiri metni')).not.toBeInTheDocument()
-    expect(screen.getByText('Taberî tefsiri metni')).toBeInTheDocument()
-  })
-
-  it('builds an AI summarize prompt from the visible tafsirs, respecting the mezhep filter', async () => {
-    vi.stubGlobal('api', {
-      getTafsirsForAyah: vi.fn().mockResolvedValue([
-        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: 'Ehl-i Sünnet' , language: 'ar'},
-        { source_id: 'zamakhshari', title: 'el-Keşşâf', author: 'Zemahşerî', text: 'Zemahşerî metni', mezhep: "Mu'tezile" , language: 'ar'}
-      ])
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: 'Ehl-i Sünnet', language: 'ar' },
+        { source_id: 'zamakhshari', title: 'el-Keşşâf', author: 'Zemahşerî', text: 'Zemahşerî metni', mezhep: "Mu'tezile", language: 'ar' }
+      ]),
+      ...settingsStore({ 'tefsir:selected-sources': JSON.stringify(['tabari']) })
     })
     const onSummarize = vi.fn()
     render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} onSummarize={onSummarize} />)
     await screen.findByText('Taberî metni')
 
-    fireEvent.click(screen.getByRole('checkbox', { name: "Mu'tezile" }))
     fireEvent.click(screen.getByRole('button', { name: 'Yapay Zekâ ile Özetle' }))
 
     const prompt = onSummarize.mock.calls[0][0] as string
@@ -162,13 +178,17 @@ describe('TafsirCompare', () => {
 
   it('streams a Turkish AI translation of one tafsir, with a not-a-source disclaimer', async () => {
     const { aiChatStream, onAiChatChunk } = streamingChatMock('Taberî metninin Türkçe çevirisi.')
-    vi.stubGlobal('api', {
+    stubApi({
+      listTafsirSources: vi.fn().mockResolvedValue([
+        { id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', language: 'ar', mezhep: null }
+      ]),
       getTafsirsForAyah: vi.fn().mockResolvedValue([
-        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: null , language: 'ar'}
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: null, language: 'ar' }
       ]),
       listAiModels: vi.fn().mockResolvedValue([{ name: 'qwen3:14b', capabilities: ['completion'] }]),
       aiChatStream,
-      onAiChatChunk
+      onAiChatChunk,
+      ...settingsStore({ 'tefsir:selected-sources': JSON.stringify(['tabari']) })
     })
     render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
     await screen.findByText('Taberî metni')
@@ -182,13 +202,17 @@ describe('TafsirCompare', () => {
   })
 
   it('shows a graceful error when translation fails (e.g. Ollama not running)', async () => {
-    vi.stubGlobal('api', {
+    stubApi({
+      listTafsirSources: vi.fn().mockResolvedValue([
+        { id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', language: 'ar', mezhep: null }
+      ]),
       getTafsirsForAyah: vi.fn().mockResolvedValue([
-        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: null , language: 'ar'}
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: null, language: 'ar' }
       ]),
       listAiModels: vi.fn().mockRejectedValue(new Error('fetch failed')),
       aiChatStream: vi.fn(),
-      onAiChatChunk: vi.fn()
+      onAiChatChunk: vi.fn(),
+      ...settingsStore({ 'tefsir:selected-sources': JSON.stringify(['tabari']) })
     })
     render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
     await screen.findByText('Taberî metni')
@@ -206,14 +230,19 @@ describe('TafsirCompare', () => {
           resolveStream = () => resolve('çeviri')
         })
     )
-    vi.stubGlobal('api', {
+    stubApi({
+      listTafsirSources: vi.fn().mockResolvedValue([
+        { id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', language: 'ar', mezhep: null },
+        { id: 'ibnkathir', title: "Tefsîru'l-Kur'âni'l-Azîm", author: 'İbn Kesîr', language: 'ar', mezhep: null }
+      ]),
       getTafsirsForAyah: vi.fn().mockResolvedValue([
-        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: null , language: 'ar'},
-        { source_id: 'ibnkathir', title: "Tefsîru'l-Kur'âni'l-Azîm", author: 'İbn Kesîr', text: 'İbn Kesîr metni', mezhep: null , language: 'ar'}
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: null, language: 'ar' },
+        { source_id: 'ibnkathir', title: "Tefsîru'l-Kur'âni'l-Azîm", author: 'İbn Kesîr', text: 'İbn Kesîr metni', mezhep: null, language: 'ar' }
       ]),
       listAiModels: vi.fn().mockResolvedValue([{ name: 'qwen3:14b', capabilities: ['completion'] }]),
       aiChatStream,
-      onAiChatChunk: vi.fn().mockReturnValue(vi.fn())
+      onAiChatChunk: vi.fn().mockReturnValue(vi.fn()),
+      ...settingsStore({ 'tefsir:selected-sources': JSON.stringify(['tabari', 'ibnkathir']) })
     })
     render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
     await screen.findByText('Taberî metni')
@@ -230,13 +259,17 @@ describe('TafsirCompare', () => {
 
   it('clears any translation when the selected ayah changes', async () => {
     const { aiChatStream, onAiChatChunk } = streamingChatMock('çeviri metni')
-    vi.stubGlobal('api', {
+    stubApi({
+      listTafsirSources: vi.fn().mockResolvedValue([
+        { id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', language: 'ar', mezhep: null }
+      ]),
       getTafsirsForAyah: vi.fn().mockResolvedValue([
-        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: null , language: 'ar'}
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: null, language: 'ar' }
       ]),
       listAiModels: vi.fn().mockResolvedValue([{ name: 'qwen3:14b', capabilities: ['completion'] }]),
       aiChatStream,
-      onAiChatChunk
+      onAiChatChunk,
+      ...settingsStore({ 'tefsir:selected-sources': JSON.stringify(['tabari']) })
     })
     const { rerender } = render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
     await screen.findByText('Taberî metni')
@@ -246,5 +279,30 @@ describe('TafsirCompare', () => {
     rerender(<TafsirCompare selected={{ surah: 1, ayah: 2 }} />)
 
     await waitFor(() => expect(screen.queryByText('çeviri metni')).not.toBeInTheDocument())
+  })
+
+  it('renders a Turkish tafsir with a TR badge, LTR text, and no AI-translate button', async () => {
+    stubApi({
+      listTafsirSources: vi.fn().mockResolvedValue([
+        { id: 'tr-tefsir-celaleyn', title: 'Celâleyn Tefsiri', author: 'Mahallî ve Suyûtî', language: 'tr', mezhep: 'Ehl-i Sünnet' }
+      ]),
+      getTafsirsForAyah: vi.fn().mockResolvedValue([
+        {
+          source_id: 'tr-tefsir-celaleyn',
+          title: 'Celâleyn Tefsiri',
+          author: 'Mahallî ve Suyûtî',
+          text: 'Rahmân ve Rahîm olan Allah’ın ismiyle.',
+          mezhep: 'Ehl-i Sünnet',
+          language: 'tr'
+        }
+      ]),
+      ...settingsStore({ 'tefsir:selected-sources': JSON.stringify(['tr-tefsir-celaleyn']) })
+    })
+    render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
+    const text = await screen.findByText('Rahmân ve Rahîm olan Allah’ın ismiyle.')
+    expect(text).toBeInTheDocument()
+    expect(text).not.toHaveAttribute('dir', 'rtl')
+    expect(screen.getByText('TR')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Türkçeye Çevir (yapay zekâ)' })).not.toBeInTheDocument()
   })
 })

@@ -37,9 +37,11 @@ import {
   listHadithBooks,
   listNotes,
   listPersonalBooks,
+  listMealSources,
   listRecentlyRead,
   listSiraEvents,
   listSurahs,
+  listTafsirSources,
   listTopics,
   listWirdTexts,
   removeBookmark,
@@ -95,6 +97,8 @@ app.whenReady().then(() => {
   ipcMain.handle('quran:get-ayahs', (_e, surah: number) => getAyahs(dbs, surah))
   ipcMain.handle('quran:get-meals-for-ayah', (_e, surah: number, ayah: number) => getMealsForAyah(dbs, surah, ayah))
   ipcMain.handle('tefsir:get-for-ayah', (_e, surah: number, ayah: number) => getTafsirsForAyah(dbs, surah, ayah))
+  ipcMain.handle('tefsir:list-sources', () => listTafsirSources(dbs))
+  ipcMain.handle('meal:list-sources', () => listMealSources(dbs))
   ipcMain.handle('quran:search', (_e, query: string) => searchAyahs(dbs, query))
   ipcMain.handle('tefsir:search', (_e, query: string) => searchTafsirs(dbs, query))
   ipcMain.handle('progress:get', () => getReadingProgress(dbs))

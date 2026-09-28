@@ -91,6 +91,41 @@ export interface TafsirSearchResult {
   text: string
 }
 
+export interface TafsirSourceOption {
+  id: string
+  title: string
+  author: string | null
+  language: string
+  mezhep: string | null
+}
+
+export function listTafsirSources(dbs: Databases): TafsirSourceOption[] {
+  return dbs.tefsir
+    .prepare(
+      `SELECT s.id AS id, s.title AS title, s.author AS author, s.language AS language,
+              (SELECT tg.name FROM catalog.source_tags st
+               JOIN catalog.tags tg ON tg.id = st.tag_id
+               WHERE st.source_id = s.id AND tg.group_name = 'mezhep'
+               LIMIT 1) AS mezhep
+       FROM catalog.sources s
+       WHERE s.type = 'tefsir'
+       ORDER BY s.language, s.title`
+    )
+    .all() as TafsirSourceOption[]
+}
+
+export interface MealSourceOption {
+  id: string
+  title: string
+  translator: string
+}
+
+export function listMealSources(dbs: Databases): MealSourceOption[] {
+  return dbs.quran
+    .prepare('SELECT id, title, translator FROM meal_sources ORDER BY ordering, title')
+    .all() as MealSourceOption[]
+}
+
 export function searchTafsirs(dbs: Databases, query: string): TafsirSearchResult[] {
   const matchQuery = toFtsMatchQuery(normalizeArabic(query))
   if (!matchQuery) return []

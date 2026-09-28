@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type {
   Ayah,
   MealEntry,
+  MealSourceOption,
   Book,
   BookmarkWithLabel,
   BookSection,
@@ -19,6 +20,7 @@ import type {
   Surah,
   TafsirEntry,
   TafsirSearchResult,
+  TafsirSourceOption,
   Topic,
   TopicMatch,
   WirdText,
@@ -34,6 +36,8 @@ const api = {
     ipcRenderer.invoke('quran:get-meals-for-ayah', surah, ayah),
   getTafsirsForAyah: (surah: number, ayah: number): Promise<TafsirEntry[]> =>
     ipcRenderer.invoke('tefsir:get-for-ayah', surah, ayah),
+  listTafsirSources: (): Promise<TafsirSourceOption[]> => ipcRenderer.invoke('tefsir:list-sources'),
+  listMealSources: (): Promise<MealSourceOption[]> => ipcRenderer.invoke('meal:list-sources'),
   searchAyahs: (query: string): Promise<Ayah[]> => ipcRenderer.invoke('quran:search', query),
   searchTafsirs: (query: string): Promise<TafsirSearchResult[]> => ipcRenderer.invoke('tefsir:search', query),
   getReadingProgress: (): Promise<{ surah: number; ayah: number } | null> =>
