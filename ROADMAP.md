@@ -56,6 +56,9 @@
       anahtarı ikisini birden tutamıyor; `INSERT OR REPLACE` kullansaydı ikinci geçen sessizce birinciyi
       silerdi. Bunun yerine ilk geçen tutuluyor, ikincisi atlanıp içe aktarma özetinde açıkça raporlanıyor.
       HadithReader.tsx ve queries.ts değişmedi (yeni kitap otomatik `hadith_books` tablosundan listeleniyor).
+- [x] **Muvattâ (İmam Mâlik) içe aktarıldı:** spec'in "Diğer" listesindeki bu kitap, Kütüb-i Sitte'nin geldiği
+      aynı kaynakta (fawazahmed0/hadith-api, "Muwatta Malik" baskısı) gerçekten mevcut çıktı — 1858 hadis,
+      62 bölüm, `import_hadith.py`'nin BOOKS listesine tek satır eklenerek içe aktarıldı, yeni kod gerekmedi.
 
 ## Faz 4 — Lügat (2026-09-27)
 - [x] Kur'an'ın tamamı için kelime kelime sarf (morfoloji) verisi içe aktarıldı: 130.030 morfolojik parça,

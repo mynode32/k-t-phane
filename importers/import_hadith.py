@@ -14,6 +14,9 @@ BOOKS = [
     {"book": "tirmidhi", "slug": "ara-tirmidhi", "title": "Sünen-i Tirmizî", "author": "Tirmizî", "death_year_hijri": 279},
     {"book": "nasai", "slug": "ara-nasai", "title": "Sünen-i Nesâî", "author": "Nesâî", "death_year_hijri": 303},
     {"book": "ibnmajah", "slug": "ara-ibnmajah", "title": "Sünen-i İbn Mâce", "author": "İbn Mâce", "death_year_hijri": 273},
+    # Kütüb-i Sitte dışı, spec §2.3'ün "Diğer" listesinde -- aynı kaynakta
+    # gerçekten mevcut olduğu doğrulandı (1858 hadis, "Muwatta Malik").
+    {"book": "malik", "slug": "ara-malik", "title": "Muvattâ", "author": "İmam Mâlik", "death_year_hijri": 179},
 ]
 
 

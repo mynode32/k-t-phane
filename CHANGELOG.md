@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6 — Muvattâ (İmam Mâlik) eklendi (2026-09-29)
+- Kütüb-i Sitte'nin geldiği kaynakta (fawazahmed0/hadith-api) zaten mevcut olan Muvattâ baskısı içe aktarıldı:
+  1858 hadis, 62 bölüm. Yeni kod gerekmedi, mevcut import_hadith.py'ye tek satır eklendi.
+
 ## 0.1.5 — Müsned-i Ahmed b. Hanbel içe aktarıldı (2026-09-29)
 - OpenITI'den Şuayb el-Arnaût/Âdil Mürşid baskısı (Shamela0025794) içe aktarıldı: 26.549 hadis, 1.219 bölüm
   (ravi bazlı). 3 seviyeli ravi başlık hiyerarşisi düz bölüm listesine eşlendi.
