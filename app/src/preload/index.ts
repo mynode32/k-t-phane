@@ -75,8 +75,12 @@ const api = {
   getSiraEventSections: (eventId: string): Promise<BookSection[]> =>
     ipcRenderer.invoke('kitaplar:get-sira-event-sections', eventId),
   listAiModels: (): Promise<OllamaModel[]> => ipcRenderer.invoke('ai:list-models'),
-  aiChatStream: (model: string, messages: ChatMessage[]): Promise<string> =>
-    ipcRenderer.invoke('ai:chat-stream', model, messages),
+  aiChatStream: (
+    model: string,
+    messages: ChatMessage[],
+    provider: 'ollama' | 'cloud' = 'ollama',
+    cloudConfig?: { baseUrl: string; apiKey: string }
+  ): Promise<string> => ipcRenderer.invoke('ai:chat-stream', model, messages, provider, cloudConfig),
   onAiChatChunk: (callback: (delta: string) => void): (() => void) => {
     const handler = (_e: Electron.IpcRendererEvent, delta: string): void => callback(delta)
     ipcRenderer.on('ai:chat-chunk', handler)
@@ -86,8 +90,6 @@ const api = {
   addChatMessage: (role: 'user' | 'assistant', content: string): Promise<void> =>
     ipcRenderer.invoke('ai:history-add', role, content),
   clearChatHistory: (): Promise<void> => ipcRenderer.invoke('ai:history-clear'),
-  translateArabicWord: (model: string, word: string, ayahText: string): Promise<string> =>
-    ipcRenderer.invoke('ai:translate-word', model, word, ayahText),
   searchLibraryContext: (question: string): Promise<LibraryContext | null> =>
     ipcRenderer.invoke('library:search-context', question),
   listPersonalBooks: (): Promise<PersonalBook[]> => ipcRenderer.invoke('personal:list-books'),

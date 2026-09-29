@@ -39,6 +39,47 @@ beforeEach(() => {
 })
 
 describe('AiAssistant', () => {
+  it('does not show the Evren option when cloud settings are incomplete', async () => {
+    vi.stubGlobal('api', {
+      listAiModels: vi.fn().mockResolvedValue([{ name: 'qwen3:14b', capabilities: ['completion'] }]),
+      ...streamingChatMock(''),
+      listChatHistory: vi.fn().mockResolvedValue([]),
+      getSetting: vi.fn().mockResolvedValue(''),
+      setSetting: vi.fn(),
+      addChatMessage: vi.fn(),
+      clearChatHistory: vi.fn(),
+      getAyahs: vi.fn(),
+      getTafsirsForAyah: vi.fn()
+    })
+    render(<AiAssistant selected={null} />)
+    const select = (await screen.findByRole('combobox')) as HTMLSelectElement
+    expect(Array.from(select.options).some((option) => option.textContent?.includes('Evren'))).toBe(false)
+  })
+
+  it('shows and warns about a configured Evren cloud model', async () => {
+    const settings = new Map([
+      ['ai:cloud-base-url', 'https://example.test/v1/chat/completions'],
+      ['ai:cloud-api-key', 'key-from-settings'],
+      ['ai:cloud-model', 'auto']
+    ])
+    vi.stubGlobal('api', {
+      listAiModels: vi.fn().mockResolvedValue([{ name: 'qwen3:14b', capabilities: ['completion'] }]),
+      ...streamingChatMock(''),
+      listChatHistory: vi.fn().mockResolvedValue([]),
+      getSetting: vi.fn((key: string) => Promise.resolve(settings.get(key) ?? null)),
+      setSetting: vi.fn(),
+      addChatMessage: vi.fn(),
+      clearChatHistory: vi.fn(),
+      getAyahs: vi.fn(),
+      getTafsirsForAyah: vi.fn()
+    })
+    render(<AiAssistant selected={null} />)
+    const select = (await screen.findByRole('combobox')) as HTMLSelectElement
+    expect(await screen.findByText('Evren (bulut): auto')).toBeInTheDocument()
+    fireEvent.change(select, { target: { value: '__evren_cloud__' } })
+    expect(await screen.findByText(/Bu model bulutta çalışır/)).toBeInTheDocument()
+  })
+
   it('only offers models with completion capability, not embedding-only ones', async () => {
     render(<AiAssistant selected={null} />)
     const select = (await screen.findByRole('combobox', { name: 'Model seç' })) as HTMLSelectElement

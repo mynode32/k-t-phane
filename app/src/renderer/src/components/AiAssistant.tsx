@@ -5,6 +5,7 @@ import type { LibrarySource } from '../../../main/db/library-search'
 interface AiAssistantProps {
   selected: { surah: number; ayah: number } | null
   initialPrompt?: string | null
+  preferCloudForPrompt?: boolean
   onGoToAyah?: (surah: number, ayah: number) => void
   onGoToHadith?: (bookId: string, hadithNumber: number) => void
   onGoToBookSection?: (bookId: string, sectionId: number) => void
@@ -15,6 +16,15 @@ interface ChatEntry {
   content: string
   sources?: LibrarySource[]
 }
+
+interface CloudSettings {
+  baseUrl: string
+  apiKey: string
+  model: string
+}
+
+const EMPTY_CLOUD_SETTINGS: CloudSettings = { baseUrl: '', apiKey: '', model: '' }
+const CLOUD_MODEL_VALUE = '__evren_cloud__'
 
 const NOT_FOUND_MESSAGE = 'Kütüphanede bu soruyla ilgili bir kaynak bulamadım.'
 
@@ -40,6 +50,7 @@ async function buildContextMessage(selected: { surah: number; ayah: number }): P
 export function AiAssistant({
   selected,
   initialPrompt,
+  preferCloudForPrompt = false,
   onGoToAyah,
   onGoToHadith,
   onGoToBookSection
@@ -53,6 +64,15 @@ export function AiAssistant({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [unavailable, setUnavailable] = useState(false)
+  const [cloudSettings, setCloudSettings] = useState<CloudSettings>(EMPTY_CLOUD_SETTINGS)
+  const [cloudSettingsOpen, setCloudSettingsOpen] = useState(false)
+  const [cloudSettingsSaved, setCloudSettingsSaved] = useState(false)
+
+  const cloudConfigured =
+    cloudSettings.baseUrl.trim().length > 0 &&
+    cloudSettings.apiKey.trim().length > 0 &&
+    cloudSettings.model.trim().length > 0
+  const usingCloud = model === CLOUD_MODEL_VALUE
 
   useEffect(() => {
     window.api
@@ -63,6 +83,21 @@ export function AiAssistant({
         if (chatModels.length > 0) setModel(chatModels[0].name)
       })
       .catch(() => setUnavailable(true))
+    if (typeof window.api.getSetting === 'function') {
+      Promise.all([
+        window.api.getSetting('ai:cloud-base-url'),
+        window.api.getSetting('ai:cloud-api-key'),
+        window.api.getSetting('ai:cloud-model')
+      ]).then(([baseUrl, apiKey, cloudModel]) => {
+        const next = { baseUrl: baseUrl ?? '', apiKey: apiKey ?? '', model: cloudModel ?? '' }
+        setCloudSettings(next)
+        // Local Ollama remains the default whenever it is available. Cloud is
+        // only selected automatically when there is no local model to use.
+        if (next.baseUrl.trim() && next.apiKey.trim() && next.model.trim()) {
+          setModel((current) => current ?? CLOUD_MODEL_VALUE)
+        }
+      })
+    }
     window.api.listChatHistory().then((history) => setMessages(history.map((h) => ({ role: h.role, content: h.content }))))
   }, [])
 
@@ -70,11 +105,27 @@ export function AiAssistant({
     if (initialPrompt) setInput(initialPrompt)
   }, [initialPrompt])
 
+  useEffect(() => {
+    if (preferCloudForPrompt && cloudConfigured) setModel(CLOUD_MODEL_VALUE)
+  }, [preferCloudForPrompt, cloudConfigured])
+
   function newChat(): void {
     window.api.clearChatHistory().then(() => setMessages([]))
   }
 
-  if (unavailable) {
+  async function saveCloudSettings(): Promise<void> {
+    if (typeof window.api.setSetting !== 'function') return
+    await Promise.all([
+      window.api.setSetting('ai:cloud-base-url', cloudSettings.baseUrl.trim()),
+      window.api.setSetting('ai:cloud-api-key', cloudSettings.apiKey),
+      window.api.setSetting('ai:cloud-model', cloudSettings.model.trim())
+    ])
+    setCloudSettingsSaved(true)
+    setUnavailable(false)
+    if (cloudConfigured) setModel(CLOUD_MODEL_VALUE)
+  }
+
+  if (unavailable && !cloudConfigured) {
     return (
       <div>
         <p className="text-xs tracking-wider text-stone-400">YAPAY ZEKÂ ASİSTANI</p>
@@ -154,7 +205,12 @@ export function AiAssistant({
           ...(ayahContext ? [{ role: 'system' as const, content: ayahContext }] : []),
           ...nextMessages.map((m) => ({ role: m.role, content: m.content }))
         ]
-        const reply = await window.api.aiChatStream(model, apiMessages)
+        const reply = usingCloud
+          ? await window.api.aiChatStream(model === CLOUD_MODEL_VALUE ? cloudSettings.model : model, apiMessages, 'cloud', {
+              baseUrl: cloudSettings.baseUrl,
+              apiKey: cloudSettings.apiKey
+            })
+          : await window.api.aiChatStream(model, apiMessages)
         window.api.addChatMessage('assistant', reply)
         if (librarySources) {
           setMessages((prev) => {
@@ -190,7 +246,15 @@ export function AiAssistant({
                 {m.name}
               </option>
             ))}
+            {cloudConfigured ? <option value={CLOUD_MODEL_VALUE}>Evren (bulut): {cloudSettings.model}</option> : null}
           </select>
+          <button
+            type="button"
+            className="ml-2 text-xs text-stone-500 underline"
+            onClick={() => setCloudSettingsOpen((open) => !open)}
+          >
+            Bulut Modeli Ayarları
+          </button>
         </div>
         <label className="flex items-center gap-1.5 text-xs text-stone-500">
           <input
@@ -220,6 +284,57 @@ export function AiAssistant({
           Yeni Sohbet
         </button>
       </div>
+
+      {cloudSettingsOpen ? (
+        <div className="mb-4 rounded-sm border border-stone-300 bg-stone-50 p-3 text-xs">
+          <p className="font-medium text-stone-700">Bulut Modeli Ayarları</p>
+          <p className="mt-1 text-stone-500">Evren için tam chat-completions adresini girin; otomatik yol eklenmez.</p>
+          <div className="mt-2 grid gap-2 md:grid-cols-3">
+            <label className="flex flex-col gap-1">
+              Base URL
+              <input
+                aria-label="Evren Base URL"
+                value={cloudSettings.baseUrl}
+                onChange={(e) => setCloudSettings((s) => ({ ...s, baseUrl: e.target.value }))}
+                className="rounded-sm border border-stone-300 bg-white px-2 py-1"
+                placeholder="https://.../v1/chat/completions"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              API anahtarı
+              <input
+                aria-label="Evren API anahtarı"
+                type="password"
+                value={cloudSettings.apiKey}
+                onChange={(e) => setCloudSettings((s) => ({ ...s, apiKey: e.target.value }))}
+                className="rounded-sm border border-stone-300 bg-white px-2 py-1"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              Model adı
+              <input
+                aria-label="Evren model adı"
+                value={cloudSettings.model}
+                onChange={(e) => setCloudSettings((s) => ({ ...s, model: e.target.value }))}
+                className="rounded-sm border border-stone-300 bg-white px-2 py-1"
+                placeholder="model-id"
+              />
+            </label>
+          </div>
+          <div className="mt-2 flex items-center gap-3">
+            <button type="button" onClick={saveCloudSettings} className="rounded-sm border border-stone-300 px-3 py-1 hover:bg-stone-200">
+              Kaydet
+            </button>
+            {cloudSettingsSaved ? <span className="text-green-700">Kaydedildi</span> : null}
+          </div>
+        </div>
+      ) : null}
+
+      {usingCloud ? (
+        <p className="mb-3 rounded-sm border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          Bu model bulutta çalışır — sorularınız ve varsa eklenen ayet/tefsir metni Evren sunucusuna gönderilir.
+        </p>
+      ) : null}
 
       <p className="mb-3 text-xs text-stone-400">
         Yapay zekâ hata yapabilir, kaynağı kontrol edin. Fetva yerine geçmez.

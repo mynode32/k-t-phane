@@ -2,7 +2,8 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { basename, join } from 'node:path'
 import { is } from '@electron-toolkit/utils'
 import { closeDatabases, getDataDir, openDatabases } from './db/connection'
-import { listOllamaModels, ollamaChatStream, translateArabicWord, type ChatMessage } from './ollama'
+import { listOllamaModels, ollamaChatStream, type ChatMessage } from './ollama'
+import { cloudChatStream } from './cloudLlm'
 import { buildLibraryContext } from './db/library-search'
 import {
   addBookmark,
@@ -151,17 +152,29 @@ app.whenReady().then(() => {
   ipcMain.handle('settings:get', (_e, key: string) => getSetting(dbs, key))
   ipcMain.handle('settings:set', (_e, key: string, value: string) => setSetting(dbs, key, value))
   ipcMain.handle('ai:list-models', () => listOllamaModels())
-  ipcMain.handle('ai:chat-stream', (e, model: string, messages: ChatMessage[]) =>
-    ollamaChatStream(model, messages, (delta) => e.sender.send('ai:chat-chunk', delta))
+  ipcMain.handle(
+    'ai:chat-stream',
+    (
+      e,
+      model: string,
+      messages: ChatMessage[],
+      provider: 'ollama' | 'cloud' = 'ollama',
+      cloudConfig?: { baseUrl: string; apiKey: string }
+    ) => {
+      if (provider === 'cloud') {
+        if (!cloudConfig?.baseUrl || !cloudConfig.apiKey) throw new Error('Evren bulut ayarları eksik')
+        return cloudChatStream(cloudConfig.baseUrl, cloudConfig.apiKey, model, messages, (delta) =>
+          e.sender.send('ai:chat-chunk', delta)
+        )
+      }
+      return ollamaChatStream(model, messages, (delta) => e.sender.send('ai:chat-chunk', delta))
+    }
   )
   ipcMain.handle('ai:history-list', () => listChatHistory(dbs))
   ipcMain.handle('ai:history-add', (_e, role: 'user' | 'assistant', content: string) =>
     addChatMessage(dbs, role, content)
   )
   ipcMain.handle('ai:history-clear', () => clearChatHistory(dbs))
-  ipcMain.handle('ai:translate-word', (_e, model: string, word: string, ayahText: string) =>
-    translateArabicWord(model, word, ayahText)
-  )
   ipcMain.handle('library:search-context', (_e, question: string) => buildLibraryContext(dbs, question))
   ipcMain.handle('personal:list-books', () => listPersonalBooks(dbs))
   ipcMain.handle('personal:remove-book', (_e, id: number) => removePersonalBook(dbs, id))

@@ -185,7 +185,7 @@ Bilgisayarda **Ollama** ile çalışan lokal yapay zekâ. İnternet gerekmez, ve
 |---|---|
 | Model çalıştırıcı | Ollama (lokal API: `localhost:11434`) |
 | Sohbet modeli | Varsayılan: **genel amaçlı Qwen, 14B** (ör. `qwen3:14b`, ya da o an Ollama'daki güncel genel Qwen). Ayarlardan değiştirilebilir. Not: kullanıcıda kurulu olan `qwen2.5-coder` kod odaklı; metin/Arapça işleri için genel sürüm tercih edilir |
-| Bulut modu (opsiyonel) | Kullanıcıda `kimi-k2.6:cloud` var. İstenirse ayarlardan "bulut modeli" seçilebilir: daha güçlü ama internet ister ve sorular dışarı gider. Varsayılan her zaman lokal |
+| Bulut modu (opsiyonel) | OpenAI-uyumlu Evren endpoint'i; Base URL, API anahtarı ve model adı kullanıcı ayarlarından girilir. Daha güçlü olabilir ama internet ister ve sorular dışarı gider. Varsayılan her zaman lokal |
 | Embedding modeli | `bge-m3` (**kullanıcıda kurulu ve test edildi**, 1024 boyutlu vektör, Arapça çalışıyor) |
 | Vektör depolama | `sqlite-vec` (SQLite içinde) veya LanceDB |
 
