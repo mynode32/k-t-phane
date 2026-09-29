@@ -1,0 +1,127 @@
+# Tefsir kaynakları için kontrollü sınıflandırma sözlüğü.
+# Bir kaynak bu dosyada doğrulanmadan catalog.yaml'a aktif içerik olarak eklenmez.
+
+vocabulary:
+  language: [ar, tr]
+  school: [maturidi, esari, ehlisunnet_genel, selefi, zeydi, imami, mutezile, sufi, mezhepler_ustu, modern]
+  method: [rivayet, dirayet, lugavi, fikhi, kelami, isari, mezhepler_arasi, modern]
+  period: [erken_klasik, klasik, orta_donem, gec_klasik, modern]
+  coverage: [tam_ayet_bazli, ayet_araligi, kismi, konu_bazli]
+  license_status: [acik_korpus, kaynak_sartlari_dogrulanacak, telifli_kullanici_ice_aktarir, resmi_link]
+
+sources:
+  ar-tafsir-maturidi:
+    title: "Te'vilatü'l-Kur'an"
+    author: "Ebû Mansûr el-Mâtürîdî"
+    language: ar
+    school: maturidi
+    method: [dirayet, kelami, lugavi]
+    period: erken_klasik
+    coverage: tam_ayet_bazli
+    source: OpenITI
+    license_status: kaynak_sartlari_dogrulanacak
+    openiti_version: Tafsir02094
+
+  ar-tafsir-ibn-ashur:
+    title: "et-Tahrîr ve't-Tenvîr"
+    author: "Muhammed et-Tâhir İbn Âşûr"
+    language: ar
+    school: mezhepler_ustu
+    method: [dirayet, lugavi, mezhepler_arasi]
+    period: modern
+    coverage: tam_ayet_bazli
+    source: OpenITI
+    license_status: kaynak_sartlari_dogrulanacak
+    openiti_version: JK009362
+
+  ar-tafsir-abu-hayyan:
+    title: "el-Bahrü'l-Muhît"
+    author: "Ebû Hayyân el-Endelüsî"
+    language: ar
+    school: esari
+    method: [dirayet, lugavi, fikhi]
+    period: orta_donem
+    coverage: tam_ayet_bazli
+    source: OpenITI
+    license_status: kaynak_sartlari_dogrulanacak
+    openiti_version: Shamela0023591
+
+  ar-tafsir-wahidi-asbab:
+    title: "Esbâbü'n-Nüzûl"
+    author: "el-Vâhidî"
+    language: ar
+    school: ehlisunnet_genel
+    method: [rivayet]
+    period: orta_donem
+    coverage: konu_bazli
+    source: OpenITI
+    license_status: kaynak_sartlari_dogrulanacak
+    openiti_version: Shamela0011314
+
+  ar-tafsir-qushayri:
+    title: "Letâifü'l-İşârât"
+    author: "Abdülkerîm el-Kuşeyrî"
+    language: ar
+    school: sufi
+    method: [isari, dirayet]
+    period: orta_donem
+    coverage: tam_ayet_bazli
+    source: OpenITI
+    license_status: kaynak_sartlari_dogrulanacak
+    openiti_version: JK009257
+
+  ar-tafsir-shawkani:
+    title: "Fethu'l-Kadîr"
+    author: "Muhammed eş-Şevkânî"
+    language: ar
+    school: zeydi
+    method: [rivayet, dirayet, lugavi, fikhi]
+    period: gec_klasik
+    coverage: tam_ayet_bazli
+    source: OpenITI
+    license_status: kaynak_sartlari_dogrulanacak
+    openiti_version: JK000465
+
+  tr-tefsir-kuran-yolu:
+    title: "Kur'an Yolu Türkçe Meâl ve Tefsir"
+    author: "Hayrettin Karaman ve komisyon"
+    language: tr
+    school: ehlisunnet_genel
+    method: [dirayet, rivayet, modern]
+    period: modern
+    coverage: tam_ayet_bazli
+    source: Diyanet
+    license_status: resmi_link
+
+  tr-tefsir-omer-nasuhi-bilmen:
+    title: "Kur'an-ı Kerîm'in Tefsîri ve Türkçe Meâl-i Âlîsi"
+    author: "Ömer Nasuhi Bilmen"
+    language: tr
+    school: ehlisunnet_genel
+    method: [rivayet, dirayet, fikhi]
+    period: modern
+    coverage: tam_ayet_bazli
+    source: "Kullanıcı içe aktarımı"
+    license_status: telifli_kullanici_ice_aktarir
+
+  tr-tefsir-suleyman-ates:
+    title: "Yüce Kur'an'ın Çağdaş Tefsiri"
+    author: "Süleyman Ateş"
+    language: tr
+    school: modern
+    method: [dirayet, lugavi, modern]
+    period: modern
+    coverage: tam_ayet_bazli
+    source: "Kullanıcı içe aktarımı"
+    license_status: telifli_kullanici_ice_aktarir
+
+  tr-tefsir-diyanet-aciklamali:
+    title: "Diyanet Açıklamalı Tefsir"
+    author: "Diyanet İşleri Başkanlığı"
+    language: tr
+    school: ehlisunnet_genel
+    method: [modern, dirayet]
+    period: modern
+    coverage: tam_ayet_bazli
+    source: Diyanet
+    license_status: resmi_link

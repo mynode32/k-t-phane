@@ -270,6 +270,18 @@
     mezhep: "Şîa (İmâmiyye)"
     tur: "Rivâyet"
 
+- id: ar-tafsir-maturidi
+  title: "Te'vîlâtü Ehli's-Sünne"
+  author: "Ebû Mansûr el-Mâtürîdî"
+  death_year_hijri: 333
+  language: ar
+  type: tefsir
+  origin_url: "https://raw.githubusercontent.com/OpenITI/0350AH/master/data/0333AbuMansurMaturidi/0333AbuMansurMaturidi.Tafsir/0333AbuMansurMaturidi.Tafsir.Tafsir02094-ara1"
+  license: "serbest (klasik Arapça metin, OpenITI dijitalleştirmesi)"
+  tags:
+    mezhep: "Mâtürîdî"
+    tur: "Dirâyet/Kelâmî"
+
 - id: al-hidaya-marghinani
   title: "el-Hidâye"
   author: "Merğînânî"
@@ -534,6 +546,58 @@
   tags:
     mezhep: "Ehl-i Sünnet"
     tur: "Dirâyet"
+
+- id: ar-tafsir-abu-hayyan
+  title: "el-Bahrü'l-Muhît"
+  author: "Ebû Hayyân el-Endelüsî"
+  death_year_hijri: 745
+  language: ar
+  type: tefsir
+  origin_url: "https://github.com/spa5k/tafsir_api"
+  license: "kaynak deposunun lisansı ve yeniden dağıtım şartı doğrulanmalı"
+  source_slug: al-bahr-al-muhit
+  tags:
+    mezhep: "Eş'arî"
+    tur: "Lugavî/Dirâyet"
+
+- id: ar-tafsir-ibn-ashur
+  title: "et-Tahrîr ve't-Tenvîr"
+  author: "Muhammed et-Tâhir İbn Âşûr"
+  death_year_hijri: 1393
+  language: ar
+  type: tefsir
+  origin_url: "https://github.com/spa5k/tafsir_api"
+  license: "kaynak deposunun lisansı ve yeniden dağıtım şartı doğrulanmalı"
+  source_slug: ar-tafseer-tahrir-al-tanwir
+  tags:
+    mezhep: "Mezhepler üstü"
+    tur: "Dirâyet/Maksadî"
+
+- id: ar-tafsir-wahidi-wajiz
+  title: "el-Vecîz fî Tefsîri'l-Kitâbi'l-Azîz"
+  author: "el-Vâhidî"
+  death_year_hijri: 468
+  language: ar
+  type: tefsir
+  origin_url: "https://github.com/spa5k/tafsir_api"
+  license: "kaynak deposunun lisansı ve yeniden dağıtım şartı doğrulanmalı"
+  source_slug: al-wajiz-wahidi
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Rivâyet/Muhtasar"
+
+- id: ar-tafsir-shawkani
+  title: "Fethu'l-Kadîr"
+  author: "Muhammed eş-Şevkânî"
+  death_year_hijri: 1250
+  language: ar
+  type: tefsir
+  origin_url: "https://github.com/spa5k/tafsir_api"
+  license: "kaynak deposunun lisansı ve yeniden dağıtım şartı doğrulanmalı"
+  source_slug: fath-al-qadir-al-shawkani
+  tags:
+    mezhep: "Zeydî"
+    tur: "Rivâyet/Dirâyet"
 
 - id: tr-tefsir-kessaf
   title: "Keşşâf Tefsiri"

@@ -86,6 +86,11 @@ def test_load_catalog_only_takes_tefsir_entries_without_a_source_slug(isolated_r
 - id: test-book
   title: Test Kitabı
   type: kitap
+- id: test-tefsirkutuphanesi
+  title: TK Tefsiri
+  type: tefsir
+  origin_url: https://tefsirkutuphanesi.net
+  tefsirkutuphanesi_folder: 1
 """,
         encoding="utf-8",
     )

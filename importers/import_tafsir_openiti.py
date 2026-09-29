@@ -49,8 +49,17 @@ def load_catalog() -> list[dict]:
     with open(CATALOG_PATH, encoding="utf-8") as f:
         entries = yaml.safe_load(f) or []
     # Only this importer's own entries: a "tefsir" with no source_slug (the
-    # spa5k/tafsir_api entries import_tafsir.py handles all have one).
-    return [e for e in entries if e.get("type") == "tefsir" and "source_slug" not in e]
+    # spa5k/tafsir_api entries import_tafsir.py handles all have one) and no
+    # tefsirkutuphanesi_folder (import_tafsirkutuphanesi.py's own entries --
+    # those also satisfy "tefsir with no source_slug", so without this second
+    # exclusion this importer would try to fetch tefsirkutuphanesi.net's
+    # homepage as raw OpenITI text for all 17 of them, find zero ayah
+    # headings, and DELETE their real imported rows in favor of 0 new ones).
+    return [
+        e
+        for e in entries
+        if e.get("type") == "tefsir" and "source_slug" not in e and "tefsirkutuphanesi_folder" not in e
+    ]
 
 
 def _clean_fragment(text: str) -> str:
