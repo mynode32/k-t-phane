@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { MealEntry, MealSourceOption, TafsirEntry, TafsirSourceOption } from '../../../main/db/queries'
 import { SourcePicker, type PickerItem } from './SourcePicker'
+import { NotesBookmark } from './NotesBookmark'
 
 interface TafsirCompareProps {
   selected: { surah: number; ayah: number } | null
+  ayahText?: string
   onSummarize?: (prompt: string) => void
 }
 
@@ -27,6 +29,16 @@ function buildSummaryPrompt(selected: { surah: number; ayah: number }, tafsirs: 
     'Ortak görüşü ve tefsirlerin ayrıldığı noktaları özetle:\n\n' +
     parts.join('\n\n')
   )
+}
+
+function buildStructuredSummaryPrompt(selected: { surah: number; ayah: number }, ayahText: string | undefined, tafsirs: TafsirEntry[], meals: MealEntry[]): string {
+  const ayahSection = `AYETİN ARAPÇASI: ${ayahText ?? '(Arapça metin gönderilmedi; uydurma)'}\n\n`
+  const sources = tafsirs.map((t, index) => `KAYNAK ${index + 1}: ${t.title}${t.author ? ` (${t.author})` : ''} [${t.language}]\n${t.text}`)
+  const mealText = meals.map((m) => `MEAL: ${m.title} — ${m.translator}\n${m.text}`)
+  return `${selected.surah}:${selected.ayah} ayeti için yalnızca aşağıdaki kaynaklara dayanarak kaynaklı bir tefsir çalışma notu hazırla.\n` +
+    'Şu başlıkları sırayla kullan: Ayetin anlam çerçevesi; Her kaynağın açıklaması; Ortak görüşler; Ayrışan noktalar; Önemli Arapça ibareler ve Türkçe karşılıkları; Belirsizlikler. ' +
+    'Her iddiayı [KAYNAK 1] gibi etiketle. Kaynakta olmayan bilgiyi kesinmiş gibi yazma ve Arapça metin uydurma.\n\n' +
+    ayahSection + mealText.concat(sources).join('\n\n')
 }
 
 function Header({ selected }: { selected: { surah: number; ayah: number } | null }): React.JSX.Element {
@@ -98,7 +110,7 @@ const TRANSLATE_SYSTEM_PROMPT =
   'Sadece çeviriyi ver; yorum, ek açıklama veya dipnot ekleme. Cevabın SADECE Türkçe olsun; İngilizce, Çince ' +
   'veya başka bir dilden tek bir kelime bile kullanma.'
 
-export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): React.JSX.Element {
+export function TafsirCompare({ selected, ayahText, onSummarize }: TafsirCompareProps): React.JSX.Element {
   const [tafsirs, setTafsirs] = useState<TafsirEntry[] | null>(null)
   const [meals, setMeals] = useState<MealEntry[]>([])
   const [allTafsirSources, setAllTafsirSources] = useState<TafsirSourceOption[]>([])
@@ -110,6 +122,14 @@ export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): Re
   const [translations, setTranslations] = useState<Record<string, string>>({})
   const [translatingId, setTranslatingId] = useState<string | null>(null)
   const [translateErrors, setTranslateErrors] = useState<Record<string, string>>({})
+  const [query, setQuery] = useState('')
+  const [languageFilter, setLanguageFilter] = useState<'all' | 'ar' | 'tr'>('all')
+  const [schoolFilter, setSchoolFilter] = useState('all')
+  const [layout, setLayout] = useState<'stack' | 'columns'>('stack')
+  const [cloudConfig, setCloudConfig] = useState<{ baseUrl: string; apiKey: string; model: string } | null>(null)
+  const cloudConfigured = Boolean(
+    cloudConfig?.baseUrl.trim() && cloudConfig.apiKey.trim() && cloudConfig.model.trim()
+  )
 
   // Loaded once: the full catalog of sources to choose from, and the
   // reader's own saved choice -- independent of which ayah is selected, so
@@ -120,6 +140,11 @@ export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): Re
     window.api.listMealSources().then(setAllMealSources)
     window.api.getSetting(TAFSIR_SELECTION_KEY).then((raw) => setSelectedTafsirIds(parseIdSet(raw)))
     window.api.getSetting(MEAL_SELECTION_KEY).then((raw) => setSelectedMealIds(parseIdSet(raw)))
+    Promise.all([
+      window.api.getSetting('ai:cloud-base-url'),
+      window.api.getSetting('ai:cloud-api-key'),
+      window.api.getSetting('ai:cloud-model')
+    ]).then(([baseUrl, apiKey, model]) => setCloudConfig({ baseUrl: baseUrl ?? '', apiKey: apiKey ?? '', model: model ?? '' }))
   }, [])
 
   function toggleTafsirSource(id: string): void {
@@ -142,6 +167,28 @@ export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): Re
     })
   }
 
+  function applyRecommendedSources(): void {
+    const tafsirIds = allTafsirSources.slice(0, 4).map((source) => source.id)
+    const mealIds = allMealSources.slice(0, 4).map((source) => source.id)
+    setSelectedTafsirIds(new Set(tafsirIds))
+    setSelectedMealIds(new Set(mealIds))
+    window.api.setSetting(TAFSIR_SELECTION_KEY, JSON.stringify(tafsirIds))
+    window.api.setSetting(MEAL_SELECTION_KEY, JSON.stringify(mealIds))
+  }
+
+  function savePreset(name: 'arabic' | 'turkish' | 'all'): void {
+    const ids = allTafsirSources
+      .filter((source) => name === 'all' || source.language === (name === 'arabic' ? 'ar' : 'tr'))
+      .map((source) => source.id)
+    setSelectedTafsirIds(new Set(ids))
+    window.api.setSetting(TAFSIR_SELECTION_KEY, JSON.stringify(ids))
+  }
+
+  async function copyCitation(t: TafsirEntry): Promise<void> {
+    const citation = `${t.title}${t.author ? ` — ${t.author}` : ''}, sûre ${selected?.surah}, âyet ${selected?.ayah}`
+    await navigator.clipboard?.writeText(citation)
+  }
+
   useEffect(() => {
     setTranslations({})
     setTranslateErrors({})
@@ -151,7 +198,21 @@ export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): Re
       setMeals([])
       return
     }
-    window.api.getTafsirsForAyah(selected.surah, selected.ayah).then(setTafsirs)
+    window.api.getTafsirsForAyah(selected.surah, selected.ayah).then((entries) => {
+      setTafsirs(entries)
+      // A saved source may legitimately have no commentary for this ayah
+      // (for example a source grouped by ayah ranges). If every saved choice
+      // is absent, fall back to the first available sources so the screen does
+      // not look broken or empty.
+      setSelectedTafsirIds((current) => {
+        if (current.size === 0 || entries.length === 0) return current
+        const available = new Set(entries.map((entry) => entry.source_id))
+        if (Array.from(current).some((id) => available.has(id))) return current
+        const fallback = entries.slice(0, 4).map((entry) => entry.source_id)
+        window.api.setSetting(TAFSIR_SELECTION_KEY, JSON.stringify(fallback))
+        return new Set(fallback)
+      })
+    })
     // Allows a renderer hot reload to remain usable while an old preload is
     // still attached; normal startup always provides this method.
     if (typeof window.api.getMealsForAyah === 'function') {
@@ -169,16 +230,16 @@ export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): Re
     setTranslations((prev) => ({ ...prev, [t.source_id]: '' }))
     let unsubscribe: (() => void) | null = null
     try {
-      const models = await window.api.listAiModels()
+      const models = cloudConfigured ? [] : await window.api.listAiModels()
       const model = models.find((m) => m.capabilities.includes('completion'))
-      if (!model) throw new Error('Kullanılabilir bir yapay zekâ modeli bulunamadı (Ollama çalışıyor mu?).')
+      if (!cloudConfigured && !model) throw new Error('Kullanılabilir bir yapay zekâ modeli bulunamadı (Ollama çalışıyor mu?).')
       unsubscribe = window.api.onAiChatChunk((delta) => {
         setTranslations((prev) => ({ ...prev, [t.source_id]: (prev[t.source_id] ?? '') + delta }))
       })
-      await window.api.aiChatStream(model.name, [
+      await window.api.aiChatStream(cloudConfigured ? cloudConfig!.model : model!.name, [
         { role: 'system', content: TRANSLATE_SYSTEM_PROMPT },
         { role: 'user', content: t.text }
-      ])
+      ], cloudConfigured ? 'cloud' : 'ollama', cloudConfigured ? { baseUrl: cloudConfig!.baseUrl, apiKey: cloudConfig!.apiKey } : undefined)
     } catch (e) {
       setTranslateErrors((prev) => ({ ...prev, [t.source_id]: e instanceof Error ? e.message : String(e) }))
     } finally {
@@ -203,7 +264,16 @@ export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): Re
   )
 
   const visible = (tafsirs ?? []).filter((t) => selectedTafsirIds.has(t.source_id))
+  const effectiveVisible = visible.length > 0 || selectedTafsirIds.size === 0 ? visible : (tafsirs ?? []).slice(0, 4)
   const visibleMeals = meals.filter((m) => selectedMealIds.has(m.source_id))
+  const schools = Array.from(new Set(effectiveVisible.map((t) => t.mezhep).filter(Boolean))) as string[]
+  const filteredVisible = effectiveVisible.filter((t) => {
+    const needle = query.trim().toLocaleLowerCase('tr-TR')
+    const matchesText = !needle || [t.title, t.author ?? '', t.mezhep ?? '', t.text].join(' ').toLocaleLowerCase('tr-TR').includes(needle)
+    const matchesLanguage = languageFilter === 'all' || t.language === languageFilter
+    const matchesSchool = schoolFilter === 'all' || t.mezhep === schoolFilter
+    return matchesText && matchesLanguage && matchesSchool
+  })
 
   if (!selected) {
     return (
@@ -226,7 +296,17 @@ export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): Re
   return (
     <div>
       <Header selected={selected} />
-      <div className="mb-5 flex flex-wrap gap-3">
+      <div className="mb-5 flex flex-wrap items-start gap-3">
+        <button type="button" onClick={() => savePreset('arabic')} className="rounded-sm border border-stone-300 px-3 py-1.5 text-xs text-rubric-700 hover:bg-stone-200">Arapça profil</button>
+        <button type="button" onClick={() => savePreset('turkish')} className="rounded-sm border border-stone-300 px-3 py-1.5 text-xs text-rubric-700 hover:bg-stone-200">Türkçe profil</button>
+        <button type="button" onClick={() => savePreset('all')} className="rounded-sm border border-stone-300 px-3 py-1.5 text-xs text-rubric-700 hover:bg-stone-200">Tüm tefsirler</button>
+        <button
+          type="button"
+          onClick={applyRecommendedSources}
+          className="rounded-sm border border-gold-600/60 bg-mushaf-100 px-3 py-1.5 text-xs text-rubric-700 hover:bg-gold-600/20"
+        >
+          Önerilen kaynakları yükle
+        </button>
         <div>
           <SourcePickerToggle
             label="Meal Seç"
@@ -249,18 +329,45 @@ export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): Re
             <SourcePicker items={tafsirPickerItems} selected={selectedTafsirIds} onToggle={toggleTafsirSource} />
           ) : null}
         </div>
+        <div className="flex min-w-56 flex-1 items-center gap-2">
+          <input
+            aria-label="Tefsirlerde filtrele"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Seçili tefsirlerde ara…"
+            className="w-full rounded-sm border border-stone-300 bg-stone-50 px-3 py-1.5 text-sm"
+          />
+          <select aria-label="Tefsir dili filtresi" value={languageFilter} onChange={(e) => setLanguageFilter(e.target.value as 'all' | 'ar' | 'tr')} className="rounded-sm border border-stone-300 bg-stone-50 px-2 py-1.5 text-xs">
+            <option value="all">Tüm diller</option>
+            <option value="ar">Arapça</option>
+            <option value="tr">Türkçe</option>
+          </select>
+          {schools.length > 0 ? (
+            <select aria-label="Tefsir ekolü filtresi" value={schoolFilter} onChange={(e) => setSchoolFilter(e.target.value)} className="rounded-sm border border-stone-300 bg-stone-50 px-2 py-1.5 text-xs">
+              <option value="all">Tüm ekoller</option>
+              {schools.map((school) => <option key={school} value={school}>{school}</option>)}
+            </select>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => setLayout((value) => (value === 'stack' ? 'columns' : 'stack'))}
+            className="shrink-0 rounded-sm border border-stone-300 px-3 py-1.5 text-xs text-rubric-700 hover:bg-stone-200"
+          >
+            {layout === 'stack' ? 'İki sütun' : 'Alt alta'}
+          </button>
+        </div>
       </div>
       <MealComparison meals={visibleMeals} />
-      {onSummarize && visible.length > 0 ? (
+      {onSummarize && filteredVisible.length > 0 ? (
         <button
           type="button"
-          onClick={() => onSummarize(buildSummaryPrompt(selected, visible))}
+          onClick={() => onSummarize(buildStructuredSummaryPrompt(selected, ayahText, filteredVisible, visibleMeals))}
           className="mb-5 rounded-sm border border-stone-300 px-3 py-1.5 text-xs uppercase tracking-wide text-rubric-700 hover:bg-stone-200"
         >
           Yapay Zekâ ile Özetle
         </button>
       ) : null}
-      {visible.length === 0 ? (
+      {filteredVisible.length === 0 ? (
         <p className="text-sm text-stone-500">
           {selectedTafsirIds.size === 0
             ? 'Henüz tefsir seçmedin — yukarıdan "Tefsir Seç" ile istediğin kaynakları işaretle.'
@@ -270,8 +377,8 @@ export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): Re
         // Single column: this pane is already half the window width, so a
         // viewport-width breakpoint here would cram two narrow, hard-to-read
         // columns into it instead of reacting to the pane's own width.
-        <div className="flex flex-col gap-8">
-          {visible.map((t) => (
+        <div className={layout === 'columns' ? 'grid gap-5 lg:grid-cols-2' : 'flex flex-col gap-8'}>
+          {filteredVisible.map((t) => (
             <article key={t.source_id} className="border-t-2 border-stone-300 pt-3">
               <div className="mb-2 flex items-center justify-between gap-3">
                 <h3 className="text-xs font-semibold tracking-wider text-rubric-700 uppercase">
@@ -283,6 +390,7 @@ export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): Re
                   {t.title}
                   {t.author ? <span className="font-normal text-stone-500 normal-case"> — {t.author}</span> : null}
                 </h3>
+                <button type="button" onClick={() => void copyCitation(t)} className="shrink-0 text-xs text-stone-500 hover:text-rubric-700">Kaynağı kopyala</button>
                 {t.language === 'tr' ? null : (
                   <button
                     type="button"
@@ -290,7 +398,11 @@ export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): Re
                     disabled={translatingId !== null}
                     className="shrink-0 text-xs normal-case text-rubric-700 hover:underline disabled:opacity-40"
                   >
-                    {translatingId === t.source_id ? 'Çevriliyor…' : 'Türkçeye Çevir (yapay zekâ)'}
+                    {translatingId === t.source_id
+                      ? 'Çevriliyor…'
+                      : cloudConfigured
+                        ? 'EVREN ile Türkçeye Çevir'
+                        : 'Türkçeye Çevir (yapay zekâ)'}
                   </button>
                 )}
               </div>
@@ -310,17 +422,18 @@ export function TafsirCompare({ selected, onSummarize }: TafsirCompareProps): Re
                   <p className="mb-3 text-xs text-red-700">Hata: {translateErrors[t.source_id]}</p>
                 ) : null}
                 {t.language === 'tr' ? (
-                  <p className="max-w-prose whitespace-pre-line text-sm leading-6 text-stone-800">{t.text}</p>
+                  <p className="max-w-4xl whitespace-pre-line text-sm leading-6 text-stone-800">{t.text}</p>
                 ) : (
                   <p
                     dir="rtl"
-                    className="max-w-prose whitespace-pre-line text-right font-arabic leading-[1.95] text-stone-800"
+                    className="max-w-4xl whitespace-pre-line text-right font-arabic leading-[1.95] text-stone-800"
                     style={{ fontSize: 'calc(1.2rem * var(--arabic-scale, 1.2))' }}
                   >
                     {t.text}
                   </p>
                 )}
               </div>
+              <NotesBookmark targetType="tafsir" targetId={`${t.source_id}:${selected.surah}:${selected.ayah}`} />
             </article>
           ))}
         </div>

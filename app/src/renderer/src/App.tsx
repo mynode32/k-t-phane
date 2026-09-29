@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Sidebar } from './components/Sidebar'
 import { QuranReader } from './components/QuranReader'
-import { TafsirCompare } from './components/TafsirCompare'
+import { TafsirScreen } from './components/TafsirScreen'
 import { HadithReader, type HadithGoTo } from './components/HadithReader'
 import { ZikirReader } from './components/ZikirReader'
 import { BookReader, type BookGoTo } from './components/BookReader'
@@ -43,6 +43,7 @@ export default function App(): React.JSX.Element {
   const [bookGoTo, setBookGoTo] = useState<BookGoTo | null>(null)
   const [rootQuery, setRootQuery] = useState<string | null>(null)
   const [aiPrompt, setAiPrompt] = useState<string | null>(null)
+  const [preferCloudForAi, setPreferCloudForAi] = useState(false)
   const [libraryEmpty, setLibraryEmpty] = useState<boolean | null>(null)
   const [dataDir, setDataDir] = useState('')
   const { zoom, zoomIn, zoomOut, reset } = useArabicZoom()
@@ -58,6 +59,13 @@ export default function App(): React.JSX.Element {
     setActiveId('quran')
   }
 
+  // Same as goToAyah but keeps the current tab -- used by in-screen ayet
+  // navigation (Tefsir ekranının ok tuşları/seçicileri) so it doesn't bounce
+  // the reader back to the Kur'an-ı Kerim tab.
+  function setAyah(surah: number, ayah: number): void {
+    setSelected({ surah, ayah })
+  }
+
   function goToHadith(bookId: string, hadithNumber: number): void {
     setHadithGoTo({ bookId, hadithNumber })
     setActiveId('hadis')
@@ -70,6 +78,7 @@ export default function App(): React.JSX.Element {
 
   function summarizeWithAi(prompt: string): void {
     setAiPrompt(prompt)
+    setPreferCloudForAi(true)
     setActiveId('asistan')
   }
 
@@ -163,6 +172,7 @@ export default function App(): React.JSX.Element {
                 <AiAssistant
                   selected={selected}
                   initialPrompt={aiPrompt}
+                  preferCloudForPrompt={preferCloudForAi}
                   onGoToAyah={goToAyah}
                   onGoToHadith={goToHadith}
                   onGoToBookSection={goToBookSection}
@@ -176,22 +186,29 @@ export default function App(): React.JSX.Element {
               <section className="w-full overflow-auto p-8">
                 <GlobalSearch onGoToAyah={goToAyah} onGoToHadith={goToHadith} onGoToBookSection={goToBookSection} />
               </section>
+            ) : activeId === 'tefsir' ? (
+              <section className="w-full overflow-auto p-8">
+                <TafsirScreen
+                  selected={selected}
+                  onAyahChange={setAyah}
+                  onSummarize={summarizeWithAi}
+                  onSearchRoot={(root) => {
+                    setRootQuery(root)
+                    setActiveId('lugat')
+                  }}
+                />
+              </section>
             ) : (
-              <div className="flex flex-1 divide-x divide-stone-300 overflow-hidden">
-                <section className="w-1/2 overflow-auto bg-mushaf-50 p-8">
-                  <QuranReader
-                    selected={selected}
-                    onAyahSelect={goToAyah}
-                    onSearchRoot={(root) => {
-                      setRootQuery(root)
-                      setActiveId('lugat')
-                    }}
-                  />
-                </section>
-                <section className="w-1/2 overflow-auto p-8">
-                  <TafsirCompare selected={selected} onSummarize={summarizeWithAi} />
-                </section>
-              </div>
+              <section className="w-full overflow-auto bg-mushaf-50 p-8">
+                <QuranReader
+                  selected={selected}
+                  onAyahSelect={goToAyah}
+                  onSearchRoot={(root) => {
+                    setRootQuery(root)
+                    setActiveId('lugat')
+                  }}
+                />
+              </section>
             )}
           </main>
         )}

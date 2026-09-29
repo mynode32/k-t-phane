@@ -81,8 +81,13 @@ describe('TafsirCompare', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Tefsir Seç/ }))
     fireEvent.click(await screen.findByText("Câmiu'l-Beyân"))
 
-    expect(await screen.findByText('Taberî tefsiri metni')).toBeInTheDocument()
+    const text = await screen.findByText('Taberî tefsiri metni')
+    expect(text).toBeInTheDocument()
     expect(screen.queryByText('İbn Kesîr tefsiri metni')).not.toBeInTheDocument()
+    // Regression guard: this pane is full-width on the dedicated Tefsir
+    // screen now, so tafsir text must not be squeezed into a narrow
+    // max-w-prose column with the rest of the width left blank.
+    expect(text.className).not.toContain('max-w-prose')
   })
 
   it('persists the tafsir selection across ayahs via settings', async () => {
@@ -201,6 +206,33 @@ describe('TafsirCompare', () => {
     expect(sentMessages.find((m) => m.role === 'user')?.content).toBe('Taberî metni')
   })
 
+  it('uses the configured Evren model for an explicit tafsir translation', async () => {
+    const { aiChatStream, onAiChatChunk } = streamingChatMock('Evren çevirisi')
+    stubApi({
+      listTafsirSources: vi.fn().mockResolvedValue([{ id: 'tabari', title: 'Taberî', author: 'Taberî', language: 'ar', mezhep: null }]),
+      getTafsirsForAyah: vi.fn().mockResolvedValue([{ source_id: 'tabari', title: 'Taberî', author: 'Taberî', text: 'Arapça metin', mezhep: null, language: 'ar' }]),
+      listAiModels: vi.fn().mockRejectedValue(new Error('Ollama kapalı')),
+      aiChatStream,
+      onAiChatChunk,
+      ...settingsStore({
+        'tefsir:selected-sources': JSON.stringify(['tabari']),
+        'ai:cloud-base-url': 'https://example.test/v1/chat/completions',
+        'ai:cloud-api-key': 'key-from-settings',
+        'ai:cloud-model': 'auto'
+      })
+    })
+    render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
+    await screen.findByText('Arapça metin')
+    fireEvent.click(screen.getByRole('button', { name: /EVREN ile/ }))
+    await screen.findByText('Evren çevirisi')
+    expect(aiChatStream).toHaveBeenCalledWith(
+      'auto',
+      expect.any(Array),
+      'cloud',
+      { baseUrl: 'https://example.test/v1/chat/completions', apiKey: 'key-from-settings' }
+    )
+  })
+
   it('shows a graceful error when translation fails (e.g. Ollama not running)', async () => {
     stubApi({
       listTafsirSources: vi.fn().mockResolvedValue([
@@ -302,6 +334,7 @@ describe('TafsirCompare', () => {
     const text = await screen.findByText('Rahmân ve Rahîm olan Allah’ın ismiyle.')
     expect(text).toBeInTheDocument()
     expect(text).not.toHaveAttribute('dir', 'rtl')
+    expect(text.className).not.toContain('max-w-prose')
     expect(screen.getByText('TR')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Türkçeye Çevir (yapay zekâ)' })).not.toBeInTheDocument()
   })

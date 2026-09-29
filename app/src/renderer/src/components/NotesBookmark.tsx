@@ -13,6 +13,9 @@ export function NotesBookmark({ targetType, targetId }: NotesBookmarkProps): Rea
   const [draft, setDraft] = useState('')
 
   useEffect(() => {
+    // Some lightweight renderer test harnesses do not expose the optional
+    // notes IPC methods. The reader should still render without crashing.
+    if (typeof window.api.isBookmarked !== 'function' || typeof window.api.listNotes !== 'function') return
     window.api.isBookmarked(targetType, targetId).then(setBookmarked)
     window.api.listNotes(targetType, targetId).then(setNotes)
   }, [targetType, targetId])

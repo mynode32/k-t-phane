@@ -81,4 +81,34 @@ describe('App', () => {
     expect(await screen.findByText(/Kütüphane henüz içe aktarılmamış/)).toBeInTheDocument()
     expect(await screen.findByText(`KUTUPHANEM_DATA_DIR=${SAMPLE_DATA_DIR}`)).toBeInTheDocument()
   })
+
+  it('shows the dedicated top-down Tefsir screen (not the split Kur\'an reading view) when that tab is picked', async () => {
+    vi.stubGlobal('api', {
+      listSurahs: vi.fn().mockResolvedValue([
+        { number: 1, name_ar: 'الفاتحة', name_tr: 'Fatiha', ayah_count: 2, revelation_place: 'Mekki' }
+      ]),
+      getAyahs: vi
+        .fn()
+        .mockResolvedValue([{ surah: 1, ayah: 1, text_uthmani: 'بِسْمِ اللَّهِ', text_simple: 'بسم الله' }]),
+      getReadingProgress: vi.fn().mockResolvedValue(null),
+      setReadingProgress: vi.fn().mockResolvedValue(undefined),
+      getWordInfo: vi.fn().mockResolvedValue({ segments: [], gloss_en: null, transliteration: null, meaning_tr: null }),
+      listAiModels: vi.fn().mockResolvedValue([]),
+      listTafsirSources: vi.fn().mockResolvedValue([]),
+      listMealSources: vi.fn().mockResolvedValue([]),
+      getTafsirsForAyah: vi.fn().mockResolvedValue([]),
+      getMealsForAyah: vi.fn().mockResolvedValue([]),
+      isLibraryEmpty: vi.fn().mockResolvedValue(false),
+      getDataDir: vi.fn().mockResolvedValue('C:\\data'),
+      getSetting: vi.fn().mockResolvedValue(null),
+      setSetting: vi.fn().mockResolvedValue(undefined),
+      listChatHistory: vi.fn().mockResolvedValue([])
+    })
+    render(<App />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Tefsir' }))
+
+    expect(await screen.findByRole('button', { name: 'Sonraki ayet ▶' })).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('Kur\'an\'da ara…')).not.toBeInTheDocument()
+  })
 })
