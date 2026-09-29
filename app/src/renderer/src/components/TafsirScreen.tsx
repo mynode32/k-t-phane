@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Ayah, Surah } from '../../../main/db/queries'
 import { TafsirCompare } from './TafsirCompare'
+import { WordDictionary } from './WordDictionary'
 import { WordInfoPanel, type ActiveWord } from './WordInfoPanel'
 
 interface TafsirScreenProps {
@@ -14,6 +15,7 @@ export function TafsirScreen({ selected, onAyahChange, onSummarize, onSearchRoot
   const [surahs, setSurahs] = useState<Surah[]>([])
   const [ayahs, setAyahs] = useState<Ayah[]>([])
   const [activeWord, setActiveWord] = useState<ActiveWord | null>(null)
+  const [dictionaryOpen, setDictionaryOpen] = useState(false)
 
   // No ayet chosen yet anywhere in the app -- default to the first ayah so
   // the picker and the sections below always have something to show.
@@ -113,6 +115,17 @@ export function TafsirScreen({ selected, onAyahChange, onSummarize, onSearchRoot
           Sonraki ayet ▶
         </button>
       </div>
+
+      <div className={dictionaryOpen ? 'mb-2' : 'mb-6 border-b border-stone-300 pb-4'}>
+        <button
+          type="button"
+          onClick={() => setDictionaryOpen((open) => !open)}
+          className="rounded-sm border border-stone-300 px-3 py-1.5 text-xs uppercase tracking-wide text-rubric-700 hover:bg-stone-200"
+        >
+          {dictionaryOpen ? 'Sözlüğü Gizle' : 'Sözlükte Ara (Arapça Klavye)'}
+        </button>
+      </div>
+      {dictionaryOpen ? <WordDictionary /> : null}
 
       {currentAyah ? (
         <div className="mb-6 border-b border-stone-300 pb-6">

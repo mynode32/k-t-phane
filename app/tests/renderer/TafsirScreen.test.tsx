@@ -29,6 +29,7 @@ function stubApi(overrides: Record<string, unknown> = {}): void {
     getMealsForAyah: vi.fn().mockResolvedValue([]),
     getSetting: vi.fn().mockResolvedValue(null),
     setSetting: vi.fn().mockResolvedValue(undefined),
+    searchDictionary: vi.fn().mockResolvedValue([]),
     ...overrides
   })
 }
@@ -95,6 +96,17 @@ describe('TafsirScreen', () => {
   it('disables "previous ayah" at 1:1', async () => {
     render(<TafsirScreen selected={{ surah: 1, ayah: 1 }} onAyahChange={() => {}} />)
     await waitFor(() => expect(screen.getByRole('button', { name: '◀ Önceki ayet' })).toBeDisabled())
+  })
+
+  it('toggles an in-screen dictionary search (with Arabic virtual keyboard) on and off', async () => {
+    render(<TafsirScreen selected={{ surah: 1, ayah: 1 }} onAyahChange={() => {}} />)
+    expect(screen.queryByPlaceholderText('Bilmediğiniz bir Arapça kelime yazın…')).not.toBeInTheDocument()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sözlükte Ara (Arapça Klavye)' }))
+    expect(screen.getByPlaceholderText('Bilmediğiniz bir Arapça kelime yazın…')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sözlüğü Gizle' }))
+    expect(screen.queryByPlaceholderText('Bilmediğiniz bir Arapça kelime yazın…')).not.toBeInTheDocument()
   })
 
   it('renders the meal and tafsir comparison sections underneath', async () => {
