@@ -36,6 +36,27 @@
 - [ ] Şîa hadisleri (Kütüb-i Erbaa) bu kaynakta yok; ayrı bir kaynak/importer gerekecek.
 - [ ] Bölüm (bâb) adları kaynakta sadece İngilizce mevcut (ör. "Revelation") — Arapça/Türkçe karşılığı yok.
 
+### Hadis genişlemesi: OpenITI'den Müsned-i Ahmed (2026-09-29, kullanıcı isteğiyle — "tüm dijitaldeki hadis kitapları lazım")
+- [x] **11 hadis kitabı OpenITI'de gerçekten bulundu ve URL'leri doğrulandı** (spec §2.3'ün "Diğer" ve Şîa
+      listesindeki hepsi): Müsned-i Ahmed, Dârimî, Beyhakî (Sünenü'l-Kübrâ), Hâkim (Müstedrek), İbn Hibbân,
+      Riyâzü's-Sâlihîn, Mişkâtü'l-Mesâbîh, ve Şîa'nın Kütüb-i Erbaası (el-Kâfî, Men lâ yahduruhu'l-fakîh,
+      Tehzîbü'l-Ahkâm, el-İstibsâr). Kullanıcı Müsned-i Ahmed'den başlanmasını istedi; **kalan 10 kitap henüz
+      içe aktarılmadı** — her birinin kendi hadis-numaralama biçimi farklı (üç örnek kontrol edildi, üçü de
+      farklı çıktı), bu yüzden tek seferde değil kitap kitap yapılacak, tefsir genişlemesindeki gibi.
+- [x] **Müsned-i Ahmed b. Hanbel içe aktarıldı** (Şuayb el-Arnaût/Âdil Mürşid baskısı, OpenITI id
+      Shamela0025794, 9,3 MB ham metin): `import_hadith_musnad_ahmad.py` yazıldı, gerçek dosyaya karşı
+      doğrulandı — **26.549 hadis, 1.219 bölüm (ravi bazlı)**, hadis numaraları 1-27647 aralığında (baskının
+      kendi numaralaması, tam ardışık değil — kaynağın kendi 551 numara atlaması var, uydurma değil).
+      `### |`/`### ||`/`### |||` üç seviyeli ravi başlık hiyerarşisi (13/1314/12 adet) `hadith_sections`
+      tablosuna düz bölüm listesi olarak eşlendi (nadir `### |||` alt-bölünmesi kendi bölümünü alıyor, geniş
+      `### ||` grubuna gömülmüyor).
+- [x] **Gerçek bir veri kaybı riski bulundu ve düzeltildi:** kaynakta 7 hadis numarası (1431, 2300, 13349,
+      22293, 22669, 24003, 25194) farklı ravi bölümlerinde tekrar ediyor — gerçekten farklı iki rivayet
+      (kopyala-yapıştır hatası değil, elle doğrulandı). `hadiths` tablosunun (book_id, hadith_number) birincil
+      anahtarı ikisini birden tutamıyor; `INSERT OR REPLACE` kullansaydı ikinci geçen sessizce birinciyi
+      silerdi. Bunun yerine ilk geçen tutuluyor, ikincisi atlanıp içe aktarma özetinde açıkça raporlanıyor.
+      HadithReader.tsx ve queries.ts değişmedi (yeni kitap otomatik `hadith_books` tablosundan listeleniyor).
+
 ## Faz 4 — Lügat (2026-09-27)
 - [x] Kur'an'ın tamamı için kelime kelime sarf (morfoloji) verisi içe aktarıldı: 130.030 morfolojik parça,
       1651 farklı kök — kaynak: Quranic Arabic Corpus (mustafa0x/quran-morphology mirror'ı).

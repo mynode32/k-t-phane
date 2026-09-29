@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.5 — Müsned-i Ahmed b. Hanbel içe aktarıldı (2026-09-29)
+- OpenITI'den Şuayb el-Arnaût/Âdil Mürşid baskısı (Shamela0025794) içe aktarıldı: 26.549 hadis, 1.219 bölüm
+  (ravi bazlı). 3 seviyeli ravi başlık hiyerarşisi düz bölüm listesine eşlendi.
+- Kaynakta 7 hadis numarası iki farklı rivayet için tekrar kullanılıyordu; sessizce üzerine yazmak yerine ilk
+  geçen tutuldu, ikincisi atlanıp raporlandı.
+- OpenITI'de spec'in istediği 11 hadis kitabının tamamının gerçekten var olduğu ve indirilebilir olduğu
+  doğrulandı; kalan 10'u (Dârimî, Beyhakî, Hâkim, İbn Hibbân, Riyâzü's-Sâlihîn, Mişkâtü'l-Mesâbîh, Şîa Kütüb-i
+  Erbaa) ayrı bir iş kalemi — her biri farklı bir hadis-numaralama biçimi kullanıyor.
+
 ## 0.1.4 — Lügat: serbest kelime sözlüğü ve Arapça klavye (2026-09-29)
 - Kur'an dışı Arapça kelimeler için de gerçek Türkçe anlam: Türkçe Vikisözlük'ün Arapça kelime verisi
   (kaikki.org, CC BY-SA 4.0, 3.570 madde/3.123 farklı kelime) yeni `dictionary_entries` tablosuna içe aktarıldı.
