@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.4 — Lügat: serbest kelime sözlüğü ve Arapça klavye (2026-09-29)
+- Kur'an dışı Arapça kelimeler için de gerçek Türkçe anlam: Türkçe Vikisözlük'ün Arapça kelime verisi
+  (kaikki.org, CC BY-SA 4.0, 3.570 madde/3.123 farklı kelime) yeni `dictionary_entries` tablosuna içe aktarıldı.
+- Lügat sekmesine serbest metin arama kutusu (harekesiz normalize ederek hem Kur'an kelimelerinde hem genel
+  sözlükte arıyor) ve ekran üstü Arapça sanal klavye eklendi; her sonuç kaynağıyla etiketleniyor.
+- Kapsam notu: klasik Arapça-Türkçe sözlükler (Lisânü'l-Arab vb.) ücretsiz/toplu indirilebilir halde
+  bulunamadı; Vikisözlük küçük ama gerçek ve lisanslı bir kaynak olduğu için tercih edildi.
+
 ## 0.1.3 — 5 yeni klasik Arapça tefsir (2026-09-28)
 - Ebû Hayyân (el-Bahrü'l-Muhît), İbn Âşûr (et-Tahrîr ve't-Tenvîr), Şevkânî (Fethu'l-Kadîr) tam; Vâhidî (el-Vecîz) kısmi (1510/6236, kaynağın kendi eksikliği) — spa5k/tafsir_api'den, `catalog.yaml`'a kalıcı olarak eklendi.
 - Mâtürîdî (Te'vîlât) OpenITI'den, kaynağın kendi `[sûre.ayet]` başlıklarıyla (114 sûrenin tamamı, 1114 blok, hepsi doğrulandı).
