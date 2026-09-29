@@ -93,6 +93,21 @@
   --color-stone-950: #1c150c;
 }
 
+@keyframes page-turn {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.page-turn {
+  animation: page-turn 180ms ease-out;
+}
+
 @layer base {
   body {
     background-color: var(--color-stone-100);
