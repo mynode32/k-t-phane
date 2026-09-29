@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.3 — 5 yeni klasik Arapça tefsir (2026-09-28)
+- Ebû Hayyân (el-Bahrü'l-Muhît), İbn Âşûr (et-Tahrîr ve't-Tenvîr), Şevkânî (Fethu'l-Kadîr) tam; Vâhidî (el-Vecîz) kısmi (1510/6236, kaynağın kendi eksikliği) — spa5k/tafsir_api'den, `catalog.yaml`'a kalıcı olarak eklendi.
+- Mâtürîdî (Te'vîlât) OpenITI'den, kaynağın kendi `[sûre.ayet]` başlıklarıyla (114 sûrenin tamamı, 1114 blok, hepsi doğrulandı).
+- Gerçek bir hata düzeltildi: `import_tafsir_openiti.py`'nin kaynak filtresi 17 Türkçe tefsirkutuphanesi kaynağını da yakalayıp verilerini silme riski taşıyordu; filtre düzeltildi, regresyon testi eklendi.
+- Kuşeyrî (farklı bir alıntı biçimi kullanıyor, ayrı bir parser gerekiyor) ve Türkçe telifli tefsirler (kullanıcının kendi kararına göre otomatik indirilmeyecek) kapsam dışı bırakıldı.
+
+## 0.1.2 — Kelime paneline gerçek Türkçe sözlük (2026-09-28)
+- Kelimeye tıklayınca çıkan Türkçe anlam artık yapay zekâ tahmini değil, Açık Kuran'ın (acikkuran.com, CC BY-NC-SA 4.0) kelime-kelime sözlük verisi — Kur'an'ın 6236 ayetinin tamamı (77.429 kelime), 0 hizalama uyuşmazlığıyla içe aktarıldı.
+- Yeni `word_translations_tr` tablosu (lugat.db) ve `import_acikkuran_words.py`/`download_acikkuran_words.py` importer çifti eklendi.
+- Artık gerçek anlam veren `translateArabicWord` (Ollama/Evren) yolu tamamen kaldırıldı: IPC, preload köprüsü ve ilgili testler temizlendi.
+- Kur'an okuma ve Tefsir ekranlarındaki ortak `WordInfoPanel` bileşeni gerçek anlamı ve Açık Kuran atfını gösteriyor; anlam bulunamayan kelimede dürüst bir "bulunamadı" notu çıkıyor.
+
+## 0.1.1 — Evren bulut LLM seçeneği (2026-09-28)
+- OpenAI uyumlu Evren chat-completions endpoint'i için SSE streaming ve stream'siz istemci eklendi.
+- AI Asistanı'na isteğe bağlı Evren modeli, Base URL/API anahtarı/model ayar paneli ve bulut veri gönderim uyarısı eklendi.
+- Ollama yerel ve varsayılan akış olarak korundu; API anahtarı kaynak koda dahil edilmedi.
+- Yeni cloudLlm ve renderer testleriyle toplam test/build doğrulaması yapıldı.
+- Tefsir çevirisi ve karşılaştırma özetleri için Evren tercih akışı bağlandı; Ollama yokken bu açık eylemler çalışmaya devam ediyor.
+
 ## 0.1.0 — Faz 1 (İskelet / MVP)
 - Electron + React + TS + Tailwind masaüstü uygulaması, Windows kurulum paketi.
 - library (catalog/quran/tefsir) ve user veritabanı ayrımı, migration sistemi.

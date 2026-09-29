@@ -42,20 +42,37 @@
 - [x] Kur'an okuma ekranında kelimeye tıkla → kök, sarf bilgisi (Türkçeleştirilmiş: İsim/Fiil/Edat/Özel isim vb.),
       lügat (lemma) açılıyor (spec §2.4).
 - [x] `searchByRoot` sorgusu ve IPC'si hazır (bir kökün Kur'an'da geçtiği her yeri bulur) ama henüz kendi ekranı yok.
-- [x] **Türkçe anlam eklendi, isteğe bağlı yapay zekâ tahmini olarak (2026-09-27, kullanıcı isteğiyle):**
+- [x] **Türkçe anlam eklendi, isteğe bağlı yapay zekâ tahmini olarak (2026-09-27, kullanıcı isteğiyle, sonradan
+      gerçek sözlükle değiştirildi — bkz. aşağıdaki 2026-09-28 notu):**
       kelime paneline "Türkçe anlamını göster (yapay zekâ)" düğmesi eklendi — Faz 8'in yerel Ollama'sını
       kullanıyor (`translateArabicWord`, `ai:translate-word` IPC'si). **Dürüstlük notu, gerçek Ollama'ya karşı
       ölçüldü:** qwen3:14b bu dar görevde güvenilir değil — aynı "الرحمن" kelimesi için "thinking" moduyla
       "Koruyucu" (yanlış, ayrıca 78 saniye sürdü), `think:false` ile "Gökyüzü" (yanlış, ~4 saniye), kök
       bilgisiyle birlikte "İyilik" (yanlış ama tema olarak yakın) cevapları alındı — üçü de hatalı. Bu, spec'in
       kendi "kaynaksız cümle kurmaz" AI kuralıyla doğrudan çelişiyor çünkü bu özellik için gerçekten kaynaksız
-      bir sözlük tahmini dışında bir yöntem yok. Bu yüzden sonuç, uygulamanın genelindeki AI uyarısından ayrı,
-      doğrudan sonucun yanına kırmızı ve net bir uyarıyla gösteriliyor: "Yapay zekâ tahmini, sözlük değil —
-      yanlış olabilir, doğrulamadan güvenmeyin." `think: false` hız için varsayılan yapıldı (doğruluğu
-      değiştirmedi, sadece 78s→4s indirdi). Gerçek bir Türkçe Arapça-Kur'an kelime sözlüğü verisi hâlâ
-      bulunamadı; bulunursa bu yapay zekâ tahmini yerine geçmeli. Ayrıca kelime tıklamasında art
-      arda İngilizce gösterimi kaldırıldı (kullanıcı istemiyordu) ve çeviri artık düğmeye basmadan,
-      kelime seçilir seçilmez otomatik tetikleniyor.
+      bir sözlük tahmini dışında bir yöntem yok. Ayrıca kelime tıklamasında art arda İngilizce gösterimi
+      kaldırıldı (kullanıcı istemiyordu) ve çeviri düğmeye basmadan, kelime seçilir seçilmez otomatik
+      tetikleniyordu.
+- [x] **Yapay zekâ tahmini gerçek sözlükle değiştirildi (2026-09-28, kullanıcı isteğiyle — "ben o tek bir
+      kelimeyi öğrenmek istiyorum, tıkladığım zaman ... manalarını görebileyim"):** önce bir spike ile gerçek
+      bir Türkçe kelime-kelime Kur'an sözlüğü verisi arandı. Kullanıcının önerdiği "Tevakku" sözlüğü kapalı bir
+      ticari uygulama (API/toplu indirme yok, "tüm hakları saklıdır") olduğundan kullanılamadı. Bunun yerine
+      **acikkuran.com** bulundu: her ayetin `.md` ikizinde (`/{surah}/{ayah}.md`, slug gerektirmiyor) hazır bir
+      "Kelimeler" tablosu var (kelime, Türkçe anlam, kök — zaten ayete hizalı, ayrıca kök-sözlük eşleştirmesi
+      gerekmiyor). Site `robots.txt`'i açıkça izin veriyor ("you may quote it... naming the translator",
+      `ai-train=no` ama `ai-input=yes`) ve içerik CC BY-NC-SA 4.0 ile lisanslı — meal kaynaklarındaki kişisel
+      kullanım kararıyla aynı kapsamda. Yeni `download_acikkuran_words.py` (önbellekli/devam ettirilebilir,
+      tefsirkutuphanesi'ndeki gibi) ve `import_acikkuran_words.py` yazıldı; satır ayrıştırması `word_morphology`
+      tablosunun kendi `word_position` sayımına karşı doğrulanıyor (uyuşmazlık varsa loglanıyor, yine de içe
+      aktarılıyor). **Gerçek veriye karşı çalıştırıldı: Kur'an'ın 6236 ayetinin tamamı, 77.429 kelime, 0
+      hizalama uyuşmazlığı** — yani Açık Kuran'ın kendi kelime sayımı, bu projenin morfoloji kaynağıyla (Quranic
+      Arabic Corpus) her ayette birebir örtüşüyor. Yeni `word_translations_tr` tablosu (lugat.db). Kelime
+      panelindeki (`WordInfoPanel`, hem Kur'an hem Tefsir ekranında ortak) yapay zekâ çeviri akışı tamamen
+      kaldırıldı — `translateArabicWord`/`ai:translate-word` IPC'si, preload köprüsü, `cloudChatOnce` ve ilgili
+      testler silindi (artık kullanılmayan kod). Panelde artık "Kaynak: Açık Kuran (CC BY-NC-SA 4.0)" atfıyla
+      gerçek anlam gösteriliyor; anlam yoksa (site tablosunda "—" olan ~5.534 kelime, çoğunlukla özel isim/edat)
+      dürüst bir "bulunamadı" notu çıkıyor, uydurma yapılmıyor. Paketlenmiş uygulamanın
+      `%AppData%\Roaming\kutuphanem\data\library\lugat.db` dosyası da güncellendi (eskisi tarihli yedeklendi).
 - [x] **Tefsir metinleri için "Türkçeye Çevir" eklendi, ciddi bir güvenilirlik uyarısıyla (2026-09-27,
       kullanıcı isteğiyle — "Arapça tefsiri Türkçe okumak istiyorum"):** TafsirCompare'da her kaynağın yanına
       bir düğme eklendi; Faz 8'in mevcut `aiChatStream` altyapısını (AI Asistan'la aynı) kullanarak seçili
@@ -235,6 +252,14 @@
       sessiz beklemek yerine. Gerçek Ollama'ya karşı elle doğrulanmadı (bu ortamda çalışan bir Ollama yok);
       satır bölünmesi dahil akış ayrıştırma mantığı birim testleriyle doğrulandı.
 
+### Evren bulut modeli (2026-09-28)
+- [x] OpenAI uyumlu Evren chat-completions istemcisi eklendi (`cloudLlm.ts`): SSE akışı, `[DONE]`, parçalı network chunk'ları ve stream'siz çeviri yanıtı destekleniyor.
+- [x] Ollama varsayılan kalacak şekilde AI IPC'lerine `provider` yönlendirmesi eklendi; Evren yalnızca kullanıcı üç ayarı doldurduğunda model listesinde görünür.
+- [x] AiAssistant içine açılır "Bulut Modeli Ayarları" paneli eklendi: tam Base URL, API anahtarı ve model adı `user.db` settings tablosunda tutuluyor. Bulut seçilince veri gönderim uyarısı gösteriliyor.
+- [x] Evren anahtarı kaynak koda/testlere yazılmadı; yerel ayar olarak saklandı. Gerçek model listesi anahtarla doğrulandı; varsayılan model `auto`.
+- [x] SSE, stream'siz yanıt, HTTP hata ve bulut UI durumları için testler eklendi.
+- [x] Tefsir karşılaştırmasındaki açık "Türkçeye Çevir" eylemi, Evren ayarları varsa doğrudan güçlü bulut modele yönleniyor; karşılaştırma/fıkıh özetinden asistana geçişte de Evren tercih ediliyor (Ollama yoksa bile).
+
 ## Faz 9 — Kişisel kitaplık ve cila (2026-09-27)
 - [x] **Kişisel kitaplık** (spec §2.8): dosya seçici ile PDF/EPUB ekleme (`personal_books`, user.db —
       kütüphane sıfırdan kurulsa bile silinmez), raf/etiket alanı, listeden kaldırma. Açma, işletim
@@ -301,6 +326,40 @@
 - [ ] Bir veri kalitesi hatası bulundu ve düzeltildi: `download_meals.py` GitHub aynasının kendi `source`/
       `license` alanlarını (ör. Elmalılı için gerçek "Public domain" notu) kontrol etmeden genel bir "doğrulanmalı"
       notuyla eziyordu; artık önce kaynağın kendi alanlarına bakıyor.
+
+## Klasik Arapça tefsir genişlemesi (2026-09-28, Codex'in yarım kalan işinin devamı)
+- [x] Kullanıcının verdiği plana göre 6 klasik Arapça tefsir hedeflendi: Mâtürîdî, İbn Âşûr, Ebû Hayyân, Vâhidî,
+      Kuşeyrî, Şevkânî. **4'ü spa5k/tafsir_api'de gerçekten bulundu ve tam olarak içe aktarıldı** (Ebû Hayyân
+      el-Bahrü'l-Muhît 6236, İbn Âşûr et-Tahrîr ve't-Tenvîr 6236, Şevkânî Fethu'l-Kadîr 6236 — hepsi eksiksiz;
+      Vâhidî için istenen "Esbâbü'n-Nüzûl" bu API'de yok, bulunan tek Vâhidî eseri "el-Vecîz" 1510/6236 ayetle
+      kısmi, kaynağın kendi eksikliği, uydurulmadı). Kalıcı olarak `catalog.yaml`'a eklendi (geçici
+      `catalog_tafsir_expansion.yaml`/`tefsir_taxonomy.yaml` taslak dosyalarındaki sınıflandırma buraya
+      taşındı, taslak dosyası silindi — tek doğruluk kaynağı yine `catalog.yaml`).
+- [x] **Mâtürîdî (Te'vîlât) OpenITI'den gerçek olarak içe aktarıldı:** ham metin önce `### ||` ayet başlığı
+      biçimini kullandığı doğrulandı (1114 başlık, hepsi gerçek/aralıktaki sûre.ayet çiftlerine karşılık
+      geliyor — Kummî'de yapılan doğrulamanın aynısı), sonra `import_tafsir_openiti.py` ile aktarıldı. 114
+      sûrenin tamamı kapsanıyor.
+- [x] **Gerçek bir hata bulundu ve düzeltildi: `import_tafsir_openiti.py`'nin kaynak filtresi tefsirkutuphanesi
+      kaynaklarını da yakalıyordu.** Filtre "tefsir tipinde, source_slug'ı olmayan" her kaydı alıyordu, ama
+      17 Türkçe tefsirkutuphanesi kaydı da bu tanıma uyuyor (onların ayracı `source_slug` değil
+      `tefsirkutuphanesi_folder`) — düzeltilmeden bu script çalıştırılsaydı o 17 kaynağın gerçek verisini
+      SİLİP yerine "https://tefsirkutuphanesi.net" ana sayfasını ham OpenITI metni gibi ayrıştırmaya çalışıp 0
+      satır yazacaktı. Filtre `tefsirkutuphanesi_folder` alanını da hariç tutacak şekilde düzeltildi, regresyon
+      testi eklendi.
+- [ ] **Kuşeyrî (Letâifü'l-İşârât) OpenITI'de bulundu ama farklı bir biçimde:** `### ||` başlığı yok, bunun
+      yerine ayet metnini doğrudan alıntılayan `# . | <ayet> | <yorum>` satır biçimi kullanıyor. Bu, Faz 5'in
+      "riskli" dediği anchor-eşleştirme yöntemine daha yakın (yanlış alıntı riski), bilinçli olarak bu turda
+      yapılmadı — ayrı, dikkatli bir parser/doğrulama gerekiyor.
+- [ ] **Türkçe telifli tefsirler (Kur'an Yolu Tefsir, Ömer Nasuhi Bilmen, Süleyman Ateş, Diyanet Açıklamalı)
+      hiç eklenmedi — kullanıcının kendi planı bunu istiyor:** otomatik internetten kopyalama yapılmayacak,
+      resmî bağlantı/kullanıcının kendi PDF'si/izinli veri dosyası ile eklenecek. Kapsam dışı bırakıldı.
+- [x] **Masaüstü senkronizasyonu sırasında gerçek bir veri kaybı riskiyle karşılaşıldı ve düzeltildi:**
+      `tasklist | grep -i kutuphanem` kontrolü Türkçe "Kütüphanem.exe" adındaki "ü" harfini eşleştiremediği
+      için uygulama gerçekte AÇIKKEN "kapalı" sanıldı; `tefsir.db`'nin masaüstü kopyasının üzerine yazma
+      yarıda kesildi (1 GB'da durmuş, bozuk bir dosya bıraktı). Hemen fark edildi, önceden alınan yedekten
+      geri yüklendi, uygulama doğru şekilde (Win32_Process/CommandLine ile) kapatılıp senkronizasyon
+      checksum doğrulamasıyla tekrarlandı — masaüstündeki `catalog.db`/`tefsir.db` artık geliştirme
+      kopyasıyla bayt bayt aynı doğrulandı.
 
 ## Tefsir/meal ekranı: hepsi otomatik değil, kendin seç (2026-09-28, kullanıcı isteğiyle)
 - [x] Kütüphane 33 tefsire (16 Arapça + 17 Türkçe) çıkınca "ayet seçilince hepsi otomatik dolsun, istemediğini
