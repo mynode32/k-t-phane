@@ -16,9 +16,7 @@ beforeEach(() => {
     getReadingProgress: vi.fn().mockResolvedValue(null),
     setReadingProgress: vi.fn().mockResolvedValue(undefined),
     searchAyahs: vi.fn().mockResolvedValue([]),
-    getWordInfo: vi.fn().mockResolvedValue({ segments: [], gloss_en: null, transliteration: null }),
-    listAiModels: vi.fn().mockResolvedValue([]),
-    translateArabicWord: vi.fn()
+    getWordInfo: vi.fn().mockResolvedValue({ segments: [], gloss_en: null, transliteration: null, meaning_tr: null })
   })
 })
 
@@ -41,7 +39,8 @@ describe('QuranReader', () => {
     const getWordInfo = vi.fn().mockResolvedValue({
       segments: [{ segment_position: 1, text_ar: 'سْمِ', pos: 'N', root: 'سمو', lemma: 'اسْم' }],
       gloss_en: 'In (the) name',
-      transliteration: 'bismi'
+      transliteration: 'bismi',
+      meaning_tr: null
     })
     vi.stubGlobal('api', {
       listSurahs: vi.fn().mockResolvedValue([
@@ -53,9 +52,7 @@ describe('QuranReader', () => {
       getReadingProgress: vi.fn().mockResolvedValue(null),
       setReadingProgress: vi.fn().mockResolvedValue(undefined),
       searchAyahs: vi.fn().mockResolvedValue([]),
-      getWordInfo,
-      listAiModels: vi.fn().mockResolvedValue([]),
-      translateArabicWord: vi.fn()
+      getWordInfo
     })
     render(<QuranReader selected={null} onAyahSelect={() => {}} />)
 
@@ -66,8 +63,7 @@ describe('QuranReader', () => {
     expect(screen.getByText('سمو')).toBeInTheDocument()
   })
 
-  it('auto-translates the clicked word to Turkish via the local AI once its morphology loads', async () => {
-    const translateArabicWord = vi.fn().mockResolvedValue('esirgeyen')
+  it('shows the real Açık Kuran dictionary meaning once the word loads', async () => {
     vi.stubGlobal('api', {
       listSurahs: vi.fn().mockResolvedValue([
         { number: 1, name_ar: 'الفاتحة', name_tr: 'Fatiha', ayah_count: 2, revelation_place: 'Mekki' }
@@ -81,22 +77,19 @@ describe('QuranReader', () => {
       getWordInfo: vi.fn().mockResolvedValue({
         segments: [{ segment_position: 1, text_ar: 'سْمِ', pos: 'N', root: 'سمو', lemma: 'اسْم' }],
         gloss_en: null,
-        transliteration: null
-      }),
-      listAiModels: vi.fn().mockResolvedValue([{ name: 'qwen3:14b', capabilities: ['completion'] }]),
-      translateArabicWord
+        transliteration: null,
+        meaning_tr: 'adıyla'
+      })
     })
     render(<QuranReader selected={null} onAyahSelect={() => {}} />)
 
     fireEvent.click(await screen.findByText('بِسْمِ'))
 
-    expect(await screen.findByText('esirgeyen', { exact: false })).toBeInTheDocument()
-    expect(translateArabicWord).toHaveBeenCalledWith('qwen3:14b', 'سْمِ', 'بِسْمِ اللَّهِ')
-    // the AI-guess disclaimer must always accompany a shown translation
-    expect(screen.getByText(/doğrulamadan güvenmeyin/)).toBeInTheDocument()
+    expect(await screen.findByText('adıyla', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText(/Açık Kuran/)).toBeInTheDocument()
   })
 
-  it('shows a graceful error when translating fails (e.g. Ollama not running)', async () => {
+  it('shows a fallback notice when no dictionary meaning is available for the word', async () => {
     vi.stubGlobal('api', {
       listSurahs: vi.fn().mockResolvedValue([
         { number: 1, name_ar: 'الفاتحة', name_tr: 'Fatiha', ayah_count: 2, revelation_place: 'Mekki' }
@@ -110,16 +103,15 @@ describe('QuranReader', () => {
       getWordInfo: vi.fn().mockResolvedValue({
         segments: [{ segment_position: 1, text_ar: 'سْمِ', pos: 'N', root: 'سمو', lemma: 'اسْم' }],
         gloss_en: null,
-        transliteration: null
-      }),
-      listAiModels: vi.fn().mockRejectedValue(new Error('fetch failed')),
-      translateArabicWord: vi.fn()
+        transliteration: null,
+        meaning_tr: null
+      })
     })
     render(<QuranReader selected={null} onAyahSelect={() => {}} />)
 
     fireEvent.click(await screen.findByText('بِسْمِ'))
 
-    expect(await screen.findByText(/Hata:/)).toBeInTheDocument()
+    expect(await screen.findByText(/Türkçe anlam bulunamadı/)).toBeInTheDocument()
   })
 
   it('calls onSearchRoot when the root badge is clicked in the word panel', async () => {
@@ -138,9 +130,7 @@ describe('QuranReader', () => {
       getReadingProgress: vi.fn().mockResolvedValue(null),
       setReadingProgress: vi.fn().mockResolvedValue(undefined),
       searchAyahs: vi.fn().mockResolvedValue([]),
-      getWordInfo,
-      listAiModels: vi.fn().mockResolvedValue([]),
-      translateArabicWord: vi.fn()
+      getWordInfo
     })
     const onSearchRoot = vi.fn()
     render(<QuranReader selected={null} onAyahSelect={() => {}} onSearchRoot={onSearchRoot} />)

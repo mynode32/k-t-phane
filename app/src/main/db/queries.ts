@@ -246,6 +246,7 @@ export interface WordInfo {
   segments: WordSegment[]
   gloss_en: string | null
   transliteration: string | null
+  meaning_tr: string | null
 }
 
 export function getWordInfo(dbs: Databases, surah: number, ayah: number, wordPosition: number): WordInfo {
@@ -258,7 +259,15 @@ export function getWordInfo(dbs: Databases, surah: number, ayah: number, wordPos
   const gloss = dbs.lugat
     .prepare('SELECT gloss_en, transliteration FROM word_glosses WHERE surah = ? AND ayah = ? AND word_position = ?')
     .get(surah, ayah, wordPosition) as { gloss_en: string | null; transliteration: string | null } | undefined
-  return { segments, gloss_en: gloss?.gloss_en ?? null, transliteration: gloss?.transliteration ?? null }
+  const translation = dbs.lugat
+    .prepare('SELECT meaning_tr FROM word_translations_tr WHERE surah = ? AND ayah = ? AND word_position = ?')
+    .get(surah, ayah, wordPosition) as { meaning_tr: string | null } | undefined
+  return {
+    segments,
+    gloss_en: gloss?.gloss_en ?? null,
+    transliteration: gloss?.transliteration ?? null,
+    meaning_tr: translation?.meaning_tr ?? null
+  }
 }
 
 export interface RootOccurrence {

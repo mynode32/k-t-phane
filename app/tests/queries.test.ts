@@ -145,6 +145,10 @@ function buildDbs(): Databases {
      (1, 1, 1, 'بِسْمِ', 'In (the) name', 'bismi'),
      (1, 1, 2, 'ٱللَّهِ', 'Allah', 'al-lahi')`
   )
+  lugat.exec(
+    `INSERT INTO word_translations_tr (surah, ayah, word_position, text_ar, meaning_tr) VALUES
+     (1, 1, 1, 'بِسْمِ', 'adıyla')`
+  )
 
   zikir.exec(
     `INSERT INTO wird_texts (id, title, collection, day_of_week, ordering, text_ar) VALUES
@@ -312,15 +316,20 @@ describe('queries', () => {
     expect(getHadithByNumber(dbs, 'bukhari', 999)).toBeNull()
   })
 
-  it('returns a word\'s morphology segments and gloss for word-click lookup', () => {
+  it('returns a word\'s morphology segments, gloss and Turkish meaning for word-click lookup', () => {
     expect(getWordInfo(dbs, 1, 1, 1)).toEqual({
       segments: [
         { segment_position: 1, text_ar: 'بِ', pos: 'P', root: null, lemma: 'ب' },
         { segment_position: 2, text_ar: 'سْمِ', pos: 'N', root: 'سمو', lemma: 'اسْم' }
       ],
       gloss_en: 'In (the) name',
-      transliteration: 'bismi'
+      transliteration: 'bismi',
+      meaning_tr: 'adıyla'
     })
+  })
+
+  it('returns a null Turkish meaning when the word has no translation row', () => {
+    expect(getWordInfo(dbs, 1, 1, 2).meaning_tr).toBeNull()
   })
 
   it('finds every Qur\'an occurrence of a given root', () => {

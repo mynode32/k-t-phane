@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { listOllamaModels, ollamaChatStream, translateArabicWord } from '../src/main/ollama'
+import { listOllamaModels, ollamaChatStream } from '../src/main/ollama'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -94,27 +94,5 @@ describe('ollama', () => {
   it('throws a clear error when Ollama returns an error status', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }))
     await expect(ollamaChatStream('qwen3:14b', [{ role: 'user', content: 'x' }], () => {})).rejects.toThrow()
-  })
-
-  it('translates a single Qur\'an word to Turkish, given the ayah as context', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve({ message: { content: 'Rahman (esirgeyen)' } })
-    })
-    vi.stubGlobal('fetch', fetchMock)
-
-    const meaning = await translateArabicWord('qwen3:14b', 'الرحمن', 'بسم الله الرحمن الرحيم')
-
-    expect(meaning).toBe('Rahman (esirgeyen)')
-    const body = JSON.parse(fetchMock.mock.calls[0][1].body)
-    expect(body.stream).toBe(false)
-    expect(body.think).toBe(false)
-    expect(body.messages[1].content).toContain('الرحمن')
-    expect(body.messages[1].content).toContain('بسم الله الرحمن الرحيم')
-  })
-
-  it('throws a clear error when the translation request fails', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }))
-    await expect(translateArabicWord('qwen3:14b', 'x', 'y')).rejects.toThrow()
   })
 })

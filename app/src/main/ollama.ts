@@ -73,38 +73,3 @@ export async function ollamaChatStream(
 
   return full
 }
-
-// A quick, non-streaming lookup for the "bu kelimenin Türkçe anlamı ne?"
-// button in the Qur'an word panel -- a full chat turn would be overkill for
-// a one-off, few-word answer, so this calls Ollama directly instead of
-// going through ollamaChatStream's chunked UI plumbing.
-export async function translateArabicWord(model: string, word: string, ayahText: string): Promise<string> {
-  const res = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model,
-      messages: [
-        {
-          role: 'system',
-          content:
-            'Sen bir Arapça-Türkçe Kur\'an sözlüğüsün. Sadece verilen kelimenin bu ayet içindeki Türkçe ' +
-            'karşılığını, en fazla birkaç kelimeyle ver. Açıklama, dipnot, gramer bilgisi veya alternatif ' +
-            'anlam ekleme; sadece anlamı yaz. Cevabın SADECE Türkçe olsun; İngilizce, Çince veya başka bir ' +
-            'dilden tek bir kelime veya karakter bile kullanma.'
-        },
-        { role: 'user', content: `Ayet: "${ayahText}"\n\nBu ayetteki "${word}" kelimesinin Türkçe anlamı nedir?` }
-      ],
-      stream: false,
-      // A one-word lookup doesn't need qwen3's extended "thinking" mode --
-      // measured against a real local Ollama, it added ~70s of latency for
-      // no accuracy gain (both modes gave a wrong answer in that test; see
-      // ROADMAP's honesty note on this feature). Ignored by models that
-      // don't support it.
-      think: false
-    })
-  })
-  if (!res.ok) throw new Error(`Ollama çeviri isteği başarısız (HTTP ${res.status})`)
-  const data = (await res.json()) as { message?: { content?: string } }
-  return (data.message?.content ?? '').trim()
-}

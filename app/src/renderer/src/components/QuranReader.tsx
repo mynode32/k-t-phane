@@ -1,118 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Ayah, Surah, WordInfo } from '../../../main/db/queries'
+import type { Ayah, Surah } from '../../../main/db/queries'
 import { NotesBookmark } from './NotesBookmark'
+import { WordInfoPanel, type ActiveWord } from './WordInfoPanel'
 
 interface QuranReaderProps {
   selected: { surah: number; ayah: number } | null
   onAyahSelect: (surah: number, ayah: number) => void
   onSearchRoot?: (root: string) => void
-}
-
-interface ActiveWord {
-  surah: number
-  ayah: number
-  position: number
-  info: WordInfo | null
-}
-
-const POS_TR: Record<string, string> = {
-  N: 'İsim',
-  V: 'Fiil',
-  P: 'Edat',
-  PN: 'Özel isim',
-  DET: 'Belirteç (el-)',
-  PRON: 'Zamir',
-  ADJ: 'Sıfat'
-}
-
-function WordInfoPanel({
-  word,
-  ayahText,
-  onSearchRoot
-}: {
-  word: ActiveWord
-  ayahText: string
-  onSearchRoot?: (root: string) => void
-}): React.JSX.Element {
-  const [translating, setTranslating] = useState(false)
-  const [turkish, setTurkish] = useState<string | null>(null)
-  const [translateError, setTranslateError] = useState<string | null>(null)
-
-  const wordText = word.info ? word.info.segments.map((s) => s.text_ar).join('') : ''
-
-  // Auto-translates as soon as the word's morphology loads (word.info goes
-  // from null to set) -- the user asked for the meaning "kelimeye tıklayınca"
-  // (right when the word is clicked), not behind a second button press.
-  useEffect(() => {
-    if (!word.info) return
-    setTranslating(true)
-    setTranslateError(null)
-    window.api
-      .listAiModels()
-      .then((models) => {
-        const model = models.find((m) => m.capabilities.includes('completion'))
-        if (!model) throw new Error('Kullanılabilir bir yapay zekâ modeli bulunamadı (Ollama çalışıyor mu?).')
-        return window.api.translateArabicWord(model.name, wordText, ayahText)
-      })
-      .then(setTurkish)
-      .catch((e) => setTranslateError(e instanceof Error ? e.message : String(e)))
-      .finally(() => setTranslating(false))
-    // wordText/ayahText are derived from word.info and stable per mount
-    // (this component is remounted via a `key` per word, see QuranReader).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [word.info])
-
-  if (!word.info) return <p className="text-xs text-stone-500">Yükleniyor…</p>
-  const { segments } = word.info
-
-  return (
-    <div dir="rtl" className="space-y-1 text-right text-sm text-stone-700">
-      {segments.map((s) => (
-        <p key={s.segment_position}>
-          <span className="font-arabic text-lg text-stone-950">{s.text_ar}</span>{' '}
-          <span className="text-xs text-stone-500">({POS_TR[s.pos] ?? s.pos})</span>
-          {s.lemma ? (
-            <>
-              {' '}
-              — lugat: <span className="font-arabic">{s.lemma}</span>
-            </>
-          ) : null}
-          {s.root ? (
-            <>
-              {' '}
-              — kök:{' '}
-              {onSearchRoot ? (
-                <button
-                  type="button"
-                  onClick={() => onSearchRoot(s.root as string)}
-                  className="font-arabic text-rubric-700 hover:underline"
-                >
-                  {s.root}
-                </button>
-              ) : (
-                <span className="font-arabic">{s.root}</span>
-              )}
-            </>
-          ) : null}
-        </p>
-      ))}
-      <div dir="ltr" className="text-left text-xs">
-        {turkish ? (
-          <div>
-            <p className="text-stone-700">
-              <span className="text-stone-400">(TR)</span> {turkish}
-            </p>
-            <p className="mt-0.5 text-[11px] text-red-700">
-              Yapay zekâ tahmini, sözlük değil — yanlış olabilir, doğrulamadan güvenmeyin.
-            </p>
-          </div>
-        ) : translating ? (
-          <p className="text-stone-400">Türkçe anlamı getiriliyor…</p>
-        ) : null}
-        {translateError ? <p className="mt-1 text-red-700">Hata: {translateError}</p> : null}
-      </div>
-    </div>
-  )
 }
 
 export function QuranReader({ selected, onAyahSelect, onSearchRoot }: QuranReaderProps): React.JSX.Element {
@@ -294,7 +188,6 @@ export function QuranReader({ selected, onAyahSelect, onSearchRoot }: QuranReade
                 <WordInfoPanel
                   key={`${activeWord.surah}:${activeWord.ayah}:${activeWord.position}`}
                   word={activeWord}
-                  ayahText={a.text_uthmani}
                   onSearchRoot={onSearchRoot}
                 />
               </div>
