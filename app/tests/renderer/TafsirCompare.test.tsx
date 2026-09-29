@@ -126,6 +126,32 @@ describe('TafsirCompare', () => {
     expect(await screen.findByText('Taberî metni')).toBeInTheDocument()
   })
 
+  it('clears the tafsir selection via the reset button', async () => {
+    const store = settingsStore({ 'tefsir:selected-sources': JSON.stringify(['tabari']) })
+    stubApi({
+      listTafsirSources: vi.fn().mockResolvedValue([
+        { id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', language: 'ar', mezhep: 'Ehl-i Sünnet' }
+      ]),
+      getTafsirsForAyah: vi.fn().mockResolvedValue([
+        { source_id: 'tabari', title: "Câmiu'l-Beyân", author: 'Taberî', text: 'Taberî metni', mezhep: 'Ehl-i Sünnet', language: 'ar' }
+      ]),
+      ...store
+    })
+    render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
+    await screen.findByText('Taberî metni')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Seçimi Temizle' }))
+
+    expect(await screen.findByText(/Henüz tefsir seçmedin/)).toBeInTheDocument()
+    expect(store.setSetting).toHaveBeenCalledWith('tefsir:selected-sources', JSON.stringify([]))
+  })
+
+  it('disables the reset button when nothing is selected', async () => {
+    stubApi({})
+    render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
+    expect(await screen.findByRole('button', { name: 'Seçimi Temizle' })).toBeDisabled()
+  })
+
   it('shows imported meals only once the reader picks one from the meal picker', async () => {
     stubApi({
       listMealSources: vi.fn().mockResolvedValue([

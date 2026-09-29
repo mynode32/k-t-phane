@@ -167,6 +167,11 @@ export function TafsirCompare({ selected, ayahText, onSummarize }: TafsirCompare
     })
   }
 
+  function clearTafsirSelection(): void {
+    setSelectedTafsirIds(new Set())
+    window.api.setSetting(TAFSIR_SELECTION_KEY, JSON.stringify([]))
+  }
+
   function applyRecommendedSources(): void {
     const tafsirIds = allTafsirSources.slice(0, 4).map((source) => source.id)
     const mealIds = allMealSources.slice(0, 4).map((source) => source.id)
@@ -300,6 +305,14 @@ export function TafsirCompare({ selected, ayahText, onSummarize }: TafsirCompare
         <button type="button" onClick={() => savePreset('arabic')} className="rounded-sm border border-stone-300 px-3 py-1.5 text-xs text-rubric-700 hover:bg-stone-200">Arapça profil</button>
         <button type="button" onClick={() => savePreset('turkish')} className="rounded-sm border border-stone-300 px-3 py-1.5 text-xs text-rubric-700 hover:bg-stone-200">Türkçe profil</button>
         <button type="button" onClick={() => savePreset('all')} className="rounded-sm border border-stone-300 px-3 py-1.5 text-xs text-rubric-700 hover:bg-stone-200">Tüm tefsirler</button>
+        <button
+          type="button"
+          onClick={clearTafsirSelection}
+          disabled={selectedTafsirIds.size === 0}
+          className="rounded-sm border border-stone-300 px-3 py-1.5 text-xs text-rubric-700 hover:bg-stone-200 disabled:pointer-events-none disabled:opacity-30"
+        >
+          Seçimi Temizle
+        </button>
         <button
           type="button"
           onClick={applyRecommendedSources}
