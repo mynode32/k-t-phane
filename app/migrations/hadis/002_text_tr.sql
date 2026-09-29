@@ -1,0 +1,1 @@
+ALTER TABLE hadiths ADD COLUMN text_tr TEXT;

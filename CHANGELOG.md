@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.7 — Hadislere Türkçe çeviri eklendi (2026-09-29)
+- Kütüb-i Sitte + Muvattâ'nın 7 kitabındaki 36.390 hadisin tamamı için gerçek Türkçe çeviri eklendi (aynı
+  kaynakta, `tur-*` baskıları), hadis numarasına göre eşleştirilerek. Yeni `hadiths.text_tr` kolonu.
+- Bilinen eksikler: bâb başlıkları kaynağın kendi yapısı gereği hâlâ İngilizce (Türkçe sürümde de öyle); şerh
+  metinleri (Fethu'l-Bârî vb.) bu kaynakta hiç yok.
+
 ## 0.1.6 — Muvattâ (İmam Mâlik) eklendi (2026-09-29)
 - Kütüb-i Sitte'nin geldiği kaynakta (fawazahmed0/hadith-api) zaten mevcut olan Muvattâ baskısı içe aktarıldı:
   1858 hadis, 62 bölüm. Yeni kod gerekmedi, mevcut import_hadith.py'ye tek satır eklendi.

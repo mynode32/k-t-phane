@@ -26,6 +26,27 @@ describe('HadithReader', () => {
     expect(await screen.findByText('حديث الأول')).toBeInTheDocument()
   })
 
+  it('shows the Turkish translation under the Arabic text when the hadith has one', async () => {
+    vi.stubGlobal('api', {
+      listHadithBooks: vi.fn().mockResolvedValue([
+        { id: 'bukhari', title: 'Sahîh-i Buhârî', author: 'İmam Buhârî', death_year_hijri: 256, total_hadiths: 1 }
+      ]),
+      getHadithSections: vi.fn().mockResolvedValue([{ section_number: 1, name: 'Revelation', hadith_first: 1, hadith_last: 1 }]),
+      getHadiths: vi
+        .fn()
+        .mockResolvedValue([
+          { book_id: 'bukhari', hadith_number: 1, section_number: 1, text_ar: 'حديث الأول', text_tr: 'İlk hadisin Türkçesi' }
+        ]),
+      getHadithByNumber: vi.fn(),
+      isBookmarked: vi.fn().mockResolvedValue(false),
+      listNotes: vi.fn().mockResolvedValue([])
+    })
+    render(<HadithReader />)
+
+    expect(await screen.findByText('حديث الأول')).toBeInTheDocument()
+    expect(screen.getByText('İlk hadisin Türkçesi')).toBeInTheDocument()
+  })
+
   it('jumps directly to a hadith by number', async () => {
     const getHadithByNumber = vi.fn().mockResolvedValue({
       book_id: 'bukhari',

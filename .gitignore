@@ -5,6 +5,7 @@ data/raw/
 data/library/
 data/user.db*
 data/*.db*
+backups/
 .scratch_test/
 __pycache__/
 .pytest_cache/

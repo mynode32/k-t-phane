@@ -125,9 +125,9 @@ function buildDbs(): Databases {
      ('bukhari', 1, 'Revelation', 1, 2)`
   )
   hadis.exec(
-    `INSERT INTO hadiths (book_id, hadith_number, section_number, text_ar) VALUES
-     ('bukhari', 1, 1, 'حديث الأول'),
-     ('bukhari', 2, 1, 'حديث الثاني')`
+    `INSERT INTO hadiths (book_id, hadith_number, section_number, text_ar, text_tr) VALUES
+     ('bukhari', 1, 1, 'حديث الأول', NULL),
+     ('bukhari', 2, 1, 'حديث الثاني', 'İkinci hadis')`
   )
   hadis.exec(
     `INSERT INTO hadiths_fts (book_id, hadith_number, text_normalized) VALUES
@@ -306,8 +306,8 @@ describe('queries', () => {
       { section_number: 1, name: 'Revelation', hadith_first: 1, hadith_last: 2 }
     ])
     expect(getHadiths(dbs, 'bukhari', 1)).toEqual([
-      { book_id: 'bukhari', hadith_number: 1, section_number: 1, text_ar: 'حديث الأول' },
-      { book_id: 'bukhari', hadith_number: 2, section_number: 1, text_ar: 'حديث الثاني' }
+      { book_id: 'bukhari', hadith_number: 1, section_number: 1, text_ar: 'حديث الأول', text_tr: null },
+      { book_id: 'bukhari', hadith_number: 2, section_number: 1, text_ar: 'حديث الثاني', text_tr: 'İkinci hadis' }
     ])
   })
 
@@ -316,7 +316,8 @@ describe('queries', () => {
       book_id: 'bukhari',
       hadith_number: 2,
       section_number: 1,
-      text_ar: 'حديث الثاني'
+      text_ar: 'حديث الثاني',
+      text_tr: 'İkinci hadis'
     })
     expect(getHadithByNumber(dbs, 'bukhari', 999)).toBeNull()
   })
@@ -450,7 +451,7 @@ describe('queries', () => {
 
   it('finds hadiths via normalized full-text search', () => {
     expect(searchHadiths(dbs, 'الاول')).toEqual([
-      { book_id: 'bukhari', hadith_number: 1, section_number: 1, text_ar: 'حديث الأول' }
+      { book_id: 'bukhari', hadith_number: 1, section_number: 1, text_ar: 'حديث الأول', text_tr: null }
     ])
     expect(searchHadiths(dbs, 'yoktur')).toEqual([])
   })
@@ -471,7 +472,7 @@ describe('queries', () => {
 
     const hadithResult = globalSearch(dbs, 'الثاني')
     expect(hadithResult.hadiths).toEqual([
-      { book_id: 'bukhari', hadith_number: 2, section_number: 1, text_ar: 'حديث الثاني' }
+      { book_id: 'bukhari', hadith_number: 2, section_number: 1, text_ar: 'حديث الثاني', text_tr: 'İkinci hadis' }
     ])
   })
 

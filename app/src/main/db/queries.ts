@@ -188,6 +188,7 @@ export interface Hadith {
   hadith_number: number
   section_number: number
   text_ar: string
+  text_tr: string | null
 }
 
 export function listHadithBooks(dbs: Databases): HadithBook[] {
@@ -208,7 +209,7 @@ export function getHadithSections(dbs: Databases, bookId: string): HadithSection
 export function getHadiths(dbs: Databases, bookId: string, sectionNumber: number): Hadith[] {
   return dbs.hadis
     .prepare(
-      `SELECT book_id, hadith_number, section_number, text_ar FROM hadiths
+      `SELECT book_id, hadith_number, section_number, text_ar, text_tr FROM hadiths
        WHERE book_id = ? AND section_number = ? ORDER BY hadith_number`
     )
     .all(bookId, sectionNumber) as Hadith[]
@@ -216,7 +217,7 @@ export function getHadiths(dbs: Databases, bookId: string, sectionNumber: number
 
 export function getHadithByNumber(dbs: Databases, bookId: string, hadithNumber: number): Hadith | null {
   const row = dbs.hadis
-    .prepare('SELECT book_id, hadith_number, section_number, text_ar FROM hadiths WHERE book_id = ? AND hadith_number = ?')
+    .prepare('SELECT book_id, hadith_number, section_number, text_ar, text_tr FROM hadiths WHERE book_id = ? AND hadith_number = ?')
     .get(bookId, hadithNumber) as Hadith | undefined
   return row ?? null
 }
@@ -226,7 +227,7 @@ export function searchHadiths(dbs: Databases, query: string): Hadith[] {
   if (!matchQuery) return []
   return dbs.hadis
     .prepare(
-      `SELECT h.book_id AS book_id, h.hadith_number AS hadith_number, h.section_number AS section_number, h.text_ar AS text_ar
+      `SELECT h.book_id AS book_id, h.hadith_number AS hadith_number, h.section_number AS section_number, h.text_ar AS text_ar, h.text_tr AS text_tr
        FROM hadiths_fts f
        JOIN hadiths h ON h.book_id = f.book_id AND h.hadith_number = f.hadith_number
        WHERE f.text_normalized MATCH ? LIMIT 30`

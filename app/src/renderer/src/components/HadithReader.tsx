@@ -104,6 +104,9 @@ export function HadithReader({ goTo }: HadithReaderProps = {}): React.JSX.Elemen
           <p dir="rtl" className="max-w-prose text-right font-arabic text-lg leading-[1.9] text-stone-800">
             {jumped.text_ar}
           </p>
+          {jumped.text_tr ? (
+            <p className="mt-2 max-w-prose whitespace-pre-line text-sm leading-6 text-stone-700">{jumped.text_tr}</p>
+          ) : null}
           <NotesBookmark targetType="hadith" targetId={`${jumped.book_id}:${jumped.hadith_number}`} />
         </div>
       ) : null}
@@ -132,6 +135,9 @@ export function HadithReader({ goTo }: HadithReaderProps = {}): React.JSX.Elemen
             <p dir="rtl" className="max-w-prose text-right font-arabic text-lg leading-[1.9] text-stone-800">
               {h.text_ar}
             </p>
+            {h.text_tr ? (
+              <p className="mt-2 max-w-prose whitespace-pre-line text-sm leading-6 text-stone-700">{h.text_tr}</p>
+            ) : null}
             {expanded === h.hadith_number ? (
               <NotesBookmark targetType="hadith" targetId={`${h.book_id}:${h.hadith_number}`} />
             ) : null}

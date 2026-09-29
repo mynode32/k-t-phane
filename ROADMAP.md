@@ -59,6 +59,18 @@
 - [x] **Muvattâ (İmam Mâlik) içe aktarıldı:** spec'in "Diğer" listesindeki bu kitap, Kütüb-i Sitte'nin geldiği
       aynı kaynakta (fawazahmed0/hadith-api, "Muwatta Malik" baskısı) gerçekten mevcut çıktı — 1858 hadis,
       62 bölüm, `import_hadith.py`'nin BOOKS listesine tek satır eklenerek içe aktarıldı, yeni kod gerekmedi.
+- [x] **Türkçe hadis çevirisi eklendi** (kullanıcı isteğiyle — "Arapça güzel de Türkçe de lazım"): aynı
+      kaynakta her 7 kitap için de gerçek bir Türkçe çeviri baskısı (`tur-*`) bulundu ve doğrulandı. Yeni
+      `hadiths.text_tr` kolonu (migration `002_text_tr.sql`), hadith numarasına göre eşleştirilerek dolduruldu
+      (liste sırasına göre değil — kaynağın kendi hadithnumber alanı kullanıldı). **36.390 hadisin tamamı
+      Türkçe çeviriyle geldi, 0 eksik.** HadithReader.tsx artık Arapça metnin altında Türkçe çeviriyi de
+      gösteriyor (çeviri yoksa hiç gösterilmiyor).
+- [ ] **Bâb (bölüm) başlıkları hâlâ İngilizce:** doğrulandı, bu kaynağın hiçbir dil sürümünde (Türkçe dahil)
+      bâb adları çevrilmiyor — kaynağın kendi yapısal bir sınırlaması, Türkçe'ye özgü değil. Gerçek Türkçe
+      bâb isimleri için ayrı bir kaynak/liste gerekiyor, henüz yapılmadı.
+- [ ] **Şerhler (Fethu'l-Bârî, Nevevî'nin Şerhu Müslim'i vb.) henüz yok:** bu kaynakta hiç bulunmuyor;
+      OpenITI'de klasik Arapça olarak var ama ücretsiz Türkçe çevirisi yok (lügat bölümündeki Arapça-Türkçe
+      sözlük aramasında karşılaşılan durumun aynısı) — ayrı, büyük bir araştırma/içe aktarma işi.
 
 ## Faz 4 — Lügat (2026-09-27)
 - [x] Kur'an'ın tamamı için kelime kelime sarf (morfoloji) verisi içe aktarıldı: 130.030 morfolojik parça,
