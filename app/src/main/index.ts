@@ -49,6 +49,7 @@ import {
   removePersonalBook,
   searchAyahs,
   searchByRoot,
+  searchDictionary,
   searchTafsirs,
   setBookProgress,
   setReadingProgress,
@@ -118,6 +119,7 @@ app.whenReady().then(() => {
     getWordInfo(dbs, surah, ayah, wordPosition)
   )
   ipcMain.handle('lugat:search-by-root', (_e, root: string) => searchByRoot(dbs, root))
+  ipcMain.handle('lugat:search-dictionary', (_e, query: string) => searchDictionary(dbs, query))
   ipcMain.handle('zikir:list-wirds', () => listWirdTexts(dbs))
   ipcMain.handle('zikir:get-for-day', (_e, dayOfWeek: number) => getWirdForDay(dbs, dayOfWeek))
   ipcMain.handle('zikir:get-log', (_e, date: string) => getWirdLog(dbs, date))

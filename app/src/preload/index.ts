@@ -7,6 +7,7 @@ import type {
   BookmarkWithLabel,
   BookSection,
   ChatMessageRecord,
+  DictionaryMatch,
   GlobalSearchResults,
   Hadith,
   HadithBook,
@@ -56,6 +57,8 @@ const api = {
   getWordInfo: (surah: number, ayah: number, wordPosition: number): Promise<WordInfo> =>
     ipcRenderer.invoke('lugat:get-word-info', surah, ayah, wordPosition),
   searchByRoot: (root: string): Promise<RootOccurrence[]> => ipcRenderer.invoke('lugat:search-by-root', root),
+  searchDictionary: (query: string): Promise<DictionaryMatch[]> =>
+    ipcRenderer.invoke('lugat:search-dictionary', query),
   listWirdTexts: (): Promise<WirdText[]> => ipcRenderer.invoke('zikir:list-wirds'),
   getWirdForDay: (dayOfWeek: number): Promise<WirdText[]> => ipcRenderer.invoke('zikir:get-for-day', dayOfWeek),
   getWirdLog: (date: string): Promise<Record<string, boolean>> => ipcRenderer.invoke('zikir:get-log', date),

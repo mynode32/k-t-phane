@@ -10,6 +10,7 @@ import { AiAssistant } from './components/AiAssistant'
 import { PersonalLibrary } from './components/PersonalLibrary'
 import { GlobalSearch } from './components/GlobalSearch'
 import { RootSearch } from './components/RootSearch'
+import { WordDictionary } from './components/WordDictionary'
 import { Favorites } from './components/Favorites'
 import { EmptyLibraryNotice } from './components/EmptyLibraryNotice'
 import { useArabicZoom } from './useArabicZoom'
@@ -30,7 +31,7 @@ const SECTIONS: Section[] = [
   { id: 'zikir', title: 'Zikir ve Evrâd', icon: 'heart', screen: 'genel_okuyucu' },
   { id: 'siyer', title: 'Siyer', icon: 'book', screen: 'genel_okuyucu' },
   { id: 'fikih', title: 'Fıkıh', icon: 'layers', screen: 'konu_karsilastirma' },
-  { id: 'lugat', title: 'Lügat (Kök Arama)', icon: 'search', screen: 'sozluk' },
+  { id: 'lugat', title: 'Lügat (Sözlük ve Kök Arama)', icon: 'search', screen: 'sozluk' },
   { id: 'favoriler', title: 'Favoriler', icon: 'heart', screen: 'genel_okuyucu' },
   { id: 'kisisel', title: 'Kişisel Kitaplık', icon: 'library', screen: 'genel_okuyucu' },
   { id: 'arama', title: 'Genel Arama', icon: 'search', screen: 'genel_okuyucu' }
@@ -161,6 +162,7 @@ export default function App(): React.JSX.Element {
               </section>
             ) : activeId === 'lugat' ? (
               <section className="w-full overflow-auto p-8">
+                <WordDictionary />
                 <RootSearch initialRoot={rootQuery} onGoToAyah={goToAyah} />
               </section>
             ) : activeId === 'favoriler' ? (

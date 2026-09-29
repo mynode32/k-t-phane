@@ -46,6 +46,7 @@ import {
   removePersonalBook,
   searchAyahs,
   searchByRoot,
+  searchDictionary,
   searchBookSections,
   searchHadiths,
   searchTafsirs,
@@ -148,6 +149,10 @@ function buildDbs(): Databases {
   lugat.exec(
     `INSERT INTO word_translations_tr (surah, ayah, word_position, text_ar, meaning_tr) VALUES
      (1, 1, 1, 'بِسْمِ', 'adıyla')`
+  )
+  lugat.exec(
+    `INSERT INTO dictionary_entries (headword_ar, meaning_tr, source, license) VALUES
+     ('شَيْخ', 'yaşlı adam; dinî önder', 'Vikisözlük (tr.wiktionary.org)', 'CC BY-SA 4.0')`
   )
 
   zikir.exec(
@@ -335,6 +340,22 @@ describe('queries', () => {
   it('finds every Qur\'an occurrence of a given root', () => {
     expect(searchByRoot(dbs, 'أله')).toEqual([{ surah: 1, ayah: 1, word_position: 2, text_ar: 'ٱللَّهِ' }])
     expect(searchByRoot(dbs, 'xyz')).toEqual([])
+  })
+
+  it('finds a Qur\'an word\'s meaning by free-text search, ignoring diacritics', () => {
+    expect(searchDictionary(dbs, 'بسمِ')).toEqual([
+      { headword_ar: 'بِسْمِ', meaning_tr: 'adıyla', source: "Kur'an (Açık Kuran)" }
+    ])
+  })
+
+  it('finds a non-Qur\'an word in the general dictionary', () => {
+    expect(searchDictionary(dbs, 'شيخ')).toEqual([
+      { headword_ar: 'شَيْخ', meaning_tr: 'yaşlı adam; dinî önder', source: 'Vikisözlük (tr.wiktionary.org)' }
+    ])
+  })
+
+  it('returns an empty list for a word in neither source', () => {
+    expect(searchDictionary(dbs, 'xyz')).toEqual([])
   })
 
   it('lists all wird texts and filters by day of week', () => {

@@ -286,6 +286,39 @@ export function searchByRoot(dbs: Databases, root: string): RootOccurrence[] {
     .all(root) as RootOccurrence[]
 }
 
+export interface DictionaryMatch {
+  headword_ar: string
+  meaning_tr: string
+  source: string
+}
+
+// Both source tables are small enough (tens of thousands of short rows) for
+// a full scan + in-process filter per search click to be effectively
+// instant, so this reuses normalizeArabic directly instead of duplicating
+// its diacritic-stripping rules as a SQL expression or registering it as a
+// custom SQLite function on every place a `lugat` handle gets created.
+export function searchDictionary(dbs: Databases, query: string): DictionaryMatch[] {
+  const normalized = normalizeArabic(query.trim())
+  if (!normalized) return []
+
+  const quranRows = dbs.lugat
+    .prepare(`SELECT DISTINCT text_ar, meaning_tr FROM word_translations_tr WHERE meaning_tr IS NOT NULL`)
+    .all() as { text_ar: string; meaning_tr: string }[]
+  const quranMatches: DictionaryMatch[] = quranRows
+    .filter((r) => normalizeArabic(r.text_ar) === normalized)
+    .slice(0, 10)
+    .map((r) => ({ headword_ar: r.text_ar, meaning_tr: r.meaning_tr, source: "Kur'an (Açık Kuran)" }))
+
+  const dictRows = dbs.lugat
+    .prepare(`SELECT headword_ar, meaning_tr, source FROM dictionary_entries`)
+    .all() as { headword_ar: string; meaning_tr: string; source: string }[]
+  const dictMatches: DictionaryMatch[] = dictRows
+    .filter((r) => normalizeArabic(r.headword_ar) === normalized)
+    .map((r) => ({ headword_ar: r.headword_ar, meaning_tr: r.meaning_tr, source: r.source }))
+
+  return [...quranMatches, ...dictMatches]
+}
+
 export interface WirdText {
   id: string
   title: string
