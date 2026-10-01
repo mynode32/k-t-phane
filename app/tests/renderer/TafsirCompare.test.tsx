@@ -90,6 +90,28 @@ describe('TafsirCompare', () => {
     expect(text.className).not.toContain('max-w-prose')
   })
 
+  it('reads one tafsir at a time and changes its in-app page', async () => {
+    const firstPage = 'ilk sayfa '
+    const secondPage = 'ikinci sayfa'
+    stubApi({
+      listTafsirSources: vi.fn().mockResolvedValue([
+        { id: 'tabari', title: 'Taberî', author: 'Taberî', language: 'ar', mezhep: null }
+      ]),
+      getTafsirsForAyah: vi.fn().mockResolvedValue([
+        { source_id: 'tabari', title: 'Taberî', author: 'Taberî', text: `${firstPage.repeat(250)}\n\n${secondPage}`, mezhep: null, language: 'ar' }
+      ]),
+      ...settingsStore({ 'tefsir:selected-sources': JSON.stringify(['tabari']) })
+    })
+    render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
+
+    expect(await screen.findByText(new RegExp(firstPage.trim()))).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('Okunacak tefsiri seç')).toHaveValue('tabari'))
+    expect(screen.getByText(/Sayfa 1 \/ 2/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Sonraki tefsir sayfası' }))
+    expect(await screen.findByText(secondPage)).toBeInTheDocument()
+    expect(screen.getByText(/Sayfa 2 \/ 2/)).toBeInTheDocument()
+  })
+
   it('persists the tafsir selection across ayahs via settings', async () => {
     const store = settingsStore()
     stubApi({
@@ -280,7 +302,7 @@ describe('TafsirCompare', () => {
     expect(await screen.findByText(/Hata:/)).toBeInTheDocument()
   })
 
-  it('disables every translate button while one translation is in flight', async () => {
+  it('disables the active reader translation button while a translation is in flight', async () => {
     let resolveStream: (() => void) | null = null
     const aiChatStream = vi.fn().mockImplementation(
       () =>
@@ -305,14 +327,13 @@ describe('TafsirCompare', () => {
     render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
     await screen.findByText('Taberî metni')
 
-    const buttons = screen.getAllByRole('button', { name: 'Türkçeye Çevir (yapay zekâ)' })
-    fireEvent.click(buttons[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Türkçeye Çevir (yapay zekâ)' }))
 
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Çevriliyor…' })).toHaveLength(1))
-    expect(screen.getByRole('button', { name: 'Türkçeye Çevir (yapay zekâ)' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Çevriliyor…' })).toBeDisabled()
 
     resolveStream?.()
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Türkçeye Çevir (yapay zekâ)' })).toHaveLength(2))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Türkçeye Çevir (yapay zekâ)' })).toBeEnabled())
   })
 
   it('clears any translation when the selected ayah changes', async () => {
