@@ -4,6 +4,7 @@ from common import open_db
 from import_quran_text import normalize_arabic
 
 BASE_URL = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions"
+TURKISH_SOURCE = "hadith-api Türkçe edisyonu (çevirmen bilgisi kaynakta belirtilmemiş)"
 
 # Kütüb-i Sitte (spec §2.3). "book" is the hadith-api's own book id;
 # "slug" is that book's Arabic-edition-with-diacritics file name; "tr_slug"
@@ -76,9 +77,14 @@ def import_book(conn, book: dict, edition: dict, tr_edition: dict | None = None)
             missing_tr += 1
         normalized = normalize_arabic(h["text"])
         conn.execute(
-            """INSERT INTO hadiths (book_id, hadith_number, section_number, text_ar, text_tr)
-               VALUES (?, ?, ?, ?, ?)""",
-            (book["book"], h["hadithnumber"], section_number, h["text"], text_tr),
+            """INSERT INTO hadiths
+                 (book_id, hadith_number, section_number, text_ar, text_tr, translation_source, translation_kind)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (
+                book["book"], h["hadithnumber"], section_number, h["text"], text_tr,
+                TURKISH_SOURCE if text_tr else None,
+                "source" if text_tr else None,
+            ),
         )
         conn.execute(
             "INSERT INTO hadiths_fts (book_id, hadith_number, text_normalized) VALUES (?, ?, ?)",

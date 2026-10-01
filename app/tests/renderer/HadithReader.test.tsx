@@ -35,7 +35,10 @@ describe('HadithReader', () => {
       getHadiths: vi
         .fn()
         .mockResolvedValue([
-          { book_id: 'bukhari', hadith_number: 1, section_number: 1, text_ar: 'حديث الأول', text_tr: 'İlk hadisin Türkçesi' }
+          {
+            book_id: 'bukhari', hadith_number: 1, section_number: 1, text_ar: 'حديث الأول',
+            text_tr: 'İlk hadisin Türkçesi', translation_source: 'Kontrollü Türkçe kaynak', translation_kind: 'source'
+          }
         ]),
       getHadithByNumber: vi.fn(),
       isBookmarked: vi.fn().mockResolvedValue(false),
@@ -45,6 +48,7 @@ describe('HadithReader', () => {
 
     expect(await screen.findByText('حديث الأول')).toBeInTheDocument()
     expect(screen.getByText('İlk hadisin Türkçesi')).toBeInTheDocument()
+    expect(screen.getByText('Kaynak: Kontrollü Türkçe kaynak')).toBeInTheDocument()
   })
 
   it('jumps directly to a hadith by number', async () => {
