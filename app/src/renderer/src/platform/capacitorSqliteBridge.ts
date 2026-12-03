@@ -35,6 +35,7 @@ import type {
 import { normalizeArabic } from '../../../main/db/arabicNormalize'
 import { registerMobileLibraryClient } from './libraryClient'
 import { createWebApiBase } from './webApiBridge'
+import pkg from '../../../../package.json'
 
 export interface NativeDbFileStatus {
   exists: boolean
@@ -213,7 +214,7 @@ function createAndroidNativeApi(): KutuphanemApi {
 
   return {
     ...base,
-    getAppVersion: async () => '0.1.13-android',
+    getAppVersion: async () => `${pkg.version}-android`,
     getDataDir: async () => {
       const st = await KutuphanemDb.getLibraryStatus()
       return st.libraryDir

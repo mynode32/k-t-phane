@@ -10,6 +10,7 @@ import type {
   RecentlyRead
 } from '../../../main/db/queries'
 import { registerMobileLibraryClient } from './libraryClient'
+import pkg from '../../../../package.json'
 
 const API_URL_KEY = 'kutuphanem:api-url'
 const API_TOKEN_KEY = 'kutuphanem:api-token'
@@ -290,7 +291,7 @@ export function createWebApiBase(): KutuphanemApi {
         return false
       }
     },
-    getAppVersion: async () => '0.1.13-pwa',
+    getAppVersion: async () => `${pkg.version}-pwa`,
     listSections: async () => {
       try {
         return await callRpc('listSections')
