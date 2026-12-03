@@ -473,7 +473,13 @@ export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): Reac
   useEffect(() => {
     window.api.listHadithBooks().then((b) => {
       setBooks(b)
-      if (b.length > 0) setBookId((current) => current ?? goTo?.bookId ?? b[0].id)
+      if (b.length > 0) {
+        const preferred =
+          b.find((book) => /bukhari|buhari|buhârî/i.test(`${book.id} ${book.title}`)) ??
+          b.find((book) => /muslim|müslim/i.test(`${book.id} ${book.title}`)) ??
+          b[0]
+        setBookId((current) => current ?? goTo?.bookId ?? preferred.id)
+      }
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -1411,12 +1417,16 @@ export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): Reac
     return m.status === memorizeFilter
   })
 
+  const totalHadithCount = books.reduce((sum, item) => sum + (item.total_hadiths ?? 0), 0)
+
   return (
     <div ref={readerRef} className="mx-auto max-w-7xl">
       <header className="mb-6 border-b border-stone-300 pb-5">
         <p className="text-xs font-semibold tracking-widest text-rubric-700">HADİS KÜTÜPHANESİ</p>
         <h1 className="mt-1 text-2xl font-semibold text-stone-900">Kütüb-i Sitte, Riyâzü's-Sâlihîn ve Kırk Hadis</h1>
-        <p className="mt-2 text-sm text-stone-600">63 bini aşkın sahih hadis mecmuası, İmam Nevevî'nin 42 Hadisi, Riyâzü's-Sâlihîn ve kelime kelime hadis tahlili.</p>
+        <p className="mt-2 text-sm text-stone-600">
+          {totalHadithCount > 0 ? `${totalHadithCount.toLocaleString('tr-TR')} hadis` : 'Kütüb-i Sitte hadis mecmuası'}, İmam Nevevî'nin 42 Hadisi, Riyâzü's-Sâlihîn ve kelime kelime hadis tahlili.
+        </p>
       </header>
 
       {/* Main Mode Tabs - Symmetrical 2-col grid on mobile, sleek pill row on desktop */}

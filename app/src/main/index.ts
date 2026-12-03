@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } from 'electron'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { is } from '@electron-toolkit/utils'
 import { closeDatabases, getDataDir, openDatabases, setDataDir } from './db/connection'
@@ -150,6 +150,41 @@ app.whenReady().then(() => {
     )
     app.quit()
     return
+  }
+
+  // Silent automatic daily backup of user.db (retains last 7 daily copies in <dataDir>/backups/)
+  try {
+    const dataDir = getDataDir()
+    const userDbPath = join(dataDir, 'user.db')
+    if (existsSync(userDbPath)) {
+      const backupDir = join(dataDir, 'backups')
+      mkdirSync(backupDir, { recursive: true })
+      const today = new Date().toISOString().slice(0, 10)
+      const dailyTarget = join(backupDir, `user-${today}.db`)
+      if (!existsSync(dailyTarget)) {
+        try {
+          dbs.user.pragma('wal_checkpoint(TRUNCATE)')
+        } catch {
+          // ignore checkpoint failure
+        }
+        copyFileSync(userDbPath, dailyTarget)
+        const backups = readdirSync(backupDir)
+          .filter((f) => /^user-\d{4}-\d{2}-\d{2}\.db$/.test(f))
+          .sort()
+        while (backups.length > 7) {
+          const oldest = backups.shift()
+          if (oldest) {
+            try {
+              unlinkSync(join(backupDir, oldest))
+            } catch {
+              // ignore cleanup errors
+            }
+          }
+        }
+      }
+    }
+  } catch {
+    // never block app startup on automatic backup
   }
 
   ipcMain.handle('quran:list-surahs', () => listSurahs(dbs))

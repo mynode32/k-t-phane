@@ -47,7 +47,7 @@ export function getApiBaseUrl(): string {
   if (envUrl) return envUrl.replace(/\/+$/, '')
   if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
     const port = window.location.port
-    if (port === '3847' || port === '3891') {
+    if (port === '3847' || port === '3891' || port === '8765' || port === '8787') {
       return window.location.origin
     }
   }
@@ -161,7 +161,9 @@ async function callRpc<T>(method: string, args: unknown[] = []): Promise<T> {
 
   const base = getApiBaseUrl()
   if (!base) {
-    throw new Error('KÜTÜPHANE_SUNUCU_YOK')
+    throw new Error(
+      'Kütüphane sunucusu bağlı değil. Çevrimdışı kullanım için Masaüstü (.exe) veya Android (.apk) uygulamasını kurabilir, ya da Ayarlar bölümünden sunucu adresini girebilirsiniz.'
+    )
   }
 
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }

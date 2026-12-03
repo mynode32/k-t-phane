@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GlobalSearchResults, GlobalSearchTotals } from '../../../main/db/queries'
 import { Highlighted } from './Highlighted'
+import { stripEditionArtifacts } from '../editionText'
 
 interface GlobalSearchProps {
   initialQuery?: string
@@ -202,7 +203,7 @@ export function GlobalSearch({
                         {t.source_title} — {t.surah}:{t.ayah}
                       </p>
                       <p dir="rtl" className="max-w-prose text-right font-arabic text-stone-800">
-                        <Highlighted text={t.text} query={activeQuery} />
+                        <Highlighted text={stripEditionArtifacts(t.text)} query={activeQuery} />
                       </p>
                     </div>
                     <button

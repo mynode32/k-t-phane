@@ -102,14 +102,24 @@ function parseIdSet(raw: string | null): Set<string> {
   }
 }
 
+export function parseTafsirBakRedirect(text: string): number | null {
+  const trimmed = text.trim()
+  if (!trimmed || trimmed.length > 180) return null
+  const match = trimmed.match(/\bbak\s*:\s*(\d{1,3})\b/i)
+  if (!match) return null
+  const targetAyah = Number(match[1])
+  return Number.isFinite(targetAyah) && targetAyah > 0 ? targetAyah : null
+}
+
 function buildStructuredSummaryPrompt(selected: { surah: number; ayah: number }, ayahText: string | undefined, tafsirs: TafsirEntry[], meals: MealEntry[]): string {
   const ayahSection = `AYAH ARABIC: ${ayahText ?? '(Arabic text unavailable; do not invent it)'}\n\n`
   let remainingChars = AI_TOTAL_CHAR_LIMIT
   const sources = tafsirs.map((t, index) => {
     if (remainingChars <= 0) return `SOURCE ${index + 1}: ${t.title} [text omitted to keep this request within the size limit]`
+    const cleaned = stripEditionArtifacts(t.text)
     const allowance = Math.min(AI_SOURCE_CHAR_LIMIT, remainingChars)
-    const clipped = t.text.length > allowance
-    const text = clipped ? `${t.text.slice(0, allowance)}\n[Remaining source text omitted from this AI request.]` : t.text
+    const clipped = cleaned.length > allowance
+    const text = clipped ? `${cleaned.slice(0, allowance)}\n[Remaining source text omitted from this AI request.]` : cleaned
     remainingChars -= text.length
     return `SOURCE ${index + 1}: ${t.title}${t.author ? ` (${t.author})` : ''} [${t.language}]\n${text}`
   })
@@ -571,6 +581,44 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
     return () => { active = false }
   }, [selected?.surah, selected?.ayah, selectedTafsirKey, loadedDataKey, currentDataKey, readingMode, Boolean(query.trim()), tafsirs])
 
+  // Auto-resolve Turkish tafsir cross-references like "76 Âyetin tefsiri için bak:77"
+  useEffect(() => {
+    if (!selected || !tafsirs || loadedDataKey !== currentDataKey) return
+    const pending = tafsirs
+      .map((entry) => ({ entry, targetAyah: parseTafsirBakRedirect(entry.text) }))
+      .filter((item): item is { entry: TafsirEntry; targetAyah: number } =>
+        item.targetAyah !== null && item.targetAyah !== selected.ayah
+      )
+    if (pending.length === 0) return
+    let active = true
+    Promise.all(
+      pending.map(async ({ entry, targetAyah }) => {
+        try {
+          const resolved = await window.api.getTafsirsForAyah(selected.surah, targetAyah, [entry.source_id])
+          const target = resolved.find((r) => r.source_id === entry.source_id && r.text && !parseTafsirBakRedirect(r.text))
+          if (!target) return null
+          return {
+            sourceId: entry.source_id,
+            text: `[Bu âyetin tefsiri aynı sûrenin ${targetAyah}. âyetiyle birlikte yapılmıştır — ${selected.surah}:${targetAyah} tefsiri otomatik getirildi]\n\n${target.text}`
+          }
+        } catch {
+          return null
+        }
+      })
+    ).then((updates) => {
+      if (!active) return
+      const byId = new Map(updates.filter((u): u is { sourceId: string; text: string } => u !== null).map((u) => [u.sourceId, u.text]))
+      if (byId.size === 0) return
+      setTafsirs((current) =>
+        current?.map((item) => {
+          const replacement = byId.get(item.source_id)
+          return replacement ? { ...item, text: replacement } : item
+        }) ?? null
+      )
+    })
+    return () => { active = false }
+  }, [selected?.surah, selected?.ayah, loadedDataKey, currentDataKey, tafsirs])
+
   function summarizeSelected(): void {
     if (!selected || !onSummarize) return
     onSummarize(buildStructuredSummaryPrompt(selected, ayahText, filteredVisible, visibleMeals))
@@ -686,7 +734,7 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
             </details>
           </div>
 
-          {/* Reading Mode & View Layout Switchers */}
+          {/* Reading Mode & Collapsible Filters */}
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
@@ -695,48 +743,6 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
             >
               {readingMode === 'reader' ? 'Karşılaştırma görünümü' : 'Bolum bolum oku'}
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setReadingMode('compare')
-                setDiffMode((v) => !v)
-              }}
-              className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold shadow-2xs transition ${
-                diffMode
-                  ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                  : 'border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-100'
-              }`}
-              title="Benzer rivayet ve tekrar paragrafları katlayıp sadece yeni bilgileri öne çıkarır"
-            >
-              {diffMode ? 'Tekrarsız Fark: Açık' : 'Tekrarsız Fark Modu'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setLayout((value) => (value === 'stack' ? 'columns' : 'stack'))}
-              className="rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-2.5 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-2xs transition"
-            >
-              {layout === 'stack' ? 'İki sütun' : 'Alt alta'}
-            </button>
-            {layout === 'columns' ? (
-              <label className="flex items-center gap-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-2.5 py-1.5 text-xs font-medium text-stone-700 dark:text-stone-300 shadow-2xs">
-                <input
-                  type="checkbox"
-                  checked={syncColumns}
-                  onChange={(e) => setSyncColumns(e.target.checked)}
-                  className="accent-rubric-600"
-                />
-                Bölümleri birlikte çevir
-              </label>
-            ) : null}
-            <label className="flex items-center gap-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-2.5 py-1.5 text-xs font-medium text-stone-700 dark:text-stone-300 shadow-2xs">
-              <input
-                type="checkbox"
-                checked={hideEditionMarks}
-                onChange={toggleEditionMarks}
-                className="accent-rubric-600"
-              />
-              Edisyon işaretlerini gizle
-            </label>
           </div>
         </div>
 
@@ -752,39 +758,93 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
           </div>
         ) : null}
 
-        {/* Search & Fine Filters Row */}
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-stone-200/60 dark:border-stone-800">
-          <div className="flex-1 min-w-48">
-            <input
-              aria-label="Tefsirlerde filtrele"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Seçili tefsir metinlerinde ara…"
-              className="w-full rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-3 py-1.5 text-xs text-stone-800 dark:text-stone-200 placeholder-stone-400 shadow-2xs focus:outline-none focus:ring-1 focus:ring-stone-400"
-            />
+        {/* Collapsible Advanced Filters & View Options */}
+        <details className="pt-2 border-t border-stone-200/60 dark:border-stone-800">
+          <summary className="cursor-pointer list-none inline-flex items-center gap-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-3 py-1 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 shadow-2xs transition">
+            <span>Filtreler ▾</span>
+            {(diffMode || layout === 'columns' || languageFilter !== 'all' || schoolFilter !== 'all' || query.trim() !== '') ? (
+              <span className="rounded-full bg-rubric-600 px-1.5 py-0.2 text-[10px] font-bold text-white">Aktif</span>
+            ) : null}
+          </summary>
+          <div className="mt-2.5 space-y-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setReadingMode('compare')
+                  setDiffMode((v) => !v)
+                }}
+                className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold shadow-2xs transition ${
+                  diffMode
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                    : 'border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-100'
+                }`}
+                title="Benzer rivayet ve tekrar paragrafları katlayıp sadece yeni bilgileri öne çıkarır"
+              >
+                {diffMode ? 'Tekrarsız Fark: Açık' : 'Tekrarsız Fark Modu'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setLayout((value) => (value === 'stack' ? 'columns' : 'stack'))}
+                className="rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-2.5 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-2xs transition"
+              >
+                {layout === 'stack' ? 'İki sütun' : 'Alt alta'}
+              </button>
+              {layout === 'columns' ? (
+                <label className="flex items-center gap-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-2.5 py-1.5 text-xs font-medium text-stone-700 dark:text-stone-300 shadow-2xs">
+                  <input
+                    type="checkbox"
+                    checked={syncColumns}
+                    onChange={(e) => setSyncColumns(e.target.checked)}
+                    className="accent-rubric-600"
+                  />
+                  Bölümleri birlikte çevir
+                </label>
+              ) : null}
+              <label className="flex items-center gap-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-2.5 py-1.5 text-xs font-medium text-stone-700 dark:text-stone-300 shadow-2xs">
+                <input
+                  type="checkbox"
+                  checked={hideEditionMarks}
+                  onChange={toggleEditionMarks}
+                  className="accent-rubric-600"
+                />
+                Edisyon işaretlerini gizle
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex-1 min-w-48">
+                <input
+                  aria-label="Tefsirlerde filtrele"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Seçili tefsir metinlerinde ara…"
+                  className="w-full rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-3 py-1.5 text-xs text-stone-800 dark:text-stone-200 placeholder-stone-400 shadow-2xs focus:outline-none focus:ring-1 focus:ring-stone-400"
+                />
+              </div>
+              <select
+                aria-label="Tefsir dili filtresi"
+                value={languageFilter}
+                onChange={(e) => setLanguageFilter(e.target.value as 'all' | 'ar' | 'tr')}
+                className="rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-2.5 py-1.5 text-xs font-medium text-stone-700 dark:text-stone-300 shadow-2xs"
+              >
+                <option value="all">Tüm diller</option>
+                <option value="ar">Arapça</option>
+                <option value="tr">Türkçe</option>
+              </select>
+              {schools.length > 0 ? (
+                <select
+                  aria-label="Tefsir ekolü filtresi"
+                  value={schoolFilter}
+                  onChange={(e) => setSchoolFilter(e.target.value)}
+                  className="rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-2.5 py-1.5 text-xs font-medium text-stone-700 dark:text-stone-300 shadow-2xs"
+                >
+                  <option value="all">Tüm ekoller</option>
+                  {schools.map((school) => <option key={school} value={school}>{school}</option>)}
+                </select>
+              ) : null}
+            </div>
           </div>
-          <select
-            aria-label="Tefsir dili filtresi"
-            value={languageFilter}
-            onChange={(e) => setLanguageFilter(e.target.value as 'all' | 'ar' | 'tr')}
-            className="rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-2.5 py-1.5 text-xs font-medium text-stone-700 dark:text-stone-300 shadow-2xs"
-          >
-            <option value="all">Tüm diller</option>
-            <option value="ar">Arapça</option>
-            <option value="tr">Türkçe</option>
-          </select>
-          {schools.length > 0 ? (
-            <select
-              aria-label="Tefsir ekolü filtresi"
-              value={schoolFilter}
-              onChange={(e) => setSchoolFilter(e.target.value)}
-              className="rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-2.5 py-1.5 text-xs font-medium text-stone-700 dark:text-stone-300 shadow-2xs"
-            >
-              <option value="all">Tüm ekoller</option>
-              {schools.map((school) => <option key={school} value={school}>{school}</option>)}
-            </select>
-          ) : null}
-        </div>
+        </details>
       </div>
       <MealComparison meals={visibleMeals} />
       {onSummarize && filteredVisible.length > 0 ? (
