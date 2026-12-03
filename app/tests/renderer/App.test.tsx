@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../src/renderer/src/App'
 
@@ -39,8 +39,9 @@ describe('App', () => {
       listChatHistory: vi.fn().mockResolvedValue([])
     })
     render(<App />)
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'))
+    fireEvent.click(screen.getByRole('button', { name: 'Aa' }))
     expect(await screen.findByRole('button', { name: 'Koyu', pressed: true })).toBeInTheDocument()
-    expect(document.documentElement.dataset.theme).toBe('dark')
   })
 
   it('switches and persists the theme when a theme button is clicked', async () => {
@@ -59,6 +60,7 @@ describe('App', () => {
     })
     render(<App />)
 
+    fireEvent.click(screen.getByRole('button', { name: 'Aa' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Sepya' }))
 
     expect(setSetting).toHaveBeenCalledWith('theme', 'sepia')
@@ -67,7 +69,30 @@ describe('App', () => {
 
   it('shows the app title', () => {
     render(<App />)
-    expect(screen.getByText('Kütüphanem')).toBeInTheDocument()
+    expect(screen.getAllByText('Kütüphanem').length).toBeGreaterThan(0)
+  })
+
+  it('toggles focus mode and persists the choice', async () => {
+    const setSetting = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('api', {
+      listSurahs: vi.fn().mockResolvedValue([]),
+      getAyahs: vi.fn().mockResolvedValue([]),
+      getReadingProgress: vi.fn().mockResolvedValue(null),
+      setReadingProgress: vi.fn().mockResolvedValue(undefined),
+      isLibraryEmpty: vi.fn().mockResolvedValue(false),
+      getDataDir: vi.fn().mockResolvedValue('C:\\data'),
+      getSetting: vi.fn().mockResolvedValue(null),
+      setSetting,
+      listAiModels: vi.fn().mockResolvedValue([]),
+      listChatHistory: vi.fn().mockResolvedValue([])
+    })
+    render(<App />)
+
+    const toggleBtn = await screen.findByRole('button', { name: /Odak/ })
+    fireEvent.click(toggleBtn)
+
+    expect(setSetting).toHaveBeenCalledWith('reading_distraction_free', 'true')
+    expect(await screen.findByRole('button', { name: /Odak Açık/ })).toBeInTheDocument()
   })
 
   it('shows the empty-library notice with the real data directory when the library has no data', async () => {

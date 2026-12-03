@@ -16,7 +16,16 @@ export function runMigrations(db: Database.Database, migrationsDir: string): str
     if (applied.has(file)) continue
     const sql = readFileSync(join(migrationsDir, file), 'utf-8')
     const runOne = db.transaction(() => {
-      db.exec(sql)
+      try {
+        db.exec(sql)
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err)
+        if (msg.includes('duplicate column name') || msg.includes('already exists')) {
+          // Column or table was already created in earlier seed/script; safe to continue.
+        } else {
+          throw err
+        }
+      }
       db.prepare('INSERT INTO _migrations (filename, applied_at) VALUES (?, ?)').run(
         file,
         new Date().toISOString()

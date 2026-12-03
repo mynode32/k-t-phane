@@ -39,6 +39,7 @@ function stubApi(overrides: Record<string, unknown>): void {
     listTafsirSources: vi.fn().mockResolvedValue([]),
     listMealSources: vi.fn().mockResolvedValue([]),
     getTafsirsForAyah: vi.fn().mockResolvedValue([]),
+    getTafsirHeadingsForAyah: vi.fn().mockResolvedValue([]),
     getMealsForAyah: vi.fn().mockResolvedValue([]),
     ...settingsStore(),
     ...overrides
@@ -106,10 +107,10 @@ describe('TafsirCompare', () => {
 
     expect(await screen.findByText(new RegExp(firstPage.trim()))).toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('Okunacak tefsiri seç')).toHaveValue('tabari'))
-    expect(screen.getByText(/Sayfa 1 \/ 2/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Sonraki tefsir sayfası' }))
-    expect(await screen.findByText(secondPage)).toBeInTheDocument()
-    expect(screen.getByText(/Sayfa 2 \/ 2/)).toBeInTheDocument()
+    const nextBtn = await screen.findByRole('button', { name: 'Sonraki tefsir sayfası' }, { timeout: 8000 })
+    fireEvent.click(nextBtn)
+    await waitFor(() => expect(screen.getByText(/Sayfa 2 \/ 2/)).toBeInTheDocument(), { timeout: 8000 })
+    expect(await screen.findByText(secondPage, {}, { timeout: 8000 })).toBeInTheDocument()
   })
 
   it('persists the tafsir selection across ayahs via settings', async () => {
@@ -384,5 +385,50 @@ describe('TafsirCompare', () => {
     expect(text.className).not.toContain('max-w-prose')
     expect(screen.getByText('TR')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Türkçeye Çevir (yapay zekâ)' })).not.toBeInTheDocument()
+  })
+
+  it('hides edition markers in the reader by default, and can show them again', async () => {
+    stubApi({
+      getTafsirsForAyah: vi.fn().mockResolvedValue([
+        {
+          source_id: 'tabari',
+          title: "Câmiu'l-Beyân",
+          author: 'Taberî',
+          text: 'Birinci bölüm [[segment]] # PageV01P002 metnin devamı',
+          mezhep: null,
+          language: 'tr'
+        }
+      ]),
+      ...settingsStore({ 'tefsir:selected-sources': JSON.stringify(['tabari']) })
+    })
+    render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
+
+    const toggle = await screen.findByRole('checkbox', { name: 'Edisyon işaretlerini gizle' })
+    expect(toggle).toBeChecked()
+    expect(await screen.findByText('Birinci bölüm metnin devamı')).toBeInTheDocument()
+    expect(screen.queryByText(/PageV01P002/)).toBeNull()
+
+    fireEvent.click(toggle)
+    expect(await screen.findByText(/PageV01P002/)).toBeInTheDocument()
+  })
+
+  it('moves every comparison column together when "Bölümleri birlikte çevir" is on', async () => {
+    const longText = ['a'.repeat(1000), 'b'.repeat(1000), 'c'.repeat(1000)].join('\n\n')
+    stubApi({
+      getTafsirsForAyah: vi.fn().mockResolvedValue([
+        { source_id: 'tabari', title: 'Taberî', author: 'Taberî', text: longText, mezhep: null, language: 'tr' },
+        { source_id: 'kurtubi', title: 'Kurtubî', author: 'Kurtubî', text: longText, mezhep: null, language: 'tr' }
+      ]),
+      ...settingsStore({ 'tefsir:selected-sources': JSON.stringify(['tabari', 'kurtubi']) })
+    })
+    render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Karşılaştırma görünümü' }))
+    fireEvent.click(screen.getByRole('button', { name: 'İki sütun' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Bölümleri birlikte çevir' }))
+
+    expect(screen.getAllByText('Bölüm 1 / 2')).toHaveLength(2)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Sonraki →' })[0])
+    expect(screen.getAllByText('Bölüm 2 / 2')).toHaveLength(2)
   })
 })

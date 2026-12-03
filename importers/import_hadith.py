@@ -4,6 +4,7 @@ from common import open_db
 from import_quran_text import normalize_arabic
 
 BASE_URL = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions"
+INFO_URL = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/info.min.json"
 TURKISH_SOURCE = "hadith-api Türkçe edisyonu (çevirmen bilgisi kaynakta belirtilmemiş)"
 
 # Kütüb-i Sitte (spec §2.3). "book" is the hadith-api's own book id;
@@ -42,7 +43,7 @@ def section_for_hadith(section_details: dict, hadith_number: int) -> int:
     return 0
 
 
-def import_book(conn, book: dict, edition: dict, tr_edition: dict | None = None) -> tuple[int, int]:
+def import_book(conn, book: dict, edition: dict, tr_edition: dict | None = None, info_book: dict | None = None) -> tuple[int, int]:
     """Returns (imported_count, missing_turkish_count). tr_edition's own
     hadith numbering is looked up per Arabic hadith by hadithnumber rather
     than assumed to line up positionally -- a hadith missing from the
@@ -69,37 +70,64 @@ def import_book(conn, book: dict, edition: dict, tr_edition: dict | None = None)
 
     conn.execute("DELETE FROM hadiths WHERE book_id = ?", (book["book"],))
     conn.execute("DELETE FROM hadiths_fts WHERE book_id = ?", (book["book"],))
+    conn.execute("DELETE FROM hadiths_tr_fts WHERE book_id = ?", (book["book"],))
+    conn.execute("DELETE FROM hadith_grades WHERE book_id = ?", (book["book"],))
     missing_tr = 0
+    info_by_number = {h["hadithnumber"]: h for h in (info_book or {}).get("hadiths", [])}
+    source_url = f"{BASE_URL}/{book['slug']}.json"
+    conn.execute(
+        """UPDATE hadith_books SET source_url = ?, source_name = ?, edition_label = ?, license_note = ?
+           WHERE id = ?""",
+        (source_url, "fawazahmed0/hadith-api", "Arabic edition; source numbering", "Repository is marked Unlicense; translator and underlying-edition terms may differ.", book["book"]),
+    )
     for h in hadiths:
         section_number = section_for_hadith(meta["section_details"], h["hadithnumber"])
         text_tr = tr_by_number.get(h["hadithnumber"])
         if tr_edition is not None and text_tr is None:
             missing_tr += 1
         normalized = normalize_arabic(h["text"])
+        details = info_by_number.get(h["hadithnumber"], {})
+        reference = details.get("reference") or {}
         conn.execute(
             """INSERT INTO hadiths
-                 (book_id, hadith_number, section_number, text_ar, text_tr, translation_source, translation_kind)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                 (book_id, hadith_number, section_number, text_ar, text_tr, translation_source, translation_kind,
+                  reference_book, reference_hadith)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 book["book"], h["hadithnumber"], section_number, h["text"], text_tr,
                 TURKISH_SOURCE if text_tr else None,
                 "source" if text_tr else None,
+                reference.get("book"), reference.get("hadith"),
             ),
         )
         conn.execute(
             "INSERT INTO hadiths_fts (book_id, hadith_number, text_normalized) VALUES (?, ?, ?)",
             (book["book"], h["hadithnumber"], normalized),
         )
+        if text_tr:
+            conn.execute(
+                "INSERT INTO hadiths_tr_fts (book_id, hadith_number, text_tr) VALUES (?, ?, ?)",
+                (book["book"], h["hadithnumber"], text_tr),
+            )
+        for grade in details.get("grades", []):
+            if grade.get("name") and grade.get("grade"):
+                conn.execute(
+                    "INSERT OR IGNORE INTO hadith_grades (book_id, hadith_number, grader, grade, source_url) VALUES (?, ?, ?, ?, ?)",
+                    (book["book"], h["hadithnumber"], grade["name"], grade["grade"], "https://github.com/fawazahmed0/hadith-api"),
+                )
     conn.commit()
     return len(hadiths), missing_tr
 
 
 def main() -> None:
     conn = open_db("hadis")
+    info_response = requests.get(INFO_URL, timeout=120)
+    info_response.raise_for_status()
+    info = info_response.json()
     for book in BOOKS:
         edition = fetch_edition(book["slug"])
         tr_edition = fetch_edition(book["tr_slug"]) if book.get("tr_slug") else None
-        count, missing_tr = import_book(conn, book, edition, tr_edition)
+        count, missing_tr = import_book(conn, book, edition, tr_edition, info.get(book["book"]))
         summary = f"{book['book']}: {count} hadis içe aktarıldı"
         if tr_edition is not None:
             summary += f", {count - missing_tr} Türkçe çeviriyle"

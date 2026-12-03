@@ -2,8 +2,16 @@ import type { ChatMessage } from './ollama'
 
 interface CloudChatResponse {
   choices?: Array<{
-    delta?: { content?: string }
-    message?: { content?: string }
+    delta?: {
+      content?: string
+      reasoning?: string
+      reasoning_content?: string
+    }
+    message?: {
+      content?: string
+      reasoning?: string
+      reasoning_content?: string
+    }
   }>
 }
 
@@ -14,18 +22,34 @@ function authHeaders(apiKey: string): Record<string, string> {
   }
 }
 
-function consumeSseLine(line: string, onChunk: (delta: string) => void, state: { full: string }): boolean {
+function consumeSseLine(
+  line: string,
+  onChunk: (delta: string) => void,
+  state: { full: string; reasoning: string },
+  onThinking?: (delta: string) => void
+): boolean {
   const trimmed = line.trim()
   if (!trimmed || trimmed.startsWith(':')) return false
   if (!trimmed.startsWith('data:')) return false
   const data = trimmed.slice('data:'.length).trim()
   if (data === '[DONE]') return true
 
-  const parsed = JSON.parse(data) as CloudChatResponse
-  const delta = parsed.choices?.[0]?.delta?.content ?? ''
-  if (delta) {
-    state.full += delta
-    onChunk(delta)
+  try {
+    const parsed = JSON.parse(data) as CloudChatResponse
+    const choice = parsed.choices?.[0]
+    const delta = choice?.delta?.content ?? choice?.message?.content ?? ''
+    const reasoning = choice?.delta?.reasoning ?? choice?.delta?.reasoning_content ?? choice?.message?.reasoning ?? ''
+
+    if (reasoning) {
+      state.reasoning += reasoning
+      onThinking?.(reasoning)
+    }
+    if (delta) {
+      state.full += delta
+      onChunk(delta)
+    }
+  } catch {
+    // Malformed JSON SSE chunk
   }
   return false
 }
@@ -35,19 +59,34 @@ export async function cloudChatStream(
   apiKey: string,
   model: string,
   messages: ChatMessage[],
-  onChunk: (delta: string) => void
+  onChunk: (delta: string) => void,
+  signal?: AbortSignal,
+  onThinking?: (delta: string) => void
 ): Promise<string> {
-  const res = await fetch(baseUrl, {
+  let endpoint = baseUrl.trim().replace(/\/+$/, '')
+  if (endpoint.endsWith('/v1')) {
+    endpoint = `${endpoint}/chat/completions`
+  }
+  const res = await fetch(endpoint, {
     method: 'POST',
-    headers: authHeaders(apiKey),
-    body: JSON.stringify({ model, messages, stream: true })
+    headers: authHeaders(apiKey.trim()),
+    body: JSON.stringify({ model: model.trim() || 'auto', messages, stream: true }),
+    ...(signal ? { signal } : {})
   })
-  if (!res.ok) throw new Error(`Evren sohbet isteği başarısız (HTTP ${res.status})`)
+  if (!res.ok) {
+    let detail = ''
+    try {
+      detail = (await res.text()).trim().slice(0, 220)
+    } catch {
+      // ignore
+    }
+    throw new Error(`Evren API hatası (HTTP ${res.status})${detail ? `: ${detail}` : ''}`)
+  }
   if (!res.body) throw new Error('Evren akış yanıtı alınamadı')
 
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
-  const state = { full: '' }
+  const state = { full: '', reasoning: '' }
   let buffer = ''
   let done = false
 
@@ -55,19 +94,33 @@ export async function cloudChatStream(
     const lines = buffer.split(/\r?\n/)
     buffer = lines.pop() ?? ''
     for (const line of lines) {
-      if (consumeSseLine(line, onChunk, state)) done = true
+      if (consumeSseLine(line, onChunk, state, onThinking)) done = true
     }
   }
 
-  while (!done) {
-    const { done: streamDone, value } = await reader.read()
-    if (streamDone) break
-    buffer += decoder.decode(value, { stream: true })
-    consumeBuffer()
-  }
-  buffer += decoder.decode()
-  if (!done && buffer.trim()) {
-    for (const line of buffer.split(/\r?\n/)) consumeSseLine(line, onChunk, state)
+  try {
+    while (!done) {
+      if (signal?.aborted) break
+      const { done: streamDone, value } = await reader.read()
+      if (streamDone) break
+      buffer += decoder.decode(value, { stream: true })
+      consumeBuffer()
+    }
+    if (!signal?.aborted) {
+      buffer += decoder.decode()
+      if (!done && buffer.trim()) {
+        for (const line of buffer.split(/\r?\n/)) consumeSseLine(line, onChunk, state, onThinking)
+      }
+    }
+  } finally {
+    if (signal?.aborted) {
+      try {
+        await reader.cancel()
+      } catch {
+        // ignore
+      }
+    }
   }
   return state.full
 }
+

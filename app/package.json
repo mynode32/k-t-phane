@@ -1,32 +1,90 @@
 {
   "name": "kutuphanem",
-  "version": "0.1.0",
+  "version": "0.1.17",
   "private": true,
   "type": "module",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
+    "build:web": "node ../scripts/build_web_with_ota.mjs",
+    "release:ota": "node ../scripts/release_ota.mjs",
+    "publish:github": "node ../scripts/publish_github_release.mjs",
+    "build:server": "vite build --config vite.server.config.ts",
+    "start:server": "node out/server/index.mjs",
     "build:win": "electron-vite build && electron-builder --win",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "verify": "npm run typecheck && npm run test && npm run build"
   },
   "build": {
     "appId": "com.kutuphanem.app",
     "productName": "Kütüphanem",
+    "executableName": "Kutuphanem",
     "npmRebuild": false,
-    "directories": { "output": "dist" },
-    "files": ["out/**/*", "node_modules/**/*", "package.json"],
-    "extraResources": [{ "from": "migrations", "to": "migrations" }],
-    "win": { "icon": "resources/icon.png", "target": "nsis" }
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "out/**/*",
+      "node_modules/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../sections.yaml",
+        "to": "sections.yaml"
+      },
+      {
+        "from": "migrations",
+        "to": "migrations"
+      },
+      {
+        "from": "resources/dictionary_seed.sqlite",
+        "to": "dictionary_seed.sqlite"
+      },
+      {
+        "from": "resources/hadeethenc.sqlite",
+        "to": "hadeethenc.sqlite"
+      },
+      {
+        "from": "resources/full_arabic_sharh.sqlite",
+        "to": "full_arabic_sharh.sqlite"
+      }
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "mynode32",
+        "repo": "k-t-phane"
+      }
+    ],
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Kütüphanem",
+      "artifactName": "kutuphanem-setup-${version}.${ext}",
+      "include": "build/installer.nsh"
+    },
+    "win": {
+      "icon": "resources/icon.png",
+      "target": "nsis"
+    }
   },
   "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
     "@electron-toolkit/utils": "^4.0.0",
     "better-sqlite3": "^13.0.3",
+    "electron-updater": "^6.8.11",
     "js-yaml": "^5.4.2",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "@tailwindcss/vite": "^4.3.3",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",

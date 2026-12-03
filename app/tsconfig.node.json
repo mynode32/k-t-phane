@@ -11,5 +11,6 @@
     "resolveJsonModule": true,
     "noEmit": true
   },
-  "include": ["electron.vite.config.ts", "src/main/**/*", "src/preload/**/*", "tests/**/*"]
+  "include": ["electron.vite.config.ts", "src/main/**/*", "src/preload/**/*", "tests/**/*"],
+  "exclude": ["tests/renderer/**/*"]
 }

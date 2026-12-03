@@ -138,6 +138,7 @@ def import_book(conn, entries: list[dict]) -> tuple[int, list[int]]:
     INSERT OR REPLACE."""
     conn.execute("DELETE FROM hadiths WHERE book_id = ?", (BOOK_ID,))
     conn.execute("DELETE FROM hadiths_fts WHERE book_id = ?", (BOOK_ID,))
+    conn.execute("DELETE FROM hadiths_tr_fts WHERE book_id = ?", (BOOK_ID,))
     conn.execute("DELETE FROM hadith_sections WHERE book_id = ?", (BOOK_ID,))
 
     seen_numbers: set[int] = set()
@@ -171,6 +172,11 @@ def import_book(conn, entries: list[dict]) -> tuple[int, list[int]]:
         """INSERT OR REPLACE INTO hadith_books (id, title, author, death_year_hijri, total_hadiths)
            VALUES (?, ?, ?, ?, ?)""",
         (BOOK_ID, BOOK_TITLE, BOOK_AUTHOR, BOOK_DEATH_YEAR_HIJRI, imported),
+    )
+    conn.execute(
+        """UPDATE hadith_books SET source_url = ?, source_name = ?, edition_label = ?, license_note = ?
+           WHERE id = ?""",
+        (SOURCE_URL, "OpenITI / Shamela0025794", "Şuayb el-Arnaût / Âdil Mürşid neşri", "Dijitalleştirme için açık yeniden dağıtım lisansı doğrulanmadı.", BOOK_ID),
     )
     conn.commit()
     return imported, duplicate_numbers

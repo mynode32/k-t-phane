@@ -16,7 +16,14 @@ beforeEach(() => {
     getReadingProgress: vi.fn().mockResolvedValue(null),
     setReadingProgress: vi.fn().mockResolvedValue(undefined),
     searchAyahs: vi.fn().mockResolvedValue([]),
-    getWordInfo: vi.fn().mockResolvedValue({ segments: [], gloss_en: null, transliteration: null, meaning_tr: null })
+    listQuranNavigation: vi.fn().mockResolvedValue({ pages: [], juzs: [], hizbs: [] }),
+    getWordInfo: vi.fn().mockResolvedValue({ segments: [], gloss_en: null, transliteration: null, meaning_tr: null }),
+    listAllAsbabAlNuzul: vi.fn().mockResolvedValue([]),
+    listAllAyahHadithLinks: vi.fn().mockResolvedValue([]),
+    getHatimTracker: vi.fn().mockResolvedValue(
+      Array.from({ length: 30 }, (_, i) => ({ juz_number: i + 1, is_completed: i < 2, completed_at: null }))
+    ),
+    setHatimJuz: vi.fn().mockResolvedValue(undefined)
   })
 })
 
@@ -26,6 +33,16 @@ describe('QuranReader', () => {
     expect(await screen.findByText('بِسْمِ')).toBeInTheDocument()
     expect(screen.getByText('اللَّهِ')).toBeInTheDocument()
     expect(screen.getByText('الرَّحْمَٰنِ')).toBeInTheDocument()
+  })
+
+  it('shows the hatim (juz) tracker and marks a juz as read from the reader', async () => {
+    render(<QuranReader selected={null} onAyahSelect={() => {}} />)
+    await screen.findByText('بِسْمِ')
+
+    expect(await screen.findByText('(2/30 cüz)')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '3. cüz okunmadı' }))
+    expect(window.api.setHatimJuz).toHaveBeenCalledWith(3, true)
   })
 
   it('calls onAyahSelect when a word in an ayah is clicked', async () => {
@@ -192,5 +209,68 @@ describe('QuranReader', () => {
 
     fireEvent.click(screen.getByText('الٓمٓ'))
     expect(onAyahSelect).toHaveBeenCalledWith(2, 1)
+  })
+
+  it('switches to Esbab-i Nuzul browser tab and loads entries', async () => {
+    const listAllAsbabAlNuzul = vi.fn().mockResolvedValue([
+      {
+        id: 1,
+        surah: 1,
+        ayah_from: 1,
+        ayah_to: 1,
+        source: 'Vâhidî, Esbâb-ı Nüzûl',
+        text_ar: 'سبب النزول',
+        text_tr: 'Fâtiha iniş sebebi açıklaması'
+      }
+    ])
+    vi.stubGlobal('api', {
+      listSurahs: vi.fn().mockResolvedValue([
+        { number: 1, name_ar: 'الفاتحة', name_tr: 'Fatiha', ayah_count: 2, revelation_place: 'Mekki' }
+      ]),
+      getAyahs: vi.fn().mockResolvedValue([]),
+      getReadingProgress: vi.fn().mockResolvedValue(null),
+      setReadingProgress: vi.fn().mockResolvedValue(undefined),
+      listAllAsbabAlNuzul
+    })
+
+    render(<QuranReader selected={null} onAyahSelect={() => {}} />)
+    fireEvent.click(screen.getByRole('tab', { name: /Esbâb-ı Nüzûl/i }))
+
+    expect(await screen.findByText('Fâtiha iniş sebebi açıklaması')).toBeInTheDocument()
+    expect(listAllAsbabAlNuzul).toHaveBeenCalled()
+  })
+
+  it('switches to Ayah-Hadith cross matrix tab and loads links', async () => {
+    const listAllAyahHadithLinks = vi.fn().mockResolvedValue([
+      {
+        id: 1,
+        surah: 1,
+        ayah: 1,
+        surah_name_tr: 'Fâtiha',
+        ayah_text_uthmani: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+        book_id: 'bukhari',
+        book_title: 'Sahîh-i Buhârî',
+        hadith_number: 1,
+        relationship_type: 'tefsir',
+        note_tr: 'Besmele rivayeti',
+        hadith_text_ar: 'حديث',
+        hadith_text_tr: 'Hadis açıklaması'
+      }
+    ])
+    vi.stubGlobal('api', {
+      listSurahs: vi.fn().mockResolvedValue([
+        { number: 1, name_ar: 'الفاتحة', name_tr: 'Fatiha', ayah_count: 2, revelation_place: 'Mekki' }
+      ]),
+      getAyahs: vi.fn().mockResolvedValue([]),
+      getReadingProgress: vi.fn().mockResolvedValue(null),
+      setReadingProgress: vi.fn().mockResolvedValue(undefined),
+      listAllAyahHadithLinks
+    })
+
+    render(<QuranReader selected={null} onAyahSelect={() => {}} />)
+    fireEvent.click(screen.getByRole('tab', { name: /Âyet–Hadis/i }))
+
+    expect(await screen.findByText('Besmele rivayeti')).toBeInTheDocument()
+    expect(listAllAyahHadithLinks).toHaveBeenCalled()
   })
 })

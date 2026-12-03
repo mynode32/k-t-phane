@@ -15,11 +15,14 @@ interface SourcePickerProps {
 
 export function SourcePicker({ items, selected, onToggle }: SourcePickerProps): React.JSX.Element {
   const [query, setQuery] = useState('')
+  const [selectedOnly, setSelectedOnly] = useState(false)
   const filteredItems = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase('tr-TR')
-    if (!needle) return items
-    return items.filter((item) => `${item.label} ${item.sublabel ?? ''} ${item.group}`.toLocaleLowerCase('tr-TR').includes(needle))
-  }, [items, query])
+    return items.filter((item) =>
+      (!selectedOnly || selected.has(item.id)) &&
+      (!needle || `${item.label} ${item.sublabel ?? ''} ${item.group}`.toLocaleLowerCase('tr-TR').includes(needle))
+    ).sort((a, b) => Number(selected.has(b.id)) - Number(selected.has(a.id)))
+  }, [items, query, selected, selectedOnly])
   const groups = useMemo(() => {
     const map = new Map<string, PickerItem[]>()
     for (const item of filteredItems) {
@@ -39,6 +42,10 @@ export function SourcePicker({ items, selected, onToggle }: SourcePickerProps): 
         placeholder="Kaynak ara…"
         className="mb-3 w-full rounded-sm border border-stone-200 bg-stone-50 px-2 py-1.5 text-xs"
       />
+      <button type="button" aria-pressed={selectedOnly} onClick={() => setSelectedOnly((current) => !current)} className="mb-3 rounded border border-stone-200 px-2 py-1 text-xs text-rubric-700">
+        {selectedOnly ? 'Tüm kaynakları göster' : `Yalnız seçilenler (${selected.size})`}
+      </button>
+      {filteredItems.length === 0 ? <p className="text-xs text-stone-500">Bu filtrede kaynak bulunamadı.</p> : null}
       {groups.map(([group, groupItems]) => (
         <div key={group} className="mb-3 last:mb-0">
           <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-stone-400">{group}</p>
@@ -51,7 +58,7 @@ export function SourcePicker({ items, selected, onToggle }: SourcePickerProps): 
                 className="accent-rubric-600"
               />
               <span>
-                {item.label}
+                <span>{item.label}</span>
                 {item.sublabel ? <span className="text-stone-400"> — {item.sublabel}</span> : null}
               </span>
             </label>

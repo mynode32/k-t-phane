@@ -332,6 +332,76 @@
     mezhep: "Hanefî"
     tur: "Fıkıh"
 
+- id: semail-tirmidhi
+  title: "eş-Şemâilü'l-Muhammediyye"
+  author: "İmam Tirmizî"
+  death_year_hijri: 279
+  language: ar-tr
+  type: kitap
+  origin_url: "https://shamela.ws/book/1402"
+  license: "serbest (klasik İslami miras)"
+  tags:
+    tur: "Siyer"
+
+- id: al-fiqh-al-akbar
+  title: "el-Fıkhu'l-Ekber"
+  author: "İmam-ı Âzam Ebû Hanîfe"
+  death_year_hijri: 150
+  language: ar-tr
+  type: kitap
+  origin_url: "https://shamela.ws"
+  license: "serbest (klasik Ehl-i Sünnet metni)"
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Akaid"
+
+- id: al-aqidah-al-tahawiyyah
+  title: "el-Akîdetü't-Tahâviyye"
+  author: "İmam Ebû Ca'fer et-Tahâvî"
+  death_year_hijri: 321
+  language: ar-tr
+  type: kitap
+  origin_url: "https://shamela.ws"
+  license: "serbest (klasik Ehl-i Sünnet metni)"
+  tags:
+    mezhep: "Ehl-i Sünnet"
+    tur: "Akaid"
+
+- id: al-aqaid-al-nasafiyyah
+  title: "el-Akâidü'n-Nesefiyye"
+  author: "Necmüddin Ömer en-Nesefî"
+  death_year_hijri: 537
+  language: ar-tr
+  type: kitap
+  origin_url: "https://shamela.ws"
+  license: "serbest (klasik Mâtürîdî kelâm metni)"
+  tags:
+    mezhep: "Mâtürîdî"
+    tur: "Kelâm"
+
+- id: eyyuhel-veled-ghazzali
+  title: "Eyyühe'l-Veled (Ey Oğul)"
+  author: "İmam Gazzâlî"
+  death_year_hijri: 505
+  language: ar-tr
+  type: kitap
+  origin_url: "https://shamela.ws"
+  license: "serbest (klasik İslami miras)"
+  tags:
+    tur: "Ahlâk"
+
+- id: al-hikam-al-ataiyyah
+  title: "el-Hikemü'l-Atâiyye"
+  author: "İbn Atâullah el-İskenderî"
+  death_year_hijri: 709
+  language: ar-tr
+  type: kitap
+  origin_url: "https://shamela.ws"
+  license: "serbest (klasik İslami miras)"
+  tags:
+    tur: "Tasavvuf"
+
+
 # Aşağıdaki 17 kayıt tefsirkutuphanesi.net'ten alınan gerçek Türkçe tefsir
 # çevirileridir (2026-09-27, kullanıcı isteğiyle — yapay zekâ çevirisi
 # yerine gerçek kaynak). Site "Tüm hakları saklıdır" diyor; telif durumu

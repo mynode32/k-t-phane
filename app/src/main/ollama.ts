@@ -30,18 +30,14 @@ export async function listOllamaModels(): Promise<OllamaModel[]> {
 export async function ollamaChatStream(
   model: string,
   messages: ChatMessage[],
-  onChunk: (delta: string) => void
+  onChunk: (delta: string) => void,
+  signal?: AbortSignal
 ): Promise<string> {
   const res = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    // think: false -- measured against a real local Ollama (qwen3:14b): its
-    // "thinking" phase produces no streamed message.content at all, so the
-    // user sees zero progress (not even the placeholder growing) for the
-    // entire phase, indistinguishable from a hang. It also didn't produce
-    // better answers in the word-translate case this was first found in.
-    // Ignored by models that don't support it.
-    body: JSON.stringify({ model, messages, stream: true, think: false })
+    body: JSON.stringify({ model, messages, stream: true, think: false }),
+    ...(signal ? { signal } : {})
   })
   if (!res.ok) throw new Error(`Ollama sohbet isteği başarısız (HTTP ${res.status})`)
   if (!res.body) throw new Error('Ollama akış yanıtı alınamadı')
@@ -61,15 +57,29 @@ export async function ollamaChatStream(
     }
   }
 
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-    const lines = buffer.split('\n')
-    buffer = lines.pop() ?? ''
-    for (const line of lines) consumeLine(line)
+  try {
+    for (;;) {
+      if (signal?.aborted) break
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      const lines = buffer.split('\n')
+      buffer = lines.pop() ?? ''
+      for (const line of lines) consumeLine(line)
+    }
+    if (!signal?.aborted) {
+      consumeLine(buffer)
+    }
+  } finally {
+    if (signal?.aborted) {
+      try {
+        await reader.cancel()
+      } catch {
+        // ignore cancel error
+      }
+    }
   }
-  consumeLine(buffer)
 
   return full
 }
+

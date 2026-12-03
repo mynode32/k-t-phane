@@ -46,6 +46,33 @@ describe('cloudLlm', () => {
     })
   })
 
+  it('parses reasoning/thinking tokens before content tokens', async () => {
+    const stream = [
+      `data: ${JSON.stringify({ choices: [{ delta: { reasoning: 'Düşünüyorum... ' } }] })}\n\n`,
+      `data: ${JSON.stringify({ choices: [{ delta: { reasoning_content: 'Ayetleri taradım.' } }] })}\n\n`,
+      `data: ${JSON.stringify({ choices: [{ delta: { content: 'İşte ' } }] })}\n\n`,
+      `data: ${JSON.stringify({ choices: [{ delta: { content: 'cevap.' } }] })}\n\n`,
+      'data: [DONE]\n\n'
+    ]
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: fakeStreamBody(stream) }))
+    const chunks: string[] = []
+    const thinkings: string[] = []
+
+    const full = await cloudChatStream(
+      'https://example.test/v1/chat/completions',
+      'key',
+      'deepseek-r1',
+      [{ role: 'user', content: 'Ayet sorusu' }],
+      (delta) => chunks.push(delta),
+      undefined,
+      (thinking) => thinkings.push(thinking)
+    )
+
+    expect(full).toBe('İşte cevap.')
+    expect(chunks).toEqual(['İşte ', 'cevap.'])
+    expect(thinkings).toEqual(['Düşünüyorum... ', 'Ayetleri taradım.'])
+  })
+
   it('reports HTTP errors in Turkish', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401 }))
     await expect(cloudChatStream('https://example.test/chat', 'key', 'model', [], () => {})).rejects.toThrow('HTTP 401')

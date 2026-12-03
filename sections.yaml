@@ -1,3 +1,19 @@
+# Kütüphanem — Bölümler / Ana Menü
+# Bu dosya ana menünün tek kaynağıdır (CLAUDE.md §7.3). Uygulama açılışta bu dosyayı
+# okur; yeni bölüm eklemek için yalnızca buraya kayıt ekleyin (kod değişikliği gerekmez,
+# bölümün `ekran` tipi hazır ekran tiplerinden biri olduğu sürece).
+#
+# Alanlar:
+#   id      : bölüm kimliği (uygulama içi yönlendirmede kullanılır, değiştirmeyin)
+#   title   : menüde görünen Türkçe başlık
+#   icon    : Sidebar simgesi (book-open, layers, book, compass, scroll, scale,
+#             library, heart, search, sparkles)
+#   screen  : hazır ekran tipi (ayet_karsilastirma, konu_karsilastirma, genel_okuyucu,
+#             sozluk, sohbet)
+- id: sure_calis
+  title: "Sûreni Bul"
+  icon: compass
+  screen: genel_okuyucu
 - id: quran
   title: "Kur'an-ı Kerim"
   icon: book-open
@@ -6,3 +22,35 @@
   title: Tefsir
   icon: layers
   screen: ayet_karsilastirma
+- id: hadis
+  title: Hadis
+  icon: book
+  screen: genel_okuyucu
+- id: hanefi_fikih
+  title: "Hanefî Fıkhı"
+  icon: scale
+  screen: genel_okuyucu
+- id: mecelle
+  title: "Mecelle 100 Kâide"
+  icon: scroll
+  screen: genel_okuyucu
+- id: lugat
+  title: "Lügat ve Istılahlar"
+  icon: search
+  screen: sozluk
+- id: favoriler
+  title: "Çalışma Masası & Notlar"
+  icon: bookmark
+  screen: genel_okuyucu
+- id: arama
+  title: "Genel Arama"
+  icon: search
+  screen: genel_okuyucu
+- id: asistan
+  title: "Yapay Zekâ Asistanı"
+  icon: sparkles
+  screen: sohbet
+- id: ayarlar
+  title: Ayarlar
+  icon: settings
+  screen: genel_okuyucu

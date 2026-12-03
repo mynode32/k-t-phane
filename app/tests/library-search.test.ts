@@ -171,4 +171,35 @@ describe('buildLibraryContext', () => {
   it('returns null when nothing in the library plausibly relates to the question', () => {
     expect(buildLibraryContext(dbs, 'yarın hava nasıl olacak')).toBeNull()
   })
+
+  it('detects ASCII-spelled "Buruc Suresi" for "Bürûc" and returns full-surah Turkish meals', () => {
+    dbs.quran.exec(`INSERT INTO surahs VALUES (85, 'سُورَةُ البُرُوجِ', 'Bürûc', 2, 'Mekki')`)
+    dbs.quran.exec(
+      `INSERT INTO ayahs (surah, ayah, text_uthmani, text_simple, text_normalized) VALUES
+       (85, 1, 'وَالسَّمَاءِ ذَاتِ الْبُرُوجِ', 'والسماء ذات البروج', 'والسماء ذات البروج'),
+       (85, 2, 'وَالْيَوْمِ الْمَوْعُودِ', 'واليوم الموعود', 'واليوم الموعود')`
+    )
+    dbs.quran.exec(
+      `INSERT INTO meal_sources (id, title, translator, origin_url, license_note, ordering) VALUES ('diyanet', 'Diyanet Meali', 'Diyanet', 'https://kuran.diyanet.gov.tr', 'public', 1)`
+    )
+    dbs.quran.exec(
+      `INSERT INTO meal_entries (source_id, surah, ayah, text) VALUES
+       ('diyanet', 85, 1, 'İçinde burçları bulunan göğe and olsun;'),
+       ('diyanet', 85, 2, 'Söz verilen kıyamet gününe and olsun;')`
+    )
+
+    expect(detectSurahAyah(dbs, 'Buruc Suresi meali nedir?')).toEqual({
+      surah: 85,
+      ayahFrom: 1,
+      ayahTo: null
+    })
+
+    const result = buildLibraryContext(dbs, 'Buruc Suresi meali nedir?')
+    expect(result).not.toBeNull()
+    expect(result?.contextText).toContain('İçinde burçları bulunan göğe and olsun;')
+    expect(result?.contextText).toContain('Söz verilen kıyamet gününe and olsun;')
+    expect(result?.directMealMarkdown).toContain('Bürûc Sûresi')
+    expect(result?.directMealMarkdown).toContain('İçinde burçları bulunan göğe and olsun;')
+  })
 })
+

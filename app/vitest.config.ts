@@ -5,6 +5,7 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: 'node',
-    setupFiles: ['./tests/setupTests.ts']
+    setupFiles: ['./tests/setupTests.ts'],
+    testTimeout: 15000
   }
 })

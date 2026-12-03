@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { BookReader, paginateText } from '../../src/renderer/src/components/BookReader'
+import { BookReader, paginateText, parseBilingualSection } from '../../src/renderer/src/components/BookReader'
 
 const SECTIONS = [
   { id: 1, book_id: 'sira', parent_id: null, sort: 0, title: 'حديث الفيل', text: 'fil vakasi metni' },
@@ -33,10 +33,10 @@ beforeEach(() => {
 })
 
 describe('BookReader', () => {
-  it('loads the first book and restores no progress by showing the table of contents prompt', async () => {
+  it('opens the first section when a book has no saved progress', async () => {
     render(<BookReader />)
-    expect(await screen.findByText('حديث الفيل')).toBeInTheDocument()
-    expect(screen.getByText('Soldan bir bölüm seçin.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'حديث الفيل' })).toBeInTheDocument()
+    expect(screen.getByText('fil vakasi metni')).toBeInTheDocument()
   })
 
   it('selects a section from the table of contents and persists reading progress', async () => {
@@ -116,6 +116,104 @@ describe('BookReader', () => {
 
     expect(await screen.findByText(/p1w0/)).toBeInTheDocument()
     expect(screen.getByText('Sayfa 1 / 2')).toBeInTheDocument()
+  })
+
+  it('filters books and categories when scoped to usul', async () => {
+    vi.stubGlobal('api', {
+      ...window.api,
+      listBooks: vi.fn().mockResolvedValue([
+        { id: 'sira', title: 'Sîret', author: 'İbn İshâk', category: 'Siyer' },
+        { id: 'kavaid-kulliyye-mecelle', title: 'Mecelle 99 Kaide', author: 'Ahmed Cevdet Paşa', category: 'Fıkıh Usûlü' }
+      ]),
+      getBookSections: vi.fn().mockResolvedValue([
+        { id: 10, book_id: 'kavaid-kulliyye-mecelle', parent_id: null, sort: 1, title: 'Madde 1', text: 'Mecelle metni' }
+      ]),
+      getBookProgress: vi.fn().mockResolvedValue(null)
+    })
+    render(<BookReader scope="usul" />)
+
+    expect(await screen.findByText('Mecelle (99 Kaide)')).toBeInTheDocument()
+    expect(screen.getByText('Usûlü\'ş-Şâşî')).toBeInTheDocument()
+    expect(await screen.findByText('Mecelle metni')).toBeInTheDocument()
+  })
+
+  it('opens the interactive siyer timeline modal and filters by period without crashing', async () => {
+    render(<BookReader scope="siyer" />)
+    const openTimelineBtn = await screen.findByRole('button', { name: /Çizelge & Harita/i })
+    fireEvent.click(openTimelineBtn)
+
+    expect(await screen.findByText(/İnteraktif Siyer-i Nebî Zaman Çizelgesi/i)).toBeInTheDocument()
+    const medineTab = screen.getByRole('button', { name: /Medine — Kuruluş & Gazveler/i })
+    fireEvent.click(medineTab)
+    expect(screen.getByText(/#1 3\. Hicrî Yıl/i)).toBeInTheDocument()
+  })
+
+  it('includes classical fiqh books when scoped to klasikler', async () => {
+    vi.stubGlobal('api', {
+      ...window.api,
+      listBooks: vi.fn().mockResolvedValue([
+        { id: 'al-hidaya-marghinani', title: 'el-Hidâye', author: 'Merğînânî', category: 'Fıkıh', mezhep: 'Hanefî' },
+        { id: 'bidayat-al-hidaya', title: 'Bidâyetü\'l-Hidâye', author: 'İmam Gazzâlî', category: 'Ahlâk' }
+      ]),
+      getBookSections: vi.fn().mockResolvedValue(SECTIONS),
+      getBookProgress: vi.fn().mockResolvedValue(null)
+    })
+    render(<BookReader scope="klasikler" />)
+
+    expect(await screen.findByRole('button', { name: 'Fıkıh' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Fıkıh' }))
+    expect(await screen.findByRole('button', { name: 'Hanefî Fıkhı' })).toBeInTheDocument()
+  })
+
+  it('translates an Arabic word or paragraph on click and shows Turkish meaning + word breakdown', async () => {
+    vi.stubGlobal('api', {
+      ...window.api,
+      listBooks: vi.fn().mockResolvedValue([{ id: 'usul-al-shashi', title: 'Usûlü’ş-Şâşî', author: 'Şâşî', category: 'Fıkıh Usûlü' }]),
+      getBookSections: vi.fn().mockResolvedValue([
+        {
+          id: 1,
+          book_id: 'usul-al-shashi',
+          parent_id: null,
+          sort: 0,
+          title: 'Bâbu’l-Hâs ve’l-Âm',
+          text: '【Tam Türkçe Metin】\nFıkıh usulünün temeli dört delildir.\n\n【Arapça Orijinal Metin】\nأصول الفقه أربعة كتاب الله وسنة رسوله'
+        }
+      ]),
+      getBookProgress: vi.fn().mockResolvedValue(null),
+      searchDictionary: vi.fn().mockResolvedValue([
+        { headword_ar: 'فقه', meaning_tr: 'Fıkıh; derin anlayış', source: 'Fıkıh Usûlü Istılahları' }
+      ]),
+      searchMufredat: vi.fn().mockResolvedValue([]),
+      translateArabicText: vi.fn().mockResolvedValue({
+        original_ar: 'أصول الفقه أربعة كتاب الله وسنة رسوله',
+        translation_tr: 'Fıkhın asılları dörttür: Allah’ın Kitabı ve Resûlünün Sünneti.',
+        word_by_word: [
+          { word_ar: 'أصول', meaning_tr: 'Usûl; kökler, şerî deliller', source: 'Fıkıh Usûlü Istılahları' },
+          { word_ar: 'الفقه', meaning_tr: 'Fıkıh; şerî hükümler ilmi', source: 'Fıkıh Usûlü Istılahları' }
+        ],
+        mufredat_notes: [],
+        source: 'Tam Cümle Tercümesi + Kelime Çözümlemesi'
+      })
+    })
+
+    render(<BookReader scope="usul" />)
+    expect(await screen.findByText(/Fıkıh usulünün temeli dört delildir/)).toBeInTheDocument()
+
+    const analyzeBtn = await screen.findByRole('button', { name: /Bu Cümleyi \/ Paragrafı Çözümle/i })
+    fireEvent.click(analyzeBtn)
+
+    expect(await screen.findByText(/Fıkhın asılları dörttür: Allah’ın Kitabı ve Resûlünün Sünneti/)).toBeInTheDocument()
+    expect(screen.getByText(/Usûl; kökler, şerî deliller/)).toBeInTheDocument()
+  })
+})
+
+describe('parseBilingualSection', () => {
+  it('separates 【Tam Türkçe Metin】 and 【Arapça Orijinal Metin】 cleanly without leaking Turkish into Arabic', () => {
+    const raw = `【Tam Türkçe Metin】\nBirinci Türkçe paragraf.\n\n【Arapça Orijinal Metin】\nبسم الله الرحمن الرحيم\n\nİkinci Türkçe paragraf.`
+    const parsed = parseBilingualSection(raw)
+    expect(parsed.isBilingual).toBe(true)
+    expect(parsed.arabicParagraphs).toEqual(['بسم الله الرحمن الرحيم'])
+    expect(parsed.turkishParagraphs).toEqual(['Birinci Türkçe paragraf.', 'İkinci Türkçe paragraf.'])
   })
 })
 

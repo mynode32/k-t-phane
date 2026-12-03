@@ -44,6 +44,13 @@ def main() -> None:
         payload.setdefault(
             "license_note", payload.get("license", "Kaynak deposunun lisans/kullanım koşulları doğrulanmalıdır.")
         )
+        if meal_id == "diyanet" and not any(
+            marker in payload["license_note"].casefold() for marker in ("doğrulanmalı", "belirtilmedi", "yeniden dağıtım")
+        ):
+            payload["license_note"] = (
+                "Kaynak atıf bilgisi veriyor; yeniden dağıtım lisansı açıkça belirtilmemiş. "
+                "Kişisel kullanım; uygulamayı dağıtmadan önce izin doğrulanmalı."
+            )
         payload.setdefault("ordering", {"diyanet": 20, "elmalili-hamdi-yazir": 10, "omer-nasuhi-bilmen": 40}.get(meal_id, 99))
         path = MEAL_DIR / f"{meal_id}.json"
         path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")

@@ -102,7 +102,7 @@ describe('TafsirScreen', () => {
     render(<TafsirScreen selected={{ surah: 1, ayah: 1 }} onAyahChange={() => {}} />)
     expect(screen.queryByPlaceholderText('Bilmediğiniz bir Arapça kelime yazın…')).not.toBeInTheDocument()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Sözlükte Ara (Arapça Klavye)' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Sözlükte Ara' }))
     expect(screen.getByPlaceholderText('Bilmediğiniz bir Arapça kelime yazın…')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Sözlüğü Gizle' }))

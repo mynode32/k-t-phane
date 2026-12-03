@@ -1,5 +1,20 @@
 # Roadmap
 
+## Kullanılabilirlik, tema ve okuma turu (2026-10-16)
+Ayrıntılı plan: `docs/GELISTIRME_PLANI_2026-10-16.md`.
+- [x] Okuma Modu etiketi, lügat `kök` yazım hatası, zikir sayaç ayrımı, Home "Tüm eserler" hedefi.
+- [x] Sepya/Parşömen/Adaçayı tema arka planları + `prefers-reduced-motion` + pencere min-width.
+- [x] Zikir sayaçları kalıcı (`wird_counters`) + tıklanabilir takvim günü detayı.
+- [x] Yapay zekâ: akışı durdurma + çok satırlı giriş.
+- [x] **Ayarlar ekranı** (veri klasörü, user.db yedeği, sürüm, kısayollar) + `user.db` yedekleme IPC'si.
+- [x] Genel arama: gerçek toplam + "daha fazla göster" sayfalama + eşleşme vurgusu + gecikmeli (debounce) arama.
+- [x] Yapay zekâ bağlamı: sabit üç tefsir yerine kullanıcının Tefsir'de seçtiği kaynaklar (11.1).
+- [x] Tefsir: edisyon işaretlerini gizleme (`[[...]]`, `PageVnnPnnn`) + karşılaştırma sütunlarını birlikte çevirme.
+- [x] Hatim karnesi Kur'an ekranına taşındı (2.5).
+- [x] Zikir tam ekran odak modu — büyük Arapça yazı, büyük sayaç, ←/→ gezinme, Esc çıkış (7.4).
+- [x] Tek okuma tipografisi ölçeği: `--arabic-display/ayat/page/prose/inline` (1.10).
+- [ ] Kalan kalemler: Fıkıh mezhep seçimi (6.1), Siyer olay/şahıs indeksi (5.1–5.2), PDF/EPUB okuyucu (12), vektör RAG (16), sanallaştırma (14), içerik paketleri.
+
 ## Faz 1 — İskelet (MVP)
 - [x] Electron uygulaması + masaüstü ikonu
 - [x] library.db/user.db ayrımı + migration sistemi + git
@@ -458,3 +473,12 @@
       dağıtım söz konusu olursa yeniden değerlendirilmeli.
 - [ ] Ham HTML önbelleği (`data/raw/tefsirkutuphanesi/`, ~106.012 küçük dosya) artık silinebilir — importer
       her zaman yeniden indirebilir; şu an sadece disk yer kaplıyor, henüz temizlenmedi.
+
+## Hadis / tefsir / Kur'an denetiminden kapatilan iyilestirmeler (2026-10-02)
+- [x] Hadislerde kitap bazli Arapca ve Turkce arama; kaynak edisyonu, kaynak ici numara ve varsa aktarilan grade bilgisi.
+- [x] Global arama hadislerinde dahili kitap kodu yerine kitap adi, hadis numarasi, bolum ve Turkce metin.
+- [x] Tefsirde sabit dort kaynak fallback'i kaldirildi; secilmeyen kaynak artik gosterilmiyor. Okuma bolumleri ve kopyalanabilir dijital kaynakli atif eklendi; AI ozet girdisi sinirlandi.
+- [x] Kur'an metni Tanzil Uthmani kaynak metni ve ayet konumlariyla yenilendi: 6236 ayet, 604 sayfa, 30 cuz, 240 hizb ceyregi. Arayuze konum secicileri ve kaynak atfi eklendi.
+- [x] Meal lisans bildirimi: Diyanet/Kur'an Yolu verisinde toplu yeniden dagitim izni acikca belgelenmedigi icin uygulama icinde kaynak notu gosteriliyor.
+- [ ] Veri kapsam sinirlari devam ediyor: Musned-i Ahmed icin bu veri paketinde guvenilir Turkce edisyon yok; Kutub-i Sitte disindaki hadis kitaplari farkli numaralandirma/parser ve kaynak/lisans denetimi istiyor. Hadis bab basliklarinin kaynak dilinde olmasi ve bazi koleksiyonlarda kisi bazli grade bulunmamasi kaynak verisinin siniridir; ceviri/hukum uydurulmayacak.
+- [ ] Dagitilabilir mobil/masaustu pakete Tanzil, hadis ve meal verisi eklemeden once metin/edisyon ve ceviri haklari birlikte incelenmeli. Atif tek basina ucuncu taraf ceviri haklarini vermez.

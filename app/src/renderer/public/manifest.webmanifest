@@ -1,0 +1,54 @@
+{
+  "name": "Kütüphanem — İslâmî İlimler Kütüphanesi",
+  "short_name": "Kütüphanem",
+  "description": "Kur'an-ı Kerim, Tefsir, Hadis, Hanefî Fıkhı, Siyer, Lügat ve Zikir — tam metin mobil İslâmî kütüphane.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#050706",
+  "theme_color": "#050706",
+  "lang": "tr",
+  "dir": "ltr",
+  "categories": ["books", "education", "reference"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Kur'an-ı Kerim",
+      "short_name": "Kur'an",
+      "url": "/?section=quran",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Hadis-i Şerîf",
+      "short_name": "Hadis",
+      "url": "/?section=hadis",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Hanefî Fıkhı",
+      "short_name": "Fıkıh",
+      "url": "/?section=hanefi_fikih",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Zikir & Dua",
+      "short_name": "Zikir",
+      "url": "/?section=zikir",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

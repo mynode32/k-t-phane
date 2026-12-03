@@ -109,4 +109,33 @@ describe('ZikirReader', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: /okudum/i }))
     expect(getWirdLogMonth.mock.calls.length).toBeGreaterThan(callsBefore)
   })
+
+  it('opens a full-screen focus mode for one wird, with a counter and arrow-key navigation', async () => {
+    vi.stubGlobal('api', {
+      getWirdForDay: vi.fn().mockResolvedValue([
+        { id: 'dalail-hizb-1', title: 'Hizb 1', collection: 'dalail-khayrat', day_of_week: 1, ordering: 1, text_ar: 'بِسْمِ اللَّهِ' },
+        { id: 'dalail-hizb-2', title: 'Hizb 2', collection: 'dalail-khayrat', day_of_week: 1, ordering: 2, text_ar: 'الْحَمْدُ لِلَّهِ' }
+      ]),
+      getWirdLog: vi.fn().mockResolvedValue({}),
+      getWirdLogMonth: vi.fn().mockResolvedValue({}),
+      setWirdDone: vi.fn().mockResolvedValue(undefined),
+      getWirdCounters: vi.fn().mockResolvedValue({}),
+      setWirdCounter: vi.fn().mockResolvedValue(undefined)
+    })
+    render(<ZikirReader />)
+    await screen.findByText('بِسْمِ اللَّهِ')
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Odak Modu' })[0])
+    expect(screen.getByText('Odak Modu — 1/2')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Say (0)' }))
+    expect(window.api.setWirdCounter).toHaveBeenCalledWith(TODAY, 'dalail-hizb-1', 1)
+    expect(screen.getByRole('button', { name: 'Say (1)' })).toBeInTheDocument()
+
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(await screen.findByText('Odak Modu — 2/2')).toBeInTheDocument()
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByText('Odak Modu — 2/2')).not.toBeInTheDocument()
+  })
 })

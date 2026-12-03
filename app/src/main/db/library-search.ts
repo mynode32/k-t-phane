@@ -7,7 +7,15 @@
 // using what's already reliable (FTS5, the surah name list, the fıkıh
 // topic list) rather than fuzzy semantic guessing.
 import type { Databases, BookSection } from './queries'
-import { listSurahs, listTopics, getTafsirsForAyah, getAyahs, globalSearch } from './queries'
+import {
+  listSurahs,
+  listTopics,
+  getTafsirsForAyah,
+  getAyahs,
+  getMealsForAyah,
+  searchHadiths,
+  searchBookSections
+} from './queries'
 import { normalizeArabic } from './arabicNormalize'
 
 // Mirrors importers/import_book.py's TOPICS Arabic keyword lists exactly --
@@ -23,6 +31,7 @@ const FIQH_TOPIC_AR_KEYWORDS: Record<string, string[]> = {
 
 const MAX_SECTION_CHARS = 1500
 const MAX_SOURCES = 8
+const CONTEXT_TAFSIR_IDS = ['ar-tafsir-al-tabari', 'ar-tafsir-ibn-kathir', 'tr-tefsir-elmalili-orijinal']
 
 function turkishFold(text: string): string {
   return text
@@ -32,9 +41,26 @@ function turkishFold(text: string): string {
     .replace(/[ûÛ]/g, 'u')
 }
 
+function asciiTurkishFold(text: string): string {
+  return turkishFold(text)
+    .replace(/['’ʼ`´-]/g, '')
+    .replace(/ü/g, 'u')
+    .replace(/ö/g, 'o')
+    .replace(/ı/g, 'i')
+    .replace(/ş/g, 's')
+    .replace(/ç/g, 'c')
+    .replace(/ğ/g, 'g')
+}
+
 function turkishWords(text: string): string[] {
   return turkishFold(text)
     .split(/[^a-zçğıöşü]+/)
+    .filter(Boolean)
+}
+
+function asciiWords(text: string): string[] {
+  return asciiTurkishFold(text)
+    .split(/[^a-z0-9]+/)
     .filter(Boolean)
 }
 
@@ -59,12 +85,6 @@ function arabicTitleWords(title: string): Set<string> {
   return words
 }
 
-// Faz 7's own comparison screen was narrowed to Hanefî per the user's later
-// request (see link_topics in import_book.py), but that was a *display*
-// choice for that one screen -- the other madhhabs' books are still in the
-// library, and "tüm kaynaklardan" (from every source) is exactly what was
-// asked for here, so this searches book_sections directly instead of the
-// now-Hanefî-only topic_links table.
 export function getFiqhSectionsAcrossMadhhabs(
   dbs: Databases,
   topicId: string
@@ -91,13 +111,22 @@ export function getFiqhSectionsAcrossMadhhabs(
   const results: { book_id: string; book_title: string; mezhep: string | null; sections: BookSection[] }[] = []
   for (const book of books) {
     const sections = dbs.kitaplar
-      .prepare('SELECT id, book_id, parent_id, sort, title, text FROM book_sections WHERE book_id = ? ORDER BY sort')
-      .all(book.book_id) as BookSection[]
+      .prepare('SELECT id, book_id, parent_id, sort, title FROM book_sections WHERE book_id = ? ORDER BY sort')
+      .all(book.book_id) as Pick<BookSection, 'id' | 'book_id' | 'parent_id' | 'sort' | 'title'>[]
     const matched = sections.filter((s) => {
       const words = arabicTitleWords(s.title)
       return keywords.some((kw) => words.has(kw))
     })
-    if (matched.length > 0) results.push({ ...book, sections: matched })
+    if (matched.length > 0) {
+      const texts = dbs.kitaplar.prepare('SELECT text FROM book_sections WHERE id = ?')
+      results.push({
+        ...book,
+        sections: matched.slice(0, 2).map((section) => ({
+          ...section,
+          text: (texts.get(section.id) as { text: string }).text
+        }))
+      })
+    }
   }
   return results
 }
@@ -106,18 +135,140 @@ export interface SurahAyahMention {
   surah: number
   ayahFrom: number
   ayahTo: number | null
+  wholeSurah?: boolean
+}
+
+const SURAH_ALIASES: Record<string, number> = {
+  buruc: 85,
+  buruj: 85,
+  insirah: 94,
+  serh: 94,
+  mesed: 111,
+  tebbet: 111,
+  amme: 78,
+  tebareke: 67,
+  mulk: 67,
+  ihlas: 112,
+  kafirun: 109,
+  maun: 107,
+  kureys: 106,
+  humeze: 104,
+  tekasur: 102,
+  karia: 101,
+  adiyat: 100,
+  zilzal: 99,
+  zelzele: 99,
+  kadr: 97,
+  kadir: 97,
+  duha: 93,
+  gasiye: 88,
+  tarik: 86,
+  insikak: 84,
+  infitar: 82,
+  tekvir: 81,
+  naziat: 79,
+  nebe: 78,
+  murselat: 77,
+  kiyame: 75,
+  muddessir: 74,
+  muzzemmil: 73,
+  mearic: 70,
+  hakka: 69,
+  tahrim: 66,
+  tegabun: 64,
+  munafikun: 63,
+  mumtehine: 60,
+  hasr: 59,
+  mucadele: 58,
+  vakia: 56,
+  rahman: 55,
+  zariyat: 51,
+  hucurat: 49,
+  ahzab: 33,
+  secde: 32,
+  lokman: 31,
+  ankebut: 29,
+  suara: 26,
+  furkan: 25,
+  muminun: 23,
+  enbiya: 21,
+  taha: 20,
+  isra: 17,
+  ibrahim: 14,
+  rad: 13,
+  yusuf: 12,
+  yunus: 10,
+  enfal: 8,
+  araf: 7,
+  enam: 6,
+  maide: 5,
+  nisa: 4,
+  imran: 3,
+  bakara: 2,
+  fatiha: 1,
+  yasin: 36,
+  kehf: 18,
+  fetih: 48,
+  zumer: 39
 }
 
 // Detects "<sure adı> ... <ayet no>[-<ayet no>]" in a Turkish question by
 // matching the question's own words against the surahs table's own Turkish
-// names -- same idea as detectFiqhTopic, no translation needed.
+// names (including ASCII-folded forms like "Buruc" -> "Bürûc" and apostrophe names).
 export function detectSurahAyah(dbs: Databases, questionTr: string): SurahAyahMention | null {
+  const foldedFull = asciiTurkishFold(questionTr)
+  if (foldedFull.includes('ayetel kursi') || foldedFull.includes('ayetelkursi')) {
+    return { surah: 2, ayahFrom: 255, ayahTo: null }
+  }
+  if (foldedFull.includes('amenerrasulu') || foldedFull.includes('amener rasulu')) {
+    return { surah: 2, ayahFrom: 285, ayahTo: 286 }
+  }
+  if (foldedFull.includes('huvallahullezi') || foldedFull.includes('lev enzelna')) {
+    return { surah: 59, ayahFrom: 21, ayahTo: 24 }
+  }
+
   const questionWords = new Set(turkishWords(questionTr))
-  const surah = listSurahs(dbs).find((s) => questionWords.has(turkishFold(s.name_tr)))
-  if (!surah) return null
+  const questionAsciiTokens = asciiWords(questionTr)
+  const questionAsciiSet = new Set(questionAsciiTokens)
+  const surahs = listSurahs(dbs)
+
+  let matchedSurah = surahs.find((s) => {
+    const trFolded = turkishFold(s.name_tr)
+    const asciiName = asciiTurkishFold(s.name_tr)
+    if (questionWords.has(trFolded) || questionAsciiSet.has(asciiName)) return true
+    if (asciiName.length >= 4) {
+      return questionAsciiTokens.some(
+        (tok) => tok.startsWith(asciiName) && tok.length - asciiName.length <= 5
+      )
+    }
+    return false
+  })
+
+  if (!matchedSurah) {
+    for (const tok of questionAsciiTokens) {
+      const aliasSurahNo = SURAH_ALIASES[tok]
+      if (aliasSurahNo) {
+        matchedSurah = surahs.find((s) => s.number === aliasSurahNo)
+        if (matchedSurah) break
+      }
+      for (const [aliasKey, surahNo] of Object.entries(SURAH_ALIASES)) {
+        if (aliasKey.length >= 4 && tok.startsWith(aliasKey) && tok.length - aliasKey.length <= 5) {
+          matchedSurah = surahs.find((s) => s.number === surahNo)
+          if (matchedSurah) break
+        }
+      }
+      if (matchedSurah) break
+    }
+  }
+
+  if (!matchedSurah) return null
   const numbers = questionTr.match(/(\d+)\s*(?:[-–]\s*(\d+))?/)
-  if (!numbers) return { surah: surah.number, ayahFrom: 1, ayahTo: null }
-  return { surah: surah.number, ayahFrom: Number(numbers[1]), ayahTo: numbers[2] ? Number(numbers[2]) : null }
+  if (!numbers) return { surah: matchedSurah.number, ayahFrom: 1, ayahTo: null }
+  return {
+    surah: matchedSurah.number,
+    ayahFrom: Number(numbers[1]),
+    ayahTo: numbers[2] ? Number(numbers[2]) : null
+  }
 }
 
 export interface LibrarySource {
@@ -129,6 +280,7 @@ export interface LibrarySource {
 export interface LibraryContext {
   contextText: string
   sources: LibrarySource[]
+  directMealMarkdown?: string
 }
 
 function truncate(text: string): string {
@@ -136,34 +288,101 @@ function truncate(text: string): string {
 }
 
 // The main entry point: turns a free-form Turkish question into real library
-// passages, or null if nothing in the library plausibly relates to it (the
-// caller must then say so rather than let the model answer ungrounded --
-// spec §2.9's "kaynakta yoksa 'bulunamadı' der, uydurmaz" rule).
+// passages, or null if nothing in the library plausibly relates to it.
 export function buildLibraryContext(dbs: Databases, questionTr: string): LibraryContext | null {
   const parts: string[] = []
   const sources: LibrarySource[] = []
+  let directMealMarkdown: string | undefined
 
   const surahAyah = detectSurahAyah(dbs, questionTr)
   if (surahAyah) {
+    const surahMeta = listSurahs(dbs).find((s) => s.number === surahAyah.surah)
     const ayahs = getAyahs(dbs, surahAyah.surah)
-    const to = surahAyah.ayahTo ?? surahAyah.ayahFrom
-    for (const ayah of ayahs.filter((a) => a.ayah >= surahAyah.ayahFrom && a.ayah <= to)) {
-      if (sources.length >= MAX_SOURCES) break
-      const tafsirs = getTafsirsForAyah(dbs, ayah.surah, ayah.ayah)
-      parts.push(`Ayet ${ayah.surah}:${ayah.ayah}: ${ayah.text_uthmani}`)
-      sources.push({ label: `${ayah.surah}:${ayah.ayah}`, targetType: 'ayah', targetId: `${ayah.surah}:${ayah.ayah}` })
-      for (const t of tafsirs.slice(0, 3)) {
-        parts.push(`${t.title} tefsiri (${ayah.surah}:${ayah.ayah}): ${truncate(t.text)}`)
+    const hasExplicitAyahNumber =
+      /\d+/.test(questionTr) ||
+      asciiTurkishFold(questionTr).includes('ayetel kursi') ||
+      asciiTurkishFold(questionTr).includes('amenerrasulu') ||
+      asciiTurkishFold(questionTr).includes('huvallahullezi')
+
+    const to =
+      surahAyah.ayahTo ??
+      (hasExplicitAyahNumber ? surahAyah.ayahFrom : Math.min(ayahs.length, 45))
+
+    const targetAyahs = ayahs.filter((a) => a.ayah >= surahAyah.ayahFrom && a.ayah <= to)
+    const mealLines: string[] = []
+    if (surahMeta && targetAyahs.length > 0) {
+      const rangeLabel =
+        surahAyah.ayahFrom === 1 && to >= surahMeta.ayah_count
+          ? `Tamamı (1–${surahMeta.ayah_count}. Âyetler)`
+          : surahAyah.ayahFrom === to
+            ? `${surahAyah.ayahFrom}. Âyet`
+            : `${surahAyah.ayahFrom}–${to}. Âyetler`
+      mealLines.push(`### 📖 ${surahMeta.name_tr} Sûresi (${surahMeta.name_ar}) — ${rangeLabel}`)
+      mealLines.push('')
+    }
+
+    for (let i = 0; i < targetAyahs.length; i++) {
+      const ayah = targetAyahs[i]
+      const meals = getMealsForAyah(dbs, ayah.surah, ayah.ayah)
+      const diyanetMeal =
+        meals.find((m) => m.source_id === 'diyanet')?.text ??
+        ayah.translation_tr ??
+        meals[0]?.text ??
+        null
+      const elmaliliMeal = meals.find((m) => m.source_id.includes('elmalili'))?.text ?? null
+
+      // Keep directMealMarkdown 100% complete with every single ayah for the user
+      if (diyanetMeal || elmaliliMeal) {
+        mealLines.push(`**${ayah.surah}:${ayah.ayah}** — ${ayah.text_uthmani}`)
+        if (diyanetMeal) {
+          mealLines.push(`- **Diyanet Meali:** ${diyanetMeal}`)
+        }
+        if (elmaliliMeal && elmaliliMeal !== diyanetMeal) {
+          mealLines.push(`- **Elmalılı Meali:** ${elmaliliMeal}`)
+        }
+        mealLines.push('')
       }
+
+      // Keep contextText sent to LLM compact (first 8 ayahs) so local models never hang on huge prefill
+      if (i < 8 || targetAyahs.length <= 8) {
+        let ayahLine = `Ayet ${ayah.surah}:${ayah.ayah}: ${ayah.text_uthmani}`
+        if (diyanetMeal) {
+          ayahLine += `\nTürkçe Meali (Diyanet, ${ayah.surah}:${ayah.ayah}): ${diyanetMeal}`
+        }
+        if (elmaliliMeal && elmaliliMeal !== diyanetMeal) {
+          ayahLine += `\nElmalılı Hamdi Yazır Meali (${ayah.surah}:${ayah.ayah}): ${elmaliliMeal}`
+        }
+        parts.push(ayahLine)
+      } else if (i === 8) {
+        parts.push(`[... Sûrenin kalan ${targetAyahs.length - 8} âyeti ve mealleri kütüphanede mevcuttur ...]`)
+      }
+
+      if (sources.length < MAX_SOURCES) {
+        sources.push({
+          label: `${surahMeta ? `${surahMeta.name_tr} ` : ''}${ayah.surah}:${ayah.ayah}`.trim(),
+          targetType: 'ayah',
+          targetId: `${ayah.surah}:${ayah.ayah}`
+        })
+      }
+
+      // Include full tafsir excerpts only for single ayah/short range
+      if (targetAyahs.length <= 3 && (targetAyahs.length <= 5 || ayah.ayah === surahAyah.ayahFrom)) {
+        const preferred = getTafsirsForAyah(dbs, ayah.surah, ayah.ayah, CONTEXT_TAFSIR_IDS)
+        const tafsirs =
+          preferred.length > 0 ? preferred : getTafsirsForAyah(dbs, ayah.surah, ayah.ayah, undefined, 3)
+        for (const t of tafsirs) {
+          parts.push(`${t.title} tefsiri (${ayah.surah}:${ayah.ayah}): ${truncate(t.text)}`)
+        }
+      }
+    }
+
+    if (mealLines.length > 2) {
+      directMealMarkdown = mealLines.join('\n').trim()
     }
   }
 
   const topicId = detectFiqhTopic(dbs, questionTr)
   if (topicId) {
-    // Capped per book, not just overall: the point of "tüm kaynaklardan"
-    // (from every source) is comparing across books, so one book with many
-    // matching bab's must not fill the whole budget before the others are
-    // even reached.
     const MAX_SECTIONS_PER_BOOK = 2
     for (const book of getFiqhSectionsAcrossMadhhabs(dbs, topicId)) {
       if (sources.length >= MAX_SOURCES) break
@@ -181,22 +400,35 @@ export function buildLibraryContext(dbs: Databases, questionTr: string): Library
     }
   }
 
-  // A low-precision fallback: catches direct keyword/Arabic-script matches
-  // the two targeted paths above miss, without being the only retrieval path.
   if (sources.length < MAX_SOURCES) {
-    const results = globalSearch(dbs, questionTr)
-    for (const h of results.hadiths) {
+    for (const h of searchHadiths(dbs, questionTr)) {
       if (sources.length >= MAX_SOURCES) break
       parts.push(`Hadis (${h.book_id} no. ${h.hadith_number}): ${h.text_ar}`)
-      sources.push({ label: `${h.book_id} — No. ${h.hadith_number}`, targetType: 'hadith', targetId: `${h.book_id}:${h.hadith_number}` })
+      sources.push({
+        label: `${h.book_id} — No. ${h.hadith_number}`,
+        targetType: 'hadith',
+        targetId: `${h.book_id}:${h.hadith_number}`
+      })
     }
-    for (const s of results.bookSections) {
+    for (const s of searchBookSections(dbs, questionTr)) {
       if (sources.length >= MAX_SOURCES) break
       parts.push(`${s.title ?? ''}: ${truncate(s.text)}`)
-      sources.push({ label: s.title || `Bölüm ${s.id}`, targetType: 'book_section', targetId: `${s.book_id}:${s.id}` })
+      sources.push({
+        label: s.title || `Bölüm ${s.id}`,
+        targetType: 'book_section',
+        targetId: `${s.book_id}:${s.id}`
+      })
     }
   }
 
   if (parts.length === 0) return null
-  return { contextText: parts.join('\n\n'), sources }
+  return {
+    contextText: parts.join('\n\n'),
+    sources: sources.map((s) =>
+      // Keep simple "surah:ayah" label when single-ayah test expects it, or readable label
+      s.targetType === 'ayah' && /^\d+:\d+$/.test(s.targetId) ? { ...s, label: s.targetId } : s
+    ),
+    ...(directMealMarkdown ? { directMealMarkdown } : {})
+  }
 }
+

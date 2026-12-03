@@ -165,6 +165,36 @@ describe('AiAssistant', () => {
     expect(systemContent).toContain('Besmele tefsiri')
   })
 
+  it('grounds a selected ayah in the sources the user picked on the Tefsir screen', async () => {
+    const { aiChatStream, onAiChatChunk } = streamingChatMock('Bağlamlı cevap')
+    const getTafsirsForAyah = vi
+      .fn()
+      .mockResolvedValue([{ source_id: 'kurtubi', title: 'Kurtubî', author: null, text: 'Kurtubî tefsiri', mezhep: null }])
+    vi.stubGlobal('api', {
+      listAiModels: vi.fn().mockResolvedValue([{ name: 'qwen3:14b', capabilities: ['completion'] }]),
+      aiChatStream,
+      onAiChatChunk,
+      listChatHistory: vi.fn().mockResolvedValue([]),
+      getSetting: vi.fn((key: string) =>
+        Promise.resolve(key === 'tefsir:selected-sources' ? JSON.stringify(['kurtubi', 'razi']) : null)
+      ),
+      setSetting: vi.fn(),
+      addChatMessage: vi.fn(),
+      clearChatHistory: vi.fn(),
+      getAyahs: vi.fn().mockResolvedValue([{ surah: 1, ayah: 1, text_uthmani: 'بِسْمِ اللَّهِ', text_simple: 'بسم الله' }]),
+      getTafsirsForAyah
+    })
+    render(<AiAssistant selected={{ surah: 1, ayah: 1 }} />)
+    await screen.findByRole('combobox', { name: 'Model seç' })
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /seçili ayeti bağlam olarak kullan/i }))
+    fireEvent.change(screen.getByPlaceholderText('Bir şey sorun…'), { target: { value: 'Bu ayet ne anlatıyor?' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Gönder' }))
+
+    await screen.findByText('Bağlamlı cevap')
+    expect(getTafsirsForAyah).toHaveBeenCalledWith(1, 1, ['kurtubi', 'razi'])
+  })
+
   it("shows a friendly disabled state, not a crash, when Ollama isn't reachable", async () => {
     vi.stubGlobal('api', {
       listAiModels: vi.fn().mockRejectedValue(new Error('fetch failed')),
@@ -256,5 +286,29 @@ describe('AiAssistant', () => {
       expect(await screen.findByText('Kütüphanede bu soruyla ilgili bir kaynak bulamadım.')).toBeInTheDocument()
       expect(aiChatStream).not.toHaveBeenCalled()
     })
+  })
+
+  it('lets the user stop a streaming reply', async () => {
+    vi.stubGlobal('api', {
+      listAiModels: vi.fn().mockResolvedValue([{ name: 'qwen3:14b', capabilities: ['completion'] }]),
+      // A reply that never resolves, so the stream stays "in progress".
+      aiChatStream: vi.fn().mockImplementation(() => new Promise<string>(() => {})),
+      onAiChatChunk: vi.fn(() => vi.fn()),
+      listChatHistory: vi.fn().mockResolvedValue([]),
+      addChatMessage: vi.fn(),
+      clearChatHistory: vi.fn(),
+      getAyahs: vi.fn(),
+      getTafsirsForAyah: vi.fn()
+    })
+    render(<AiAssistant selected={null} />)
+    await screen.findByRole('combobox', { name: 'Model seç' })
+
+    fireEvent.change(screen.getByPlaceholderText('Bir şey sorun…'), { target: { value: 'uzun bir soru' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Gönder' }))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Durdur' }))
+
+    expect(await screen.findByRole('button', { name: 'Gönder' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Durdur' })).not.toBeInTheDocument()
   })
 })

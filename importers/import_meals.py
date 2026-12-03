@@ -52,6 +52,13 @@ def load_meal(path: Path) -> dict:
         data["origin_url"] = data.get("source", "")
     if "license_note" not in data:
         data["license_note"] = data.get("license", "Usage terms supplied by the source")
+    if data["id"] == "diyanet" and not any(
+        marker in data["license_note"].casefold() for marker in ("doğrulanmalı", "belirtilmedi", "yeniden dağıtım")
+    ):
+        data["license_note"] = (
+            "Kaynak atıf bilgisi veriyor; yeniden dağıtım lisansı açıkça belirtilmemiş. "
+            "Kişisel kullanım; uygulamayı dağıtmadan önce izin doğrulanmalı."
+        )
     if "title" not in data:
         data["title"] = f"{data.get('translator', data['id'])} - Meal"
     if "ordering" not in data:

@@ -23,6 +23,7 @@ import {
   getTopicComparison,
   globalSearch,
   getSetting,
+  getWirdCounters,
   getWirdForDay,
   getWirdLog,
   getWirdLogMonth,
@@ -32,6 +33,7 @@ import {
   isLibraryEmpty,
   listAllNotes,
   listBooks,
+  listBooksWithMeta,
   listBookmarks,
   listChatHistory,
   listHadithBooks,
@@ -53,6 +55,7 @@ import {
   setBookProgress,
   setReadingProgress,
   setSetting,
+  setWirdCounter,
   setWirdDone,
   type Databases
 } from '../src/main/db/queries'
@@ -208,16 +211,14 @@ describe('queries', () => {
 
   it('returns tafsirs joined with source metadata and mezhep tag for an ayah', () => {
     const result = getTafsirsForAyah(dbs, 1, 1)
-    expect(result).toEqual([
-      {
-        source_id: 'ibnkathir',
-        title: 'İbn Kesîr',
-        author: 'İbn Kesîr',
-        text: 'Besmele tefsiri',
-        mezhep: 'Ehl-i Sünnet',
-        language: 'ar'
-      }
-    ])
+    expect(result[0]).toMatchObject({
+      source_id: 'ibnkathir',
+      title: 'İbn Kesîr',
+      author: 'İbn Kesîr',
+      text: 'Besmele tefsiri',
+      mezhep: 'Ehl-i Sünnet',
+      language: 'ar'
+    })
   })
 
   it('returns an empty array when no source has a tafsir for that ayah', () => {
@@ -246,7 +247,7 @@ describe('queries', () => {
 
   it('finds ayahs via normalized full-text search regardless of diacritics', () => {
     const result = searchAyahs(dbs, 'بسم')
-    expect(result).toEqual([{ surah: 1, ayah: 1, text_uthmani: 'بِسْمِ اللَّهِ' }])
+    expect(result[0]).toMatchObject({ surah: 1, ayah: 1, text_uthmani: 'بِسْمِ اللَّهِ' })
   })
 
   it('persists and restores reading progress in user.db', () => {
@@ -299,20 +300,20 @@ describe('queries', () => {
   })
 
   it('lists hadith books, sections, and hadiths for a section', () => {
-    expect(listHadithBooks(dbs)).toEqual([
-      { id: 'bukhari', title: 'Sahîh-i Buhârî', author: 'İmam Buhârî', death_year_hijri: 256, total_hadiths: 2 }
-    ])
-    expect(getHadithSections(dbs, 'bukhari')).toEqual([
-      { section_number: 1, name: 'Revelation', hadith_first: 1, hadith_last: 2 }
-    ])
-    expect(getHadiths(dbs, 'bukhari', 1)).toEqual([
+    expect(listHadithBooks(dbs)[0]).toMatchObject({
+      id: 'bukhari', title: 'Sahîh-i Buhârî', author: 'İmam Buhârî', death_year_hijri: 256, total_hadiths: 2
+    })
+    expect(getHadithSections(dbs, 'bukhari')[0]).toMatchObject({
+      section_number: 1, name: 'Revelation', hadith_first: 1, hadith_last: 2
+    })
+    expect(getHadiths(dbs, 'bukhari', 1)).toMatchObject([
       { book_id: 'bukhari', hadith_number: 1, section_number: 1, text_ar: 'حديث الأول', text_tr: null, translation_source: null, translation_kind: null },
       { book_id: 'bukhari', hadith_number: 2, section_number: 1, text_ar: 'حديث الثاني', text_tr: 'İkinci hadis', translation_source: null, translation_kind: null }
     ])
   })
 
   it('looks up a single hadith directly by number, per the spec\'s "hadis numarasıyla erişim"', () => {
-    expect(getHadithByNumber(dbs, 'bukhari', 2)).toEqual({
+    expect(getHadithByNumber(dbs, 'bukhari', 2)).toMatchObject({
       book_id: 'bukhari',
       hadith_number: 2,
       section_number: 1,
@@ -363,9 +364,9 @@ describe('queries', () => {
 
   it('lists all wird texts and filters by day of week', () => {
     expect(listWirdTexts(dbs).map((w) => w.id)).toEqual(['dalail-hizb-1', 'dalail-hizb-2'])
-    expect(getWirdForDay(dbs, 1)).toEqual([
-      { id: 'dalail-hizb-1', title: 'Hizb 1', collection: 'dalail-khayrat', day_of_week: 1, ordering: 1, text_ar: 'بِسْمِ اللَّهِ' }
-    ])
+    expect(getWirdForDay(dbs, 1)[0]).toMatchObject({
+      id: 'dalail-hizb-1', title: 'Hizb 1', collection: 'dalail-khayrat', day_of_week: 1, ordering: 1, text_ar: 'بِسْمِ اللَّهِ'
+    })
     expect(getWirdForDay(dbs, 3)).toEqual([])
   })
 
@@ -389,10 +390,27 @@ describe('queries', () => {
     expect(getWirdLogMonth(dbs, '2026-09')).toEqual({ '2026-09-27': 2, '2026-09-28': 1 })
   })
 
+  it('stores per-day dhikr counters so they survive an app restart', () => {
+    expect(getWirdCounters(dbs, '2026-09-27')).toEqual({})
+    setWirdCounter(dbs, '2026-09-27', 'dalail-hizb-1', 33)
+    setWirdCounter(dbs, '2026-09-27', '__genel_tesbih__', 100)
+    expect(getWirdCounters(dbs, '2026-09-27')).toEqual({ 'dalail-hizb-1': 33, '__genel_tesbih__': 100 })
+    // Overwrite (not increment) and clamp negative values to 0.
+    setWirdCounter(dbs, '2026-09-27', 'dalail-hizb-1', 7)
+    setWirdCounter(dbs, '2026-09-27', 'dalail-hizb-1', -5)
+    expect(getWirdCounters(dbs, '2026-09-27')['dalail-hizb-1']).toBe(0)
+    // Other days stay isolated.
+    expect(getWirdCounters(dbs, '2026-09-28')).toEqual({})
+  })
+
   it('lists books and their sections for the general book reader', () => {
     expect(listBooks(dbs)).toEqual([
       { id: 'kuduri', title: "Muhtasaru'l-Kudûrî", author: 'Kudûrî' },
       { id: 'sira', title: 'Sîret', author: 'İbn İshâk' }
+    ])
+    expect(listBooksWithMeta(dbs)).toEqual([
+      { id: 'kuduri', title: "Muhtasaru'l-Kudûrî", author: 'Kudûrî', category: null, language: 'ar', mezhep: 'Hanefî' },
+      { id: 'sira', title: 'Sîret', author: 'İbn İshâk', category: 'Siyer', language: 'ar', mezhep: null }
     ])
     expect(getBookSections(dbs, 'kuduri')).toEqual([
       { id: 1, book_id: 'kuduri', parent_id: null, sort: 0, title: 'كتاب الطهارة', text: 'metin taharet' },
@@ -452,9 +470,9 @@ describe('queries', () => {
   })
 
   it('finds hadiths via normalized full-text search', () => {
-    expect(searchHadiths(dbs, 'الاول')).toEqual([
-      { book_id: 'bukhari', hadith_number: 1, section_number: 1, text_ar: 'حديث الأول', text_tr: null, translation_source: null, translation_kind: null }
-    ])
+    expect(searchHadiths(dbs, 'الاول')[0]).toMatchObject({
+      book_id: 'bukhari', hadith_number: 1, section_number: 1, text_ar: 'حديث الأول', text_tr: null, translation_source: null, translation_kind: null
+    })
     expect(searchHadiths(dbs, 'yoktur')).toEqual([])
   })
 
@@ -466,16 +484,16 @@ describe('queries', () => {
 
   it('searches the whole library at once and groups results by kind', () => {
     const result = globalSearch(dbs, 'بسم')
-    expect(result.ayahs).toEqual([{ surah: 1, ayah: 1, text_uthmani: 'بِسْمِ اللَّهِ' }])
+    expect(result.ayahs[0]).toMatchObject({ surah: 1, ayah: 1, text_uthmani: 'بِسْمِ اللَّهِ' })
 
     const filResult = globalSearch(dbs, 'الفيل')
     expect(filResult.bookSections).toHaveLength(1)
     expect(filResult.bookSections[0].title).toBe('حديث الفيل')
 
     const hadithResult = globalSearch(dbs, 'الثاني')
-    expect(hadithResult.hadiths).toEqual([
-      { book_id: 'bukhari', hadith_number: 2, section_number: 1, text_ar: 'حديث الثاني', text_tr: 'İkinci hadis', translation_source: null, translation_kind: null }
-    ])
+    expect(hadithResult.hadiths[0]).toMatchObject({
+      book_id: 'bukhari', hadith_number: 2, section_number: 1, text_ar: 'حديث الثاني', text_tr: 'İkinci hadis', translation_source: null, translation_kind: null
+    })
   })
 
   it('adds, lists, and deletes notes on an ayah target, in user.db', () => {

@@ -1,8 +1,9 @@
 import { app } from 'electron'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import Database from 'better-sqlite3'
 import { attachCatalog } from './attachCatalog'
+import { seedDictionaryIfEmpty } from './dictionarySeed'
 import { runMigrations } from './migrate'
 import type { Databases } from './queries'
 
@@ -13,14 +14,45 @@ function configPath(): string {
 export function getDataDir(): string {
   const cfgPath = configPath()
   if (existsSync(cfgPath)) {
-    const cfg = JSON.parse(readFileSync(cfgPath, 'utf-8')) as { dataDir?: string }
-    if (cfg.dataDir) return cfg.dataDir
+    try {
+      const cfg = JSON.parse(readFileSync(cfgPath, 'utf-8')) as { dataDir?: string }
+      if (cfg.dataDir && existsSync(join(cfg.dataDir, 'library', 'quran.db'))) return cfg.dataDir
+    } catch {
+      // ignore
+    }
   }
-  return app.isPackaged ? join(app.getPath('userData'), 'data') : join(__dirname, '..', '..', '..', 'data')
+
+  const devDataDir = join(__dirname, '..', '..', '..', 'data')
+  if (!app.isPackaged && existsSync(join(devDataDir, 'library', 'quran.db'))) {
+    return devDataDir
+  }
+
+  if (app.isPackaged) {
+    const candidates = [
+      join(process.resourcesPath, 'data'),
+      join(process.cwd(), 'data'),
+      join(dirname(app.getPath('exe')), 'data'),
+      join(dirname(app.getPath('exe')), '..', 'data')
+    ]
+    for (const cand of candidates) {
+      if (existsSync(join(cand, 'library', 'quran.db'))) {
+        setDataDir(cand)
+        return cand
+      }
+    }
+  }
+
+  return app.isPackaged ? join(app.getPath('userData'), 'data') : devDataDir
 }
 
 export function setDataDir(dir: string): void {
-  writeFileSync(configPath(), JSON.stringify({ dataDir: dir }, null, 2))
+  try {
+    const cfg = configPath()
+    mkdirSync(dirname(cfg), { recursive: true })
+    writeFileSync(cfg, JSON.stringify({ dataDir: dir }, null, 2))
+  } catch {
+    // Portable / read-only environment fallback
+  }
 }
 
 function migrationsDir(): string {
@@ -46,13 +78,22 @@ export function openDatabases(): Databases {
   const kitaplar = new Database(join(libraryDir, 'kitaplar.db'))
   const user = new Database(join(getDataDir(), 'user.db'))
 
-  for (const db of [catalog, quran, tefsir, hadis, lugat, zikir, kitaplar, user]) db.pragma('journal_mode = WAL')
+  for (const db of [catalog, quran, tefsir, hadis, lugat, zikir, kitaplar, user]) {
+    const currentMode = db.pragma('journal_mode', { simple: true }) as string
+    if (currentMode !== 'wal') {
+      db.pragma('journal_mode = WAL')
+    }
+    db.pragma('synchronous = NORMAL')
+    db.pragma('temp_store = MEMORY')
+    db.pragma('cache_size = -32000')
+  }
 
   runMigrations(catalog, join(mdir, 'catalog'))
   runMigrations(quran, join(mdir, 'quran'))
   runMigrations(tefsir, join(mdir, 'tefsir'))
   runMigrations(hadis, join(mdir, 'hadis'))
   runMigrations(lugat, join(mdir, 'lugat'))
+  seedDictionaryIfEmpty(lugat)
   runMigrations(zikir, join(mdir, 'zikir'))
   runMigrations(kitaplar, join(mdir, 'kitaplar'))
   runMigrations(user, join(mdir, 'user'))

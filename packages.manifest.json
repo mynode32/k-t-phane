@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-30",
+  "appVersion": "0.1.13",
+  "totalLibrarySizeMb": 3761.65,
+  "desktopDatabases": {
+    "catalog.db": 0.07,
+    "quran.db": 11.25,
+    "lugat.db": 20.67,
+    "zikir.db": 0.27,
+    "kitaplar.db": 260.54,
+    "hadis.db": 278.48,
+    "tefsir.db": 3190.36
+  },
+  "packages": [
+    {
+      "id": "core-quran",
+      "name": "Çekirdek Kur'an-ı Kerim & 4 Meal",
+      "description": "Tam Mushaf (6.236 âyet), 4 Türkçe meal, kelime kelime irab/meal, Esbâb-ı Nüzûl ve katalog.",
+      "databases": ["quran.db", "catalog.db"],
+      "estimatedSizeMb": 11.32,
+      "required": true,
+      "mobileDefault": true
+    },
+    {
+      "id": "lugat-zikir",
+      "name": "Lügat, Kök Sözlüğü & Zikir",
+      "description": "Kur'an kök sözlüğü, 40.000+ ıstılah, Delâilü'l-Hayrât, Hısnü'l-Müslim, Peygamber Duaları ve el-Ezkâr.",
+      "databases": ["lugat.db", "zikir.db"],
+      "estimatedSizeMb": 20.94,
+      "required": false,
+      "mobileDefault": true
+    },
+    {
+      "id": "hanefi-fikih",
+      "name": "Hanefî Fıkıh Külliyatı",
+      "description": "el-Kudûrî, el-Hidâye, el-İhtiyâr, el-Mebsût, Bedâiu's-Sanâi', Reddü'l-Muhtâr, el-Binâye, Nûru'l-Îzâh ve Mecelle.",
+      "databases": ["kitaplar.db#hanefi"],
+      "estimatedSizeMb": 175.0,
+      "required": false,
+      "mobileDefault": true
+    },
+    {
+      "id": "siyer-klasikler",
+      "name": "Siyer-i Nebî, Usûl & Klasik Eserler",
+      "description": "Sîretü İbn Hişâm (49 olay bağlantılı), el-Fusûl, Şemâil, Fıkıh Usûlü (Şâşî, Menâr, Müstasfâ) ve Ahlâk klasikleri.",
+      "databases": ["kitaplar.db#siyer-klasikler"],
+      "estimatedSizeMb": 85.54,
+      "required": false,
+      "mobileDefault": false
+    },
+    {
+      "id": "hadis-kutub-sitte",
+      "name": "Kütüb-i Sitte Hadis Külliyatı",
+      "description": "Sahîh-i Buhârî, Sahîh-i Müslim, Ebû Dâvûd, Tirmizî, Nesâî ve İbn Mâce tam metin + FTS5 indeks.",
+      "databases": ["hadis.db#kutub-sitte"],
+      "estimatedSizeMb": 195.0,
+      "required": false,
+      "mobileDefault": true
+    },
+    {
+      "id": "hadis-ek",
+      "name": "Ek Klasik Hadis Mecmuaları",
+      "description": "Riyâzü's-Sâlihîn (1.878), Sünen-i Dârimî (3.466), Mişkâtü'l-Mesâbîh (6.283), Muvatta ve Kırk Hadis.",
+      "databases": ["hadis.db#extra"],
+      "estimatedSizeMb": 83.48,
+      "required": false,
+      "mobileDefault": false
+    },
+    {
+      "id": "tefsir-tr",
+      "name": "Türkçe Tefsir Paketi",
+      "description": "Elmalılı Hamdi Yazır, Diyanet Kur'an Yolu, Celâleyn, İbn Kesîr ve Kurtubî seçkileri.",
+      "databases": ["tefsir.db#tr"],
+      "estimatedSizeMb": 420.0,
+      "required": false,
+      "mobileDefault": true
+    },
+    {
+      "id": "tefsir-ar",
+      "name": "Klasik Arapça Büyük Tefsirler (Tam Külliyat)",
+      "description": "Taberî, Râzî, Kurtubî, İbn Kesîr, Zemahşerî, Beyzâvî, Nesefî, Âlûsî, Begavî, Suyûtî ve İbn Âşûr tam metinleri.",
+      "databases": ["tefsir.db#ar"],
+      "estimatedSizeMb": 2770.36,
+      "required": false,
+      "mobileDefault": false
+    }
+  ]
+}

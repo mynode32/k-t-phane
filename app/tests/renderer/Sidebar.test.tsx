@@ -12,8 +12,8 @@ const sections: Section[] = [
 describe('Sidebar', () => {
   it('renders every section title and highlights the active one', () => {
     render(<Sidebar sections={sections} activeId="quran" onSelect={() => {}} />)
-    expect(screen.getByText("Kur'an-ı Kerim")).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByText('Tefsir')).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('button', { name: "Kur'an-ı Kerim" })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: 'Tefsir' })).not.toHaveAttribute('aria-current')
   })
 
   it('calls onSelect with the clicked section id', () => {
