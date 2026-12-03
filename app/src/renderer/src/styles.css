@@ -991,8 +991,25 @@ body,
     width: 100%;
     max-width: 100%;
     justify-content: space-between;
-    padding: 5px 7px;
+    padding: 4px 6px;
     gap: 4px;
+    overflow: hidden;
+  }
+
+  .island-nav .island-link,
+  .island-nav .island-cta {
+    min-height: 44px;
+    flex-shrink: 0;
+  }
+
+  .island-nav .island-cta {
+    padding: 4px 4px 4px 12px;
+    font-size: 13px;
+  }
+
+  .mobile-bottom-nav button {
+    min-height: 44px;
+    min-width: 44px;
   }
 
   .island-brand {
@@ -1025,7 +1042,7 @@ body,
     padding-left: 0.75rem !important;
     padding-right: 0.75rem !important;
     padding-top: 0.75rem !important;
-    padding-bottom: 6.25rem !important;
+    padding-bottom: calc(7.5rem + env(safe-area-inset-bottom)) !important;
     max-width: 100vw;
     overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
@@ -1044,8 +1061,21 @@ body,
   .obsidian-stage textarea {
     max-width: 100%;
     min-width: 0;
-    min-height: 38px;
+    min-height: 44px;
     font-size: 14px;
+  }
+
+  .obsidian-stage button:not([data-inline-word]),
+  .obsidian-stage summary {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+
+  /* Keep tiny labels comfortable (>= 12px) on mobile screens */
+  .obsidian-stage .text-\[10px\],
+  .obsidian-stage .text-\[11px\] {
+    font-size: 12px;
+    line-height: 1.45;
   }
 
   .obsidian-stage input[type="checkbox"],

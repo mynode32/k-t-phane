@@ -503,8 +503,8 @@ export default function App(): React.JSX.Element {
               <span className="hidden lg:inline">Odak</span>
             </button>
 
-            {/* Aa Appearance Popover */}
-            <div className="relative" ref={appearanceRef}>
+            {/* Aa Appearance Popover (desktop only — mobile uses bottom Menü drawer) */}
+            <div className="relative hidden md:block" ref={appearanceRef}>
               <button
                 type="button"
                 onClick={() => {

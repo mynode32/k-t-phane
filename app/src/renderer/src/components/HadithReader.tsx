@@ -1577,7 +1577,7 @@ export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): Reac
                 className="mt-1 h-10 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-normal">
                 {visibleSections.map((section) => (
                   <option key={section.section_number} value={section.section_number}>
-                    {section.section_number}. {formatHadithSectionTitle(section.name, section.name_tr)}
+                    {section.section_number}. {formatHadithSectionTitle(section.name, section.name_tr) || 'Giriş / Genel'}
                   </option>
                 ))}
               </select>
