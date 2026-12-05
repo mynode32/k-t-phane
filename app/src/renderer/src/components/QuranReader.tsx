@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import type { AsbabAlNuzulEntry, Ayah, AyahHadithCrossLink, HatimJuz, PageAyah, QuranMarker, QuranTopic, QuranTopicAyahMatch, Surah } from '../../../main/db/queries'
-import { NotesBookmark } from './NotesBookmark'
+import type { Ayah, HatimJuz, PageAyah, QuranMarker, QuranTopic, QuranTopicAyahMatch, Surah } from '../../../main/db/queries'
 import { WordInfoPanel, type ActiveWord } from './WordInfoPanel'
 import { AsbabNuzulBrowser } from './AsbabNuzulBrowser'
 import { AyahHadithMatrix } from './AyahHadithMatrix'
 import { AudioReciterPlayer } from './AudioReciterPlayer'
-import { MealCompareDrawer } from './MealCompareDrawer'
 import { QuranStudyPanel } from './QuranStudyPanel'
 import { tokenizeAyahWords } from '../utils/ayahWords'
 import { getTajweedClass, TAJWEED_LEGEND, tokenizeTajweed } from '../utils/tajweedEngine'
@@ -66,16 +64,10 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
   const [selectedPageAyah, setSelectedPageAyah] = useState<PageAyah | null>(null)
   const [pageInputVal, setPageInputVal] = useState<string>('1')
 
-  // Audio Tilavet & Çoklu Meal state
+  // Audio Tilavet state
   const [isPlaying, setIsPlaying] = useState(false)
   const [playingAyah, setPlayingAyah] = useState<number | null>(null)
   const [audioPlayTrigger, setAudioPlayTrigger] = useState<number>(0)
-  const [comparingAyah, setComparingAyah] = useState<number | null>(null)
-
-  // Esbâb-ı Nüzûl & Hadis Drawer toggle state
-  const [asbabList, setAsbabList] = useState<AsbabAlNuzulEntry[]>([])
-  const [expandedAsbabAyah, setExpandedAsbabAyah] = useState<number | null>(null)
-  const [expandedHadithAyah, setExpandedHadithAyah] = useState<number | null>(null)
 
   // Hatim (cüz) takibi: Kur'an okurken görünür olsun diye buraya taşındı.
   const [hatim, setHatim] = useState<HatimJuz[]>([])
@@ -112,9 +104,6 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
       // ignore
     }
   }
-
-  // Ayet-Hadis Çapraz Bağlantıları state
-  const [ayahHadithLinks, setAyahHadithLinks] = useState<AyahHadithCrossLink[]>([])
 
   // Sets of ayahs in the current surah that have Asbab al-Nuzul or Hadith links
   const [surahAsbabAyahs, setSurahAsbabAyahs] = useState<Set<number>>(new Set())
@@ -211,21 +200,6 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [quranView])
-
-  // Load Asbab al-Nuzul & Related Hadiths for selected ayah
-  useEffect(() => {
-    if (!selected) {
-      setAsbabList([])
-      setAyahHadithLinks([])
-      return
-    }
-    if (window.api.getAsbabAlNuzul) {
-      window.api.getAsbabAlNuzul(selected.surah, selected.ayah).then(setAsbabList).catch(() => setAsbabList([]))
-    }
-    if (window.api.getHadithsForAyah) {
-      window.api.getHadithsForAyah(selected.surah, selected.ayah).then(setAyahHadithLinks).catch(() => setAyahHadithLinks([]))
-    }
-  }, [selected])
 
   // Load Asbab and Hadith badge indicators for all ayahs in currentSurah
   useEffect(() => {
@@ -1131,21 +1105,21 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
                           </div>
                         ) : null}
 
-                        {/* Peaceful Contextual Action Bar: Gentle & Non-intrusive */}
+                        {/* Calm 2-Action Bar: Dinle + Derinleş (opens unified study panel) */}
                         <div
-                          className={`mt-2.5 pt-2 border-t border-stone-200/40 dark:border-stone-700/40 flex flex-wrap items-center justify-between gap-2 transition-opacity duration-200 ${
+                          className={`mt-2.5 pt-2 border-t border-stone-200/40 dark:border-stone-700/40 flex items-center justify-between gap-2 transition-opacity duration-200 ${
                             isSelectedAyah || isCurrentPlaying ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
                           }`}
                           dir="ltr"
                         >
-                          <div className="flex flex-wrap items-center gap-1.5 text-xs font-sans">
+                          <div className="flex items-center gap-1.5 text-xs font-sans">
                             <button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation()
                                 playAyah(a.ayah)
                               }}
-                              className={`inline-flex h-7 items-center justify-center rounded-lg px-2.5 text-[11px] font-semibold border transition ${
+                              className={`inline-flex h-7 items-center justify-center rounded-lg px-2.5 text-[11px] font-semibold border transition cursor-pointer ${
                                 isCurrentPlaying && isPlaying
                                   ? 'border-amber-500 bg-amber-100 text-amber-900 font-bold'
                                   : 'border-stone-300 bg-white hover:bg-stone-50 text-stone-800'
@@ -1159,110 +1133,34 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation()
-                                setComparingAyah((cur) => (cur === a.ayah ? null : a.ayah))
+                                const alreadyOpenHere = studyPanelOpen && isSelectedAyah
+                                onAyahSelect(a.surah, a.ayah)
+                                window.api.setReadingProgress(a.surah, a.ayah)
+                                setStudyPanelOpen(!alreadyOpenHere)
                               }}
-                              className={`inline-flex h-7 items-center justify-center rounded-lg px-2.5 text-[11px] font-semibold border transition ${
-                                comparingAyah === a.ayah
-                                  ? 'border-gold-600 bg-gold-100 text-gold-950 font-bold'
-                                  : 'border-stone-300 bg-white hover:bg-stone-50 text-stone-800'
+                              aria-expanded={studyPanelOpen && isSelectedAyah}
+                              className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-lg px-3 text-[11px] font-semibold border transition cursor-pointer ${
+                                studyPanelOpen && isSelectedAyah
+                                  ? 'border-rubric-600 bg-rubric-50 text-rubric-800 font-bold'
+                                  : 'border-stone-300 bg-white hover:bg-stone-50 text-rubric-800'
                               }`}
-                              title="4 farklı meali kıyasla"
+                              title="Tefsir, meal, hadis, iniş sebebi ve notları tek panelde aç"
                             >
-                              {comparingAyah === a.ayah ? 'Mealleri Kapat' : 'Çoklu Meal'}
+                              <span>{studyPanelOpen && isSelectedAyah ? 'Paneli Kapat' : 'Derinleş'}</span>
+                              {(surahAsbabAyahs.has(a.ayah) || surahHadithAyahs.has(a.ayah)) && (
+                                <span
+                                  className="h-1.5 w-1.5 rounded-full bg-emerald-500"
+                                  title="Bu ayet için hadis veya iniş sebebi kaydı var"
+                                  aria-hidden="true"
+                                />
+                              )}
                             </button>
-
-                            {onGoToTafsir && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  onGoToTafsir(a.surah, a.ayah)
-                                }}
-                                className="inline-flex h-7 items-center justify-center rounded-lg border border-stone-300 bg-white hover:bg-stone-50 px-2.5 text-[11px] font-semibold text-rubric-800 transition"
-                                title="Bu ayetin tefsirini aç"
-                              >
-                                Tefsir
-                              </button>
-                            )}
-
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                void copyAyahToClipboard(a)
-                              }}
-                              className="inline-flex h-7 items-center justify-center rounded-lg border border-stone-300 bg-white hover:bg-stone-50 px-2.5 text-[11px] font-semibold text-stone-800 transition"
-                              title="Metni kopyala"
-                            >
-                              {copiedAyah === a.ayah ? 'Kopyalandı' : 'Kopyala'}
-                            </button>
-                          </div>
-
-                          <div className="flex items-center gap-1.5 text-xs font-sans">
-                            {surahAsbabAyahs.has(a.ayah) && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  onAyahSelect(a.surah, a.ayah)
-                                  window.api.setReadingProgress(a.surah, a.ayah)
-                                  if (window.api.getAsbabAlNuzul) {
-                                    window.api.getAsbabAlNuzul(a.surah, a.ayah).then(setAsbabList).catch(() => setAsbabList([]))
-                                  }
-                                  setExpandedAsbabAyah((prev) => (prev === a.ayah ? null : a.ayah))
-                                }}
-                                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold border transition ${
-                                  expandedAsbabAyah === a.ayah
-                                    ? 'bg-amber-200 text-amber-950 border-amber-400 font-bold'
-                                    : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200/60'
-                                }`}
-                                title="İniş sebebi mevcuttur"
-                              >
-                                <span>{expandedAsbabAyah === a.ayah ? 'İniş Sebebi Kapat' : 'İniş Sebebi'}</span>
-                              </button>
-                            )}
-
-                            {surahHadithAyahs.has(a.ayah) && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  onAyahSelect(a.surah, a.ayah)
-                                  window.api.setReadingProgress(a.surah, a.ayah)
-                                  if (window.api.getHadithsForAyah) {
-                                    window.api.getHadithsForAyah(a.surah, a.ayah).then(setAyahHadithLinks).catch(() => setAyahHadithLinks([]))
-                                  }
-                                  setExpandedHadithAyah((prev) => (prev === a.ayah ? null : a.ayah))
-                                }}
-                                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold border transition ${
-                                  expandedHadithAyah === a.ayah
-                                    ? 'bg-emerald-200 text-emerald-950 border-emerald-400 font-bold'
-                                    : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-emerald-200/60'
-                                }`}
-                                title="İlgili hadis-i şerifler mevcuttur"
-                              >
-                                <span>{expandedHadithAyah === a.ayah ? 'Hadisleri Kapat' : 'İlgili Hadis'}</span>
-                              </button>
-                            )}
                           </div>
                         </div>
                       </div>
 
-                      {/* Çoklu Meal Karşılaştırma Çekmecesi */}
-                      {comparingAyah === a.ayah ? (
-                        <div className="my-3">
-                          <MealCompareDrawer
-                            surah={a.surah}
-                            ayah={a.ayah}
-                            surahName={current?.name_tr}
-                            ayahText={a.text_uthmani}
-                            onClose={() => setComparingAyah(null)}
-                          />
-                        </div>
-                      ) : null}
-
-                      {/* Word Morphology Drawer */}
-                      {activeWord && activeWord.surah === a.surah && activeWord.ayah === a.ayah ? (
+                      {/* Word Morphology Drawer (shown immediately when clicking an Arabic word while panel is closed) */}
+                      {!showSplitStudio && activeWord && activeWord.surah === a.surah && activeWord.ayah === a.ayah ? (
                         <div className="mb-2 rounded-sm border border-gold-600/40 bg-mushaf-100 px-3 py-2">
                           <WordInfoPanel
                             key={`${activeWord.surah}:${activeWord.ayah}:${activeWord.position}`}
@@ -1270,111 +1168,6 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
                             onSearchRoot={onSearchRoot}
                           />
                         </div>
-                      ) : null}
-
-                      {/* Esbâb-ı Nüzûl (İniş Sebebi) Display */}
-                      {(isSelectedAyah || expandedAsbabAyah === a.ayah) && asbabList.length > 0 ? (
-                        <div className="my-4 rounded-xl border border-amber-300/80 bg-stone-50/95 dark:bg-stone-900/80 p-5 shadow-sm text-left font-sans" dir="ltr">
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/70 dark:border-stone-700 pb-2.5 mb-3">
-                            <span className="flex items-center gap-2 font-bold text-base text-rubric-700 dark:text-rubric-400">
-                              <span>Esbâb-ı Nüzûl (Âyetin İniş Sebebi)</span>
-                            </span>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="whitespace-nowrap text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300/60 dark:border-amber-800">
-                                Kaynak: {asbabList[0].source}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  setQuranView('asbab')
-                                }}
-                                className="whitespace-nowrap rounded bg-amber-100 hover:bg-amber-200 text-amber-900 px-2.5 py-0.5 text-xs font-medium border border-amber-300/60 transition"
-                                title="İniş sebepleri ansiklopedisini aç"
-                              >
-                                Ansiklopedide Aç →
-                              </button>
-                            </div>
-                          </div>
-                          {asbabList[0].text_ar ? (
-                            <div
-                              dir="rtl"
-                              lang="ar"
-                              className="font-arabic text-xl text-right leading-[2.2] text-stone-900 dark:text-stone-100 mb-3 p-3 rounded-lg bg-mushaf-50/80 dark:bg-stone-950/40 border border-stone-200/60 dark:border-stone-800"
-                            >
-                              {asbabList[0].text_ar}
-                            </div>
-                          ) : null}
-                          <div className="text-sm sm:text-base leading-relaxed text-stone-800 dark:text-stone-200 font-sans">
-                            {asbabList[0].text_tr}
-                          </div>
-                        </div>
-                      ) : null}
-
-                      {/* İlgili Hadis-i Şerifler (Ayet ↔ Hadis Çapraz Bağlantısı) */}
-                      {(isSelectedAyah || expandedHadithAyah === a.ayah) && ayahHadithLinks.length > 0 ? (
-                        <div className="my-3 rounded-sm border border-emerald-300 bg-emerald-50/70 p-4 text-xs text-emerald-950 text-left font-sans shadow-sm" dir="ltr">
-                          <div className="flex items-center justify-between border-b border-emerald-200 pb-2 mb-2">
-                            <span className="font-bold text-emerald-900 text-sm">Bu Âyet ile İlgili Hadis-i Şerifler ({ayahHadithLinks.length})</span>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setQuranView('cross_links')
-                              }}
-                              className="rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-900 px-2 py-0.5 text-xs font-medium border border-emerald-300 transition"
-                              title="Tüm bağlantıları matris tablosunda aç"
-                            >
-                              Matriste İncele →
-                            </button>
-                          </div>
-                          <div className="space-y-2">
-                            {ayahHadithLinks.map((l) => (
-                              <div key={l.id} className="rounded border border-emerald-200 bg-white p-3 shadow-2xs">
-                                <div className="flex items-center justify-between mb-1 font-bold text-emerald-900">
-                                  <span>{l.book_title} · Hadis {l.hadith_number}</span>
-                                  <div className="flex items-center gap-2">
-                                    <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] uppercase font-semibold text-emerald-800">
-                                      {l.relationship_type === 'tefsir' ? 'Tefsir' : l.relationship_type === 'hukum' ? 'Ahkâm' : l.relationship_type === 'fazilet' ? 'Fazilet' : 'Nüzul'}
-                                    </span>
-                                    {onGoToHadith && (
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation()
-                                          onGoToHadith(l.book_id, l.hadith_number)
-                                        }}
-                                        className="rounded bg-emerald-700 hover:bg-emerald-800 px-2 py-0.5 text-[10px] font-bold text-white transition shadow-2xs"
-                                        title="Bu hadisi Hadis ekranında aç"
-                                      >
-                                        Hadise Git →
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-                                {l.hadith_text_tr ? (
-                                  <p className="text-stone-800 text-xs leading-relaxed mb-1">{l.hadith_text_tr}</p>
-                                ) : null}
-                                {l.note_tr ? (
-                                  <p className="text-[11px] text-stone-600 italic"><strong>İrtibat:</strong> {l.note_tr}</p>
-                                ) : null}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      ) : null}
-
-                      {/* Notes and Bookmark */}
-                      {isSelectedAyah ? (
-                        <NotesBookmark
-                          targetType="ayah"
-                          targetId={`${a.surah}:${a.ayah}`}
-                          snippet={{
-                            arabicText: a.text_uthmani,
-                            turkishText: a.translation_tr ?? undefined,
-                            sourceTitle: `${current?.name_tr ?? 'Sûre'} ${a.surah}:${a.ayah}`
-                          }}
-                        />
                       ) : null}
                     </li>
                   )
@@ -1393,8 +1186,21 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
                   ayahText={currentAyah?.text_uthmani}
                   ayahTranslation={currentAyah?.translation_tr}
                   activeWord={activeWord}
+                  hasAsbab={surahAsbabAyahs.has(currentAyah?.ayah ?? 1)}
+                  hasHadith={surahHadithAyahs.has(currentAyah?.ayah ?? 1)}
+                  copied={copiedAyah === (currentAyah?.ayah ?? 1)}
+                  onCopyAyah={currentAyah ? () => void copyAyahToClipboard(currentAyah) : undefined}
                   onSearchRoot={onSearchRoot}
                   onOpenFullTafsir={onGoToTafsir}
+                  onGoToHadith={onGoToHadith}
+                  onOpenAsbab={() => {
+                    setStudyPanelOpen(false)
+                    setQuranView('asbab')
+                  }}
+                  onOpenMatrix={() => {
+                    setStudyPanelOpen(false)
+                    setQuranView('cross_links')
+                  }}
                   onClose={() => setStudyPanelOpen(false)}
                 />
               )}

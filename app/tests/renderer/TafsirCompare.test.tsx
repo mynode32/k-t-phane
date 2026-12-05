@@ -79,7 +79,7 @@ describe('TafsirCompare', () => {
     })
     render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: /Tefsir Seç/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Kaynakları Seç/ }))
     fireEvent.click(await screen.findByText("Câmiu'l-Beyân"))
 
     const text = await screen.findByText('Taberî tefsiri metni')
@@ -125,7 +125,7 @@ describe('TafsirCompare', () => {
       ...store
     })
     const { rerender } = render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
-    fireEvent.click(await screen.findByRole('button', { name: /Tefsir Seç/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Kaynakları Seç/ }))
     fireEvent.click(await screen.findByText("Câmiu'l-Beyân"))
     await screen.findByText('Taberî metni')
 
@@ -163,6 +163,7 @@ describe('TafsirCompare', () => {
     render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
     await screen.findByText('Taberî metni')
 
+    fireEvent.click(await screen.findByRole('button', { name: /Kaynakları Seç/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Seçimi Temizle' }))
 
     expect(await screen.findByText(/Henüz tefsir seçmedin/)).toBeInTheDocument()
@@ -172,6 +173,7 @@ describe('TafsirCompare', () => {
   it('disables the reset button when nothing is selected', async () => {
     stubApi({})
     render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Kaynakları Seç/ }))
     expect(await screen.findByRole('button', { name: 'Seçimi Temizle' })).toBeDisabled()
   })
 
@@ -196,7 +198,8 @@ describe('TafsirCompare', () => {
     })
     render(<TafsirCompare selected={{ surah: 1, ayah: 1 }} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: /Meal Seç/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Kaynakları Seç/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /Mealler/ }))
     fireEvent.click(await screen.findByText('Elmalılı Hamdi Yazır'))
 
     expect(await screen.findByText('Elmalılı meal metni')).toBeInTheDocument()

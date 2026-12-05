@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from '../../src/renderer/src/App'
 import { createWebApiBase } from '../../src/renderer/src/platform/webApiBridge'
 import { clearMobileLibraryClient, registerMobileLibraryClient } from '../../src/renderer/src/platform/libraryClient'
@@ -121,39 +121,48 @@ describe('Mobile Android full interaction smoke test', () => {
     // Home should render
     expect(await screen.findByText(/Günün Âyeti/i)).toBeInTheDocument()
 
-    // Mobile bottom nav: Kur'an
+    // Mobile bottom nav: Kur'an + sub-tabs (Tefsir, Sûreni Bul)
     fireEvent.click(screen.getByRole('button', { name: "Mobil Kur'an" }))
     await waitFor(() => expect(screen.getAllByText(/Fâtiha/i).length).toBeGreaterThan(0))
 
-    // Mobile bottom nav: Tefsir
-    fireEvent.click(screen.getByRole('button', { name: 'Mobil Tefsir' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Mobil Tefsir' })).toBeInTheDocument())
+    const quranSubNav = screen.getByRole('navigation', { name: "Kur'an alt menüsü" })
+    fireEvent.click(within(quranSubNav).getByRole('button', { name: 'Tefsir' }))
+    await waitFor(() =>
+      expect(within(screen.getByRole('navigation', { name: "Kur'an alt menüsü" })).getByRole('button', { name: 'Tefsir' })).toHaveAttribute(
+        'aria-current',
+        'page'
+      )
+    )
 
-    // Mobile bottom nav: Hadis
-    fireEvent.click(screen.getByRole('button', { name: 'Mobil Hadis' }))
+    fireEvent.click(within(screen.getByRole('navigation', { name: "Kur'an alt menüsü" })).getByRole('button', { name: 'Sûreni Bul' }))
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('navigation', { name: "Kur'an alt menüsü" })).getByRole('button', { name: 'Sûreni Bul' })
+      ).toHaveAttribute('aria-current', 'page')
+    )
+
+    // Mobile bottom nav: İlimler (Hadis) + sub-tabs (Hanefî Fıkhı, Mecelle, Lügat & Kök)
+    fireEvent.click(screen.getByRole('button', { name: 'Mobil İlimler' }))
     await waitFor(() => expect(screen.getAllByText(/Sahîh-i Buhârî/i).length).toBeGreaterThan(0))
 
-    // Open Mobile Drawer and visit every active secondary section
-    const sectionsToVisit = [
-      'Sûreni Bul',
-      'Hanefî Fıkhı',
-      'Lügat & Kök',
-      'Çalışma Masası',
-      'Yapay Zekâ Asistanı',
-      'Genel Arama',
-      'Ayarlar & Sunucu'
-    ]
-
-    for (const label of sectionsToVisit) {
-      fireEvent.click(screen.getByRole('button', { name: 'Mobil Tüm İlimler Menüsü' }))
-      expect(screen.queryByRole('button', { name: 'Siyer-i Nebî' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Zikir & Dua' })).not.toBeInTheDocument()
-      const btns = await screen.findAllByRole('button', { name: label })
-      fireEvent.click(btns[btns.length - 1])
+    for (const subLabel of ['Hanefî Fıkhı', 'Mecelle', 'Lügat & Kök']) {
+      const ilimlerSubNav = screen.getByRole('navigation', { name: 'İlimler alt menüsü' })
+      fireEvent.click(within(ilimlerSubNav).getByRole('button', { name: subLabel }))
       await waitFor(() => {
         expect(screen.getByRole('navigation', { name: 'Mobil alt gezinme' })).toBeInTheDocument()
       })
     }
+
+    // Mobile bottom nav: Çalışma & Ayarlar
+    fireEvent.click(screen.getByRole('button', { name: 'Mobil Çalışma' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Mobil Çalışma' })).toHaveAttribute('aria-current', 'page'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mobil Ayarlar' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Mobil Ayarlar' })).toHaveAttribute('aria-current', 'page'))
+
+    // Global Search CTA
+    fireEvent.click(screen.getByTitle('Genel Arama (Ctrl+K)'))
+    await waitFor(() => expect(screen.getByRole('navigation', { name: 'Mobil alt gezinme' })).toBeInTheDocument())
 
     // Test Aa Appearance Popover & AI Drawer
     fireEvent.click(screen.getByTitle('Tema ve yazı boyutu'))

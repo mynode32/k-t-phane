@@ -273,4 +273,19 @@ describe('QuranReader', () => {
     expect(await screen.findByText('Besmele rivayeti')).toBeInTheDocument()
     expect(listAllAyahHadithLinks).toHaveBeenCalled()
   })
+
+  it('opens the unified Derinleş study panel with all 5 tabs from an ayah', async () => {
+    render(<QuranReader selected={null} onAyahSelect={() => {}} />)
+    await screen.findByText('بِسْمِ')
+
+    const deepenButtons = screen.getAllByRole('button', { name: 'Derinleş' })
+    fireEvent.click(deepenButtons[0])
+
+    expect(await screen.findByRole('complementary', { name: "Kur'an Çalışma Paneli" })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Tefsir' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Meal' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Hadis' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'İniş Sebebi' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Kelime & Not' })).toBeInTheDocument()
+  })
 })

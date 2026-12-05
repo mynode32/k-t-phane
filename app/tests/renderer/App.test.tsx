@@ -88,6 +88,7 @@ describe('App', () => {
     })
     render(<App />)
 
+    fireEvent.click(await screen.findByTitle('Tema ve yazı boyutu'))
     const toggleBtn = await screen.findByRole('button', { name: /Odak/ })
     fireEvent.click(toggleBtn)
 
@@ -131,6 +132,7 @@ describe('App', () => {
     })
     render(<App />)
 
+    fireEvent.click(await screen.findByRole('button', { name: "Kur'an" }))
     fireEvent.click(await screen.findByRole('button', { name: 'Tefsir' }))
 
     expect(await screen.findByRole('button', { name: 'Sonraki ayet ▶' })).toBeInTheDocument()

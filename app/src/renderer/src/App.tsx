@@ -28,7 +28,6 @@ import {
   isAndroidNativeApp
 } from './platform/capacitorSqliteBridge'
 import { getApiBaseUrl } from './platform/webApiBridge'
-import type { Section } from './types'
 import type { ArabicPhraseTranslation } from '../../main/db/queries'
 
 const THEMES: { id: Theme; label: string; swatch: string }[] = [
@@ -37,22 +36,46 @@ const THEMES: { id: Theme; label: string; swatch: string }[] = [
   { id: 'sepia', label: 'Sepya', swatch: '#efe6d5' }
 ]
 
-const PRIMARY_NAV_IDS = new Set(['sure_calis', 'quran', 'tefsir', 'hadis', 'hanefi_fikih'])
-const HIDDEN_SECTION_IDS = new Set(['siyer', 'usul', 'klasikler', 'zikir', 'kisisel'])
+type TopNavId = 'home' | 'quran_group' | 'ilimler_group' | 'favoriler' | 'ayarlar'
 
-const DEFAULT_SECTIONS: Section[] = [
-  { id: 'sure_calis', title: 'Sûreni Bul', icon: 'compass', screen: 'genel_okuyucu' },
-  { id: 'quran', title: "Kur'an-ı Kerim", icon: 'book-open', screen: 'ayet_karsilastirma' },
-  { id: 'tefsir', title: 'Tefsir', icon: 'layers', screen: 'ayet_karsilastirma' },
-  { id: 'hadis', title: 'Hadis', icon: 'book', screen: 'genel_okuyucu' },
-  { id: 'hanefi_fikih', title: 'Hanefî Fıkhı', icon: 'scale', screen: 'genel_okuyucu' },
-  { id: 'mecelle', title: 'Mecelle 100 Kâide', icon: 'scroll', screen: 'genel_okuyucu' },
-  { id: 'lugat', title: 'Lügat ve Istılahlar', icon: 'search', screen: 'sozluk' },
-  { id: 'arama', title: 'Genel Arama', icon: 'search', screen: 'genel_okuyucu' },
-  { id: 'favoriler', title: 'Çalışma Masası & Notlar', icon: 'bookmark', screen: 'genel_okuyucu' },
-  { id: 'asistan', title: 'Yapay Zekâ Asistanı', icon: 'sparkles', screen: 'sohbet' },
-  { id: 'ayarlar', title: 'Ayarlar', icon: 'settings', screen: 'genel_okuyucu' }
+interface SubTabItem {
+  id: string
+  label: string
+  icon: string
+}
+
+const QURAN_SUBTABS: SubTabItem[] = [
+  { id: 'quran', label: "Kur'an-ı Kerim", icon: 'book-open' },
+  { id: 'tefsir', label: 'Tefsir', icon: 'layers' },
+  { id: 'sure_calis', label: 'Sûreni Bul', icon: 'compass' }
 ]
+
+const ILIMLER_SUBTABS: SubTabItem[] = [
+  { id: 'hadis', label: 'Hadis', icon: 'book' },
+  { id: 'hanefi_fikih', label: 'Hanefî Fıkhı', icon: 'scale' },
+  { id: 'mecelle', label: 'Mecelle', icon: 'scroll' },
+  { id: 'lugat', label: 'Lügat & Kök', icon: 'search' }
+]
+
+const QURAN_GROUP_IDS = new Set(QURAN_SUBTABS.map((t) => t.id))
+const ILIMLER_GROUP_IDS = new Set([...ILIMLER_SUBTABS.map((t) => t.id), 'siyer', 'usul', 'klasikler', 'zikir'])
+
+const TOP_NAV_ITEMS: { id: TopNavId; label: string; icon: string; defaultSection: string }[] = [
+  { id: 'home', label: 'Bugün', icon: 'home', defaultSection: 'home' },
+  { id: 'quran_group', label: "Kur'an", icon: 'book-open', defaultSection: 'quran' },
+  { id: 'ilimler_group', label: 'İlimler', icon: 'library', defaultSection: 'hadis' },
+  { id: 'favoriler', label: 'Çalışma', icon: 'bookmark', defaultSection: 'favoriler' },
+  { id: 'ayarlar', label: 'Ayarlar', icon: 'settings', defaultSection: 'ayarlar' }
+]
+
+function getTopNavForSection(sectionId: string): TopNavId | null {
+  if (sectionId === 'home') return 'home'
+  if (QURAN_GROUP_IDS.has(sectionId)) return 'quran_group'
+  if (ILIMLER_GROUP_IDS.has(sectionId)) return 'ilimler_group'
+  if (sectionId === 'favoriler' || sectionId === 'kisisel') return 'favoriler'
+  if (sectionId === 'ayarlar') return 'ayarlar'
+  return null
+}
 
 export default function App(): React.JSX.Element {
   const [activeId, setActiveId] = useState('home')
@@ -69,9 +92,7 @@ export default function App(): React.JSX.Element {
   const [aiDrawerOpen, setAiDrawerOpen] = useState(false)
   const [drawerPrompt, setDrawerPrompt] = useState<string | null>(null)
   const [focusMode, setFocusMode] = useState(false)
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
   const [otaReadyBuildId, setOtaReadyBuildId] = useState<string | null>(null)
   const [desktopUpdateVersion, setDesktopUpdateVersion] = useState<string | null>(null)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
@@ -144,9 +165,7 @@ export default function App(): React.JSX.Element {
   useEffect(() => {
     if (typeof window === 'undefined') return
     const onPopState = (): void => {
-      if (mobileDrawerOpen) {
-        setMobileDrawerOpen(false)
-      } else if (aiDrawerOpen) {
+      if (aiDrawerOpen) {
         setAiDrawerOpen(false)
       } else if (globalArabicPopup) {
         setGlobalArabicPopup(null)
@@ -158,14 +177,14 @@ export default function App(): React.JSX.Element {
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
-  }, [activeId, mobileDrawerOpen, aiDrawerOpen, globalArabicPopup, appearanceOpen])
+  }, [activeId, aiDrawerOpen, globalArabicPopup, appearanceOpen])
 
   const { zoom, zoomIn, zoomOut, reset, readingZoom, readingZoomIn, readingZoomOut, resetReadingZoom } = useArabicZoom()
   const { theme, setTheme } = useTheme()
-  const [sections, setSections] = useState<Section[]>(DEFAULT_SECTIONS)
   const appearanceRef = useRef<HTMLDivElement | null>(null)
-  const moreRef = useRef<HTMLDivElement | null>(null)
   const sectionScrollMapRef = useRef<Record<string, number>>({})
+  const lastQuranTabRef = useRef<string>('quran')
+  const lastIlimlerTabRef = useRef<string>('hadis')
 
   useEffect(() => {
     window.api
@@ -177,19 +196,16 @@ export default function App(): React.JSX.Element {
   }, [])
 
   useEffect(() => {
-    if (!appearanceOpen && !moreMenuOpen) return
+    if (!appearanceOpen) return
     function onPointerDown(e: Event): void {
       const target = e.target as Node
       if (appearanceRef.current && !appearanceRef.current.contains(target)) {
         setAppearanceOpen(false)
       }
-      if (moreRef.current && !moreRef.current.contains(target)) {
-        setMoreMenuOpen(false)
-      }
     }
     window.addEventListener('pointerdown', onPointerDown)
     return () => window.removeEventListener('pointerdown', onPointerDown)
-  }, [appearanceOpen, moreMenuOpen])
+  }, [appearanceOpen])
 
   function toggleFocusMode(): void {
     setFocusMode((prev) => {
@@ -204,7 +220,6 @@ export default function App(): React.JSX.Element {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setAppearanceOpen(false)
-        setMoreMenuOpen(false)
         setActiveId('arama')
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') {
         e.preventDefault()
@@ -214,14 +229,13 @@ export default function App(): React.JSX.Element {
         toggleFocusMode()
       } else if (e.key === 'Escape') {
         if (appearanceOpen) setAppearanceOpen(false)
-        else if (moreMenuOpen) setMoreMenuOpen(false)
         else if (globalArabicPopup) setGlobalArabicPopup(null)
         else if (aiDrawerOpen) setAiDrawerOpen(false)
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [appearanceOpen, moreMenuOpen, globalArabicPopup, aiDrawerOpen])
+  }, [appearanceOpen, globalArabicPopup, aiDrawerOpen])
 
   useEffect(() => {
     window.api
@@ -234,36 +248,28 @@ export default function App(): React.JSX.Element {
       .catch(() => undefined)
   }, [])
 
-  useEffect(() => {
-    if (typeof window.api.listSections !== 'function') return
-    window.api
-      .listSections()
-      .then((loaded) => {
-        if (Array.isArray(loaded) && loaded.length > 0) {
-          const filtered = loaded.filter((s) => !HIDDEN_SECTION_IDS.has(s.id))
-          if (!filtered.some((s) => s.id === 'sure_calis')) {
-            filtered.unshift({ id: 'sure_calis', title: 'Sûreni Bul', icon: 'compass', screen: 'genel_okuyucu' })
-          }
-          if (!filtered.some((s) => s.id === 'mecelle')) {
-            const hfIdx = filtered.findIndex((s) => s.id === 'hanefi_fikih')
-            const mecelleSec: Section = { id: 'mecelle', title: 'Mecelle 100 Kâide', icon: 'scroll', screen: 'genel_okuyucu' }
-            if (hfIdx >= 0) filtered.splice(hfIdx + 1, 0, mecelleSec)
-            else filtered.push(mecelleSec)
-          }
-          if (filtered.length > 0) setSections(filtered)
-        }
-      })
-      .catch(() => {
-        // varsayılan menüde kal
-      })
-  }, [])
-
   function selectSection(id: string): void {
     if (id !== 'tefsir') setTafsirGoTo(null)
+    if (QURAN_GROUP_IDS.has(id)) lastQuranTabRef.current = id
+    if (ILIMLER_SUBTABS.some((t) => t.id === id)) lastIlimlerTabRef.current = id
     setGlobalArabicPopup(null)
-    setMoreMenuOpen(false)
     setAppearanceOpen(false)
     setActiveId(id)
+  }
+
+  function selectTopNav(navId: TopNavId): void {
+    if (navId === 'quran_group') {
+      const target = QURAN_GROUP_IDS.has(activeId) ? 'quran' : lastQuranTabRef.current
+      selectSection(target)
+      return
+    }
+    if (navId === 'ilimler_group') {
+      const target = ILIMLER_GROUP_IDS.has(activeId) ? 'hadis' : lastIlimlerTabRef.current
+      selectSection(target)
+      return
+    }
+    const item = TOP_NAV_ITEMS.find((t) => t.id === navId)
+    selectSection(item?.defaultSection ?? 'home')
   }
 
   function bindSectionScroll(id: string): {
@@ -388,18 +394,19 @@ export default function App(): React.JSX.Element {
     }
   }
 
-  const primarySections = sections.filter((s) => PRIMARY_NAV_IDS.has(s.id))
-  const secondarySections = sections.filter(
-    (s) => !PRIMARY_NAV_IDS.has(s.id) && s.id !== 'arama' && s.id !== 'asistan' && s.id !== 'ayarlar'
-  )
-  const isSecondaryActive = secondarySections.some((s) => s.id === activeId)
-  const activeSecondaryTitle = secondarySections.find((s) => s.id === activeId)?.title
+  const activeTopNav = getTopNavForSection(activeId)
+  const activeSubTabs =
+    activeTopNav === 'quran_group'
+      ? QURAN_SUBTABS
+      : activeTopNav === 'ilimler_group'
+        ? ILIMLER_SUBTABS
+        : null
 
   return (
     <div className="obsidian-shell" data-section={activeId} onMouseUp={handleGlobalArabicMouseUp}>
       <div className="obsidian-ambient" aria-hidden="true" />
 
-      {/* Floating Glass Island Navbar */}
+      {/* Floating Glass Island Navbar — 5 core destinations */}
       {!focusMode ? (
         <header className="island-wrap">
           <nav className="island-nav" aria-label="Ana gezinme">
@@ -408,7 +415,7 @@ export default function App(): React.JSX.Element {
               className="island-brand"
               onClick={() => selectSection('home')}
               aria-current={activeId === 'home' ? 'page' : undefined}
-              title="Kütüphanem — Keşfet"
+              title="Kütüphanem — Bugün"
             >
               <span className="island-brand__dot" aria-hidden="true">
                 <NavIcon icon="book-open" />
@@ -416,101 +423,33 @@ export default function App(): React.JSX.Element {
               <strong>Kütüphanem</strong>
             </button>
 
-            <span className="island-sep hidden sm:block" aria-hidden="true" />
+            <span className="island-sep hidden md:block" aria-hidden="true" />
 
             <div className="hidden md:flex items-center gap-1">
-              {primarySections.map((sec) => (
-                <button
-                  key={sec.id}
-                  type="button"
-                  onClick={() => selectSection(sec.id)}
-                  aria-current={activeId === sec.id ? 'page' : undefined}
-                  className="island-link"
-                >
-                  <span>{sec.title}</span>
-                </button>
-              ))}
-            </div>
-
-            {/* Secondary / More Disciplines Glass Popover (desktop only; mobile uses bottom sheet) */}
-            <div className="relative hidden md:block" ref={moreRef}>
-              <button
-                type="button"
-                onClick={() => {
-                  setAppearanceOpen(false)
-                  setMoreMenuOpen((o) => !o)
-                }}
-                aria-expanded={moreMenuOpen}
-                className={`island-link ${isSecondaryActive || moreMenuOpen ? 'island-link--active' : ''}`}
-              >
-                <span>{activeSecondaryTitle ?? 'İlimler'}</span>
-                <span className="text-[10px] opacity-70" aria-hidden="true">▾</span>
-              </button>
-
-              {moreMenuOpen && (
-                <div className="obsidian-popover left-0 right-auto w-60" role="menu">
-                  <div className="md:hidden mb-2 pb-2 border-b border-stone-200 space-y-0.5">
-                    {primarySections.map((sec) => (
-                      <button
-                        key={sec.id}
-                        type="button"
-                        onClick={() => selectSection(sec.id)}
-                        className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium transition cursor-pointer ${
-                          activeId === sec.id
-                            ? 'bg-rubric-50 text-rubric-700 font-semibold'
-                            : 'text-stone-700 hover:bg-stone-100'
-                        }`}
-                      >
-                        <span className="h-4 w-4 opacity-80"><NavIcon icon={sec.icon} /></span>
-                        <span>{sec.title}</span>
-                      </button>
-                    ))}
-                  </div>
-                  <div className="space-y-0.5">
-                    {secondarySections.map((sec) => (
-                      <button
-                        key={sec.id}
-                        type="button"
-                        onClick={() => selectSection(sec.id)}
-                        className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium transition cursor-pointer ${
-                          activeId === sec.id
-                            ? 'bg-rubric-50 text-rubric-700 font-semibold'
-                            : 'text-stone-700 hover:bg-stone-100'
-                        }`}
-                      >
-                        <span className="h-4 w-4 opacity-80">
-                          <NavIcon icon={sec.id === 'favoriler' ? 'bookmark' : sec.icon} />
-                        </span>
-                        <span>{sec.title}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+              {TOP_NAV_ITEMS.map((item) => {
+                const isActive = activeTopNav === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => selectTopNav(item.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`island-link ${isActive ? 'island-link--active' : ''}`}
+                  >
+                    <NavIcon icon={item.icon} />
+                    <span>{item.label}</span>
+                  </button>
+                )
+              })}
             </div>
 
             <span className="island-sep hidden md:block" aria-hidden="true" />
 
-            {/* Focus mode toggle (desktop only) */}
-            <button
-              type="button"
-              onClick={toggleFocusMode}
-              aria-pressed={focusMode}
-              className="island-link hidden md:inline-flex"
-              title="Odak okuma modu (F9)"
-            >
-              <NavIcon icon="panel" />
-              <span className="hidden lg:inline">Odak</span>
-            </button>
-
-            {/* Aa Appearance Popover (desktop only — mobile uses bottom Menü drawer) */}
-            <div className="relative hidden md:block" ref={appearanceRef}>
+            {/* Aa Appearance + Focus Mode + Feedback Popover */}
+            <div className="relative" ref={appearanceRef}>
               <button
                 type="button"
-                onClick={() => {
-                  setMoreMenuOpen(false)
-                  setAppearanceOpen((o) => !o)
-                }}
+                onClick={() => setAppearanceOpen((o) => !o)}
                 aria-expanded={appearanceOpen}
                 aria-haspopup="dialog"
                 className={`island-link ${appearanceOpen ? 'island-link--active' : ''}`}
@@ -609,34 +548,34 @@ export default function App(): React.JSX.Element {
                       </div>
                     </div>
                   </div>
+
+                  <div className="mt-3.5 pt-3 border-t border-stone-200 flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppearanceOpen(false)
+                        toggleFocusMode()
+                      }}
+                      className="flex items-center gap-1.5 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100 cursor-pointer"
+                      title="Odak okuma modu (F9)"
+                    >
+                      <NavIcon icon="panel" />
+                      <span>Odak Modu</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppearanceOpen(false)
+                        setFeedbackOpen(true)
+                      }}
+                      className="rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100 cursor-pointer"
+                    >
+                      Geri Bildirim
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
-
-            {/* Dedicated Settings Button (separate from İlimler) */}
-            <button
-              type="button"
-              onClick={() => selectSection('ayarlar')}
-              aria-current={activeId === 'ayarlar' ? 'page' : undefined}
-              className={`island-link hidden md:inline-flex ${activeId === 'ayarlar' ? 'island-link--active' : ''}`}
-              title="Ayarlar"
-            >
-              <NavIcon icon="settings" />
-              <span className="hidden xl:inline">Ayarlar</span>
-            </button>
-
-            {/* Feedback Button */}
-            <button
-              type="button"
-              onClick={() => setFeedbackOpen(true)}
-              className="island-link hidden md:inline-flex"
-              title="Geri Bildirim Gönder"
-            >
-              <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-              </svg>
-              <span className="hidden xl:inline">Geri Bildirim</span>
-            </button>
 
             {/* AI Drawer Toggle */}
             <button
@@ -740,6 +679,62 @@ export default function App(): React.JSX.Element {
           >
             Sunucuyu Bağla →
           </button>
+        </div>
+      )}
+
+      {/* PWA Install Prompt Banner */}
+      {deferredInstallPrompt && !focusMode && (
+        <div className="mx-3 mt-1 mb-1 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rubric-600/40 bg-rubric-50/90 px-3.5 py-2 text-xs text-rubric-900 shadow-sm">
+          <span className="font-medium">Kütüphanem&apos;i ana ekranına uygulama olarak ekleyebilirsin.</span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={async () => {
+                await deferredInstallPrompt.prompt()
+                setDeferredInstallPrompt(null)
+              }}
+              className="whitespace-nowrap rounded-full bg-rubric-700 px-3 py-1 font-semibold text-white cursor-pointer"
+            >
+              Ana Ekrana Kur
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeferredInstallPrompt(null)}
+              className="rounded-full px-2 py-1 text-rubric-700/70 hover:text-rubric-900 cursor-pointer"
+            >
+              Kapat
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Contextual Sub-Navigation Bar (Kur'an: Kur'an / Tefsir / Sûreni Bul · İlimler: Hadis / Fıkıh / Mecelle / Lügat) */}
+      {!focusMode && activeSubTabs && libraryEmpty === false && (
+        <div className="mx-auto w-full max-w-4xl px-3 pt-1.5 pb-0.5">
+          <nav
+            aria-label={activeTopNav === 'quran_group' ? "Kur'an alt menüsü" : 'İlimler alt menüsü'}
+            className="flex items-center gap-1 overflow-x-auto rounded-2xl border border-stone-200/80 bg-stone-100/70 p-1 backdrop-blur-md no-scrollbar"
+          >
+            {activeSubTabs.map((tab) => {
+              const isCurrent = activeId === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => selectSection(tab.id)}
+                  aria-current={isCurrent ? 'page' : undefined}
+                  className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+                    isCurrent
+                      ? 'bg-white text-rubric-700 font-semibold shadow-xs ring-1 ring-stone-200/80'
+                      : 'text-stone-600 hover:text-stone-900 hover:bg-white/50'
+                  }`}
+                >
+                  <NavIcon icon={tab.icon} />
+                  <span>{tab.label}</span>
+                </button>
+              )
+            })}
+          </nav>
         </div>
       )}
 
@@ -1018,154 +1013,22 @@ export default function App(): React.JSX.Element {
         </div>
       )}
 
-      {/* Mobile Full Menu Bottom Sheet (< 768px) */}
-      {mobileDrawerOpen && (
-        <div
-          className="fixed inset-0 z-50 flex flex-col justify-end bg-black/65 backdrop-blur-xs md:hidden"
-          onClick={() => setMobileDrawerOpen(false)}
-        >
-          <div
-            className="bezel-outer mx-2 mb-2 max-h-[82vh] flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              className="bezel-inner flex flex-col overflow-y-auto p-4 space-y-4"
-              style={{ backgroundColor: 'var(--popover-bg)' }}
-            >
-              <div className="flex items-center justify-between border-b border-stone-200 pb-2.5">
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-500">KÜTÜPHANEM</p>
-                  <h3 className="text-sm font-semibold text-stone-900">Tüm İlimler & Araçlar</h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setMobileDrawerOpen(false)}
-                  className="rounded-full border border-stone-200 px-3 py-1 text-xs text-stone-600"
-                >
-                  Kapat
-                </button>
-              </div>
-
-              {deferredInstallPrompt && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await deferredInstallPrompt.prompt()
-                    setDeferredInstallPrompt(null)
-                  }}
-                  className="w-full rounded-xl bg-rubric-700 px-4 py-2.5 text-xs font-semibold text-white shadow-sm"
-                >
-                  Uygulamayı Telefona İndir / Ana Ekrana Kur
-                </button>
-              )}
-
-              <div className="grid grid-cols-2 gap-2">
-                {[
-                  { id: 'sure_calis', label: 'Sûreni Bul', icon: 'compass' },
-                  { id: 'hanefi_fikih', label: 'Hanefî Fıkhı', icon: 'scale' },
-                  { id: 'mecelle', label: 'Mecelle 100 Kâide', icon: 'scroll' },
-                  { id: 'lugat', label: 'Lügat & Kök', icon: 'search' },
-                  { id: 'favoriler', label: 'Çalışma Masası', icon: 'bookmark' },
-                  { id: 'asistan', label: 'Yapay Zekâ Asistanı', icon: 'sparkles' },
-                  { id: 'arama', label: 'Genel Arama', icon: 'search' },
-                  { id: 'ayarlar', label: 'Ayarlar & Sunucu', icon: 'settings' }
-                ].map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      selectSection(item.id)
-                      setMobileDrawerOpen(false)
-                    }}
-                    className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition ${
-                      activeId === item.id
-                        ? 'border-rubric-600 bg-rubric-50 text-rubric-700 font-semibold'
-                        : 'border-stone-200 text-stone-700 hover:bg-stone-100'
-                    }`}
-                  >
-                    <NavIcon icon={item.icon} />
-                    <span>{item.label}</span>
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileDrawerOpen(false)
-                    setFeedbackOpen(true)
-                  }}
-                  className="col-span-2 flex items-center justify-center gap-2 rounded-xl border border-rubric-600/30 bg-rubric-50/60 px-3 py-2.5 text-xs font-semibold text-rubric-800 transition hover:bg-rubric-50"
-                >
-                  <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                  </svg>
-                  <span>Geri Bildirim Gönder</span>
-                </button>
-              </div>
-
-              <div className="border-t border-stone-200 pt-3 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  {THEMES.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setTheme(t.id)}
-                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${
-                        theme === t.id ? 'border-rubric-600 bg-rubric-50 text-rubric-700' : 'border-stone-200 text-stone-600'
-                      }`}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={zoomOut}
-                    aria-label="Mobil yazıyı küçült"
-                    className="h-8 w-8 rounded-lg border border-stone-200 text-sm"
-                  >
-                    −
-                  </button>
-                  <button
-                    type="button"
-                    onClick={zoomIn}
-                    aria-label="Mobil yazıyı büyüt"
-                    className="h-8 w-8 rounded-lg border border-stone-200 text-sm"
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Mobile Responsive Bottom Navigation (< 768px) */}
+      {/* Mobile Responsive Bottom Navigation (< 768px) — 5 core destinations */}
       {!focusMode && (
         <nav
           aria-label="Mobil alt gezinme"
           className="mobile-bottom-nav fixed bottom-2.5 left-2.5 right-2.5 z-40 flex items-center justify-around px-1.5 py-1.5 md:hidden"
         >
-          {(
-            [
-              { id: 'home', label: 'Keşfet', icon: 'home' },
-              { id: 'quran', label: "Kur'an", icon: 'book' },
-              { id: 'tefsir', label: 'Tefsir', icon: 'layers' },
-              { id: 'hadis', label: 'Hadis', icon: 'scroll' }
-            ] as const
-          ).map((item) => {
-            const active = activeId === item.id
+          {TOP_NAV_ITEMS.map((item) => {
+            const active = activeTopNav === item.id
             return (
               <button
                 key={item.id}
                 type="button"
                 aria-label={`Mobil ${item.label}`}
-                onClick={() => {
-                  setMobileDrawerOpen(false)
-                  selectSection(item.id)
-                }}
-                className={`flex flex-col items-center gap-0.5 rounded-full px-3 py-1 text-[10px] font-medium transition cursor-pointer ${
+                aria-current={active ? 'page' : undefined}
+                onClick={() => selectTopNav(item.id)}
+                className={`flex flex-col items-center gap-0.5 rounded-full px-2.5 py-1 text-[10px] font-medium transition cursor-pointer ${
                   active ? 'island-link--active' : 'text-stone-500 hover:text-stone-900'
                 }`}
               >
@@ -1174,18 +1037,6 @@ export default function App(): React.JSX.Element {
               </button>
             )
           })}
-          <button
-            type="button"
-            aria-label="Mobil Tüm İlimler Menüsü"
-            aria-expanded={mobileDrawerOpen}
-            onClick={() => setMobileDrawerOpen((v) => !v)}
-            className={`flex flex-col items-center gap-0.5 rounded-full px-3 py-1 text-[10px] font-medium transition cursor-pointer ${
-              mobileDrawerOpen ? 'island-link--active' : 'text-stone-500 hover:text-stone-900'
-            }`}
-          >
-            <NavIcon icon="panel" />
-            <span>Menü</span>
-          </button>
         </nav>
       )}
       <FeedbackModal

@@ -46,11 +46,16 @@ const READER_PAGE_SIZE = 2200
 const AI_SOURCE_CHAR_LIMIT = 6000
 const AI_TOTAL_CHAR_LIMIT = 20000
 const DEFAULT_TAFSIR_IDS = [
+  'tr-tefsir-taberi',
+  'tr-tefsir-ibn-kesir',
+  'tr-tefsir-kurtubi',
+  'tr-tefsir-elmalili-sade',
   'ar-tafsir-al-tabari',
   'ar-tafsir-ibn-kathir',
   'tr-tefsir-elmalili-orijinal',
   'tr-tefsir-tefhim'
 ]
+const DEFAULT_TAFSIR_LIMIT = 4
 
 /**
  * Imported tafsirs do not carry the page numbers of a particular printed
@@ -235,8 +240,8 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
   const [allMealSources, setAllMealSources] = useState<MealSourceOption[]>([])
   const [selectedTafsirIds, setSelectedTafsirIds] = useState<Set<string>>(new Set())
   const [selectedMealIds, setSelectedMealIds] = useState<Set<string>>(new Set())
-  const [showTafsirPicker, setShowTafsirPicker] = useState(false)
-  const [showMealPicker, setShowMealPicker] = useState(false)
+  const [sourceDrawerOpen, setSourceDrawerOpen] = useState(false)
+  const [sourceDrawerTab, setSourceDrawerTab] = useState<'tefsir' | 'meal'>('tefsir')
   const [translations, setTranslations] = useState<Record<string, string>>({})
   const [translatingId, setTranslatingId] = useState<string | null>(null)
   const [translateErrors, setTranslateErrors] = useState<Record<string, string>>({})
@@ -292,7 +297,7 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
       setAllTafsirSources(tafsirSources)
       setAllMealSources(mealSources)
       const savedTafsirs = parseIdSet(savedTafsirIds)
-      const defaultTafsirs = DEFAULT_TAFSIR_IDS.filter((id) => tafsirSources.some((source) => source.id === id))
+      const defaultTafsirs = DEFAULT_TAFSIR_IDS.filter((id) => tafsirSources.some((source) => source.id === id)).slice(0, DEFAULT_TAFSIR_LIMIT)
       const initialTafsirs = savedTafsirIds === null ? defaultTafsirs : Array.from(savedTafsirs)
       setSelectedTafsirIds(new Set(initialTafsirs))
       if (savedTafsirIds === null) void window.api.setSetting(TAFSIR_SELECTION_KEY, JSON.stringify(initialTafsirs))
@@ -367,7 +372,7 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
   }
 
   function applyRecommendedSources(): void {
-    const tafsirIds = DEFAULT_TAFSIR_IDS.filter((id) => allTafsirSources.some((source) => source.id === id))
+    const tafsirIds = DEFAULT_TAFSIR_IDS.filter((id) => allTafsirSources.some((source) => source.id === id)).slice(0, DEFAULT_TAFSIR_LIMIT)
     const mealIds = allMealSources.map((source) => source.id)
     setSelectedTafsirIds(new Set(tafsirIds))
     setSelectedMealIds(new Set(mealIds))
@@ -657,104 +662,149 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
       {/* Unified Serene Control Panel */}
       <div className="tafsir-controls relative z-30 mb-5 rounded-2xl border border-stone-200/90 dark:border-stone-800 bg-stone-50/80 dark:bg-stone-900/60 p-3.5 shadow-2xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          {/* Source Selectors & Ready Profiles */}
+          {/* Single Source Selector Button */}
           <div className="flex flex-wrap items-center gap-2">
             <SourcePickerToggle
-              label="Tefsir Seç"
+              label={
+                selectedMealIds.size > 0
+                  ? `Kaynakları Seç · ${selectedTafsirIds.size} tefsir, ${selectedMealIds.size} meal`
+                  : 'Kaynakları Seç'
+              }
               count={selectedTafsirIds.size}
-              open={showTafsirPicker}
-              onToggle={() => {
-                setShowMealPicker(false)
-                setShowTafsirPicker((v) => !v)
-              }}
+              open={sourceDrawerOpen}
+              onToggle={() => setSourceDrawerOpen((v) => !v)}
             />
-
-            <SourcePickerToggle
-              label="Meal Seç"
-              count={selectedMealIds.size}
-              open={showMealPicker}
-              onToggle={() => {
-                setShowTafsirPicker(false)
-                setShowMealPicker((v) => !v)
-              }}
-            />
-
-            <details className="relative rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-xs font-semibold text-stone-700 dark:text-stone-300 shadow-2xs">
-              <summary className="cursor-pointer whitespace-nowrap list-none px-3 py-1.5 hover:bg-stone-50 dark:hover:bg-stone-750 rounded-lg transition">Hazır seçimler ▾</summary>
-              <div
-                className="absolute left-0 z-50 mt-1.5 flex max-h-44 sm:max-h-64 w-56 max-w-[calc(100vw-2.5rem)] flex-col gap-1.5 overflow-y-auto rounded-xl border border-stone-300 p-2.5 shadow-2xl"
-                style={{ backgroundColor: 'var(--popover-bg)' }}
-              >
-                <button type="button" onClick={() => savePreset('arabic')} className="rounded-md border border-stone-200 dark:border-stone-700 px-2.5 py-1.5 text-left text-xs font-medium text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-750 transition">Arapça profil</button>
-                <button type="button" onClick={() => savePreset('turkish')} className="rounded-md border border-stone-200 dark:border-stone-700 px-2.5 py-1.5 text-left text-xs font-medium text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-750 transition">Türkçe profil</button>
-                <button type="button" onClick={() => savePreset('all')} className="rounded-md border border-stone-200 dark:border-stone-700 px-2.5 py-1.5 text-left text-xs font-medium text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-750 transition">Tüm tefsirler</button>
-                <div className="my-1 border-t border-stone-200 dark:border-stone-700" />
-                {SCHOOL_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => applySchoolPreset(preset.patterns)}
-                    className="rounded-md border border-emerald-600/30 bg-emerald-50/70 px-2.5 py-1.5 text-left text-[11px] font-semibold text-emerald-900 hover:bg-emerald-100 transition"
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={clearTafsirSelection}
-                  disabled={selectedTafsirIds.size === 0}
-                  className="rounded-md border border-stone-200 dark:border-stone-700 px-2.5 py-1.5 text-left text-xs font-medium text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-750 disabled:pointer-events-none disabled:opacity-30 transition"
-                >
-                  Seçimi Temizle
-                </button>
-                <button
-                  type="button"
-                  onClick={applyRecommendedSources}
-                  className="rounded-md border border-gold-600/50 bg-mushaf-100 dark:bg-stone-800 px-2.5 py-1.5 text-left text-xs font-medium text-stone-900 dark:text-stone-100 hover:bg-gold-600/20 transition"
-                >
-                  Önerilen kaynakları yükle
-                </button>
-                <div className="my-1 border-t border-stone-200 dark:border-stone-700" />
-                <button
-                  type="button"
-                  onClick={saveFavoriteSet}
-                  disabled={selectedTafsirIds.size === 0}
-                  className="rounded-md border border-stone-200 dark:border-stone-700 px-2.5 py-1.5 text-left text-xs font-medium text-stone-700 dark:text-stone-300 hover:bg-stone-100 disabled:opacity-30 transition"
-                >
-                  Favori setimi kaydet
-                </button>
-                <button
-                  type="button"
-                  onClick={loadFavoriteSet}
-                  className="rounded-md border border-rubric-600/40 bg-rubric-50 px-2.5 py-1.5 text-left text-xs font-semibold text-rubric-700 hover:bg-rubric-100 transition"
-                >
-                  Favori setimi yükle
-                </button>
-              </div>
-            </details>
           </div>
 
-          {/* Reading Mode & Collapsible Filters */}
+          {/* Reading Mode Toggle */}
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setReadingMode((mode) => (mode === 'reader' ? 'compare' : 'reader'))}
-              className="rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-2xs transition"
+              className="rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-2xs transition cursor-pointer"
             >
               {readingMode === 'reader' ? 'Karşılaştırma görünümü' : 'Bolum bolum oku'}
             </button>
           </div>
         </div>
 
-        {/* Full-Width Source Pickers (never shift toolbar buttons on mobile) */}
-        {showTafsirPicker ? (
-          <div className="pt-1">
-            <SourcePicker items={tafsirPickerItems} selected={selectedTafsirIds} onToggle={toggleTafsirSource} />
-          </div>
-        ) : null}
-        {showMealPicker ? (
-          <div className="pt-1">
-            <SourcePicker items={mealPickerItems} selected={selectedMealIds} onToggle={toggleMealSource} />
+        {/* Unified Source & Profile Picker Panel */}
+        {sourceDrawerOpen ? (
+          <div className="space-y-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-white/95 dark:bg-stone-900/90 p-3">
+            {/* Quick Profiles Row */}
+            <div className="flex flex-wrap items-center gap-1.5 pb-2.5 border-b border-stone-200/80 dark:border-stone-800">
+              <button
+                type="button"
+                onClick={applyRecommendedSources}
+                className="rounded-full border border-gold-600/50 bg-mushaf-100 dark:bg-stone-800 px-2.5 py-1 text-[11px] font-semibold text-stone-900 dark:text-stone-100 hover:bg-gold-600/20 transition cursor-pointer"
+              >
+                Favori 4&apos;lü
+              </button>
+              <button
+                type="button"
+                onClick={() => savePreset('turkish')}
+                className="rounded-full border border-stone-200 dark:border-stone-700 px-2.5 py-1 text-[11px] font-medium text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition cursor-pointer"
+              >
+                Türkçe profil
+              </button>
+              <button
+                type="button"
+                onClick={() => savePreset('arabic')}
+                className="rounded-full border border-stone-200 dark:border-stone-700 px-2.5 py-1 text-[11px] font-medium text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition cursor-pointer"
+              >
+                Arapça profil
+              </button>
+              <button
+                type="button"
+                onClick={() => savePreset('all')}
+                className="rounded-full border border-stone-200 dark:border-stone-700 px-2.5 py-1 text-[11px] font-medium text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition cursor-pointer"
+              >
+                Tüm tefsirler
+              </button>
+              <button
+                type="button"
+                onClick={clearTafsirSelection}
+                disabled={selectedTafsirIds.size === 0}
+                className="rounded-full border border-stone-200 dark:border-stone-700 px-2.5 py-1 text-[11px] font-medium text-stone-600 dark:text-stone-400 hover:bg-stone-100 disabled:pointer-events-none disabled:opacity-35 transition cursor-pointer"
+              >
+                Seçimi Temizle
+              </button>
+
+              <details className="relative ml-auto">
+                <summary className="cursor-pointer list-none rounded-full border border-stone-200 dark:border-stone-700 px-2.5 py-1 text-[11px] font-medium text-stone-600 dark:text-stone-300 hover:bg-stone-100 transition">
+                  Ekoller &amp; Favori Set ▾
+                </summary>
+                <div
+                  className="absolute right-0 z-50 mt-1.5 flex w-60 max-w-[calc(100vw-3rem)] flex-col gap-1.5 rounded-xl border border-stone-300 p-2.5 shadow-2xl"
+                  style={{ backgroundColor: 'var(--popover-bg)' }}
+                >
+                  {SCHOOL_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => applySchoolPreset(preset.patterns)}
+                      className="rounded-md border border-emerald-600/30 bg-emerald-50/70 px-2.5 py-1.5 text-left text-[11px] font-semibold text-emerald-900 hover:bg-emerald-100 transition cursor-pointer"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                  <div className="my-0.5 border-t border-stone-200 dark:border-stone-700" />
+                  <button
+                    type="button"
+                    onClick={saveFavoriteSet}
+                    disabled={selectedTafsirIds.size === 0}
+                    className="rounded-md border border-stone-200 dark:border-stone-700 px-2.5 py-1.5 text-left text-xs font-medium text-stone-700 dark:text-stone-300 hover:bg-stone-100 disabled:opacity-30 transition cursor-pointer"
+                  >
+                    Favori setimi kaydet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={loadFavoriteSet}
+                    className="rounded-md border border-rubric-600/40 bg-rubric-50 px-2.5 py-1.5 text-left text-xs font-semibold text-rubric-700 hover:bg-rubric-100 transition cursor-pointer"
+                  >
+                    Favori setimi yükle
+                  </button>
+                </div>
+              </details>
+            </div>
+
+            {/* Source Kind Tabs: Tefsirler | Mealler */}
+            <div role="tablist" aria-label="Kaynak türü" className="flex items-center gap-1.5">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={sourceDrawerTab === 'tefsir'}
+                onClick={() => setSourceDrawerTab('tefsir')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                  sourceDrawerTab === 'tefsir'
+                    ? 'bg-rubric-50 text-rubric-700 border border-rubric-600/40'
+                    : 'text-stone-600 hover:bg-stone-100 border border-transparent'
+                }`}
+              >
+                Tefsirler ({selectedTafsirIds.size}/{allTafsirSources.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={sourceDrawerTab === 'meal'}
+                onClick={() => setSourceDrawerTab('meal')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                  sourceDrawerTab === 'meal'
+                    ? 'bg-rubric-50 text-rubric-700 border border-rubric-600/40'
+                    : 'text-stone-600 hover:bg-stone-100 border border-transparent'
+                }`}
+              >
+                Mealler ({selectedMealIds.size}/{allMealSources.length})
+              </button>
+            </div>
+
+            <div className="pt-0.5">
+              {sourceDrawerTab === 'tefsir' ? (
+                <SourcePicker items={tafsirPickerItems} selected={selectedTafsirIds} onToggle={toggleTafsirSource} />
+              ) : (
+                <SourcePicker items={mealPickerItems} selected={selectedMealIds} onToggle={toggleMealSource} />
+              )}
+            </div>
           </div>
         ) : null}
 
@@ -861,7 +911,7 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
       {filteredVisible.length === 0 ? (
         <p className="text-sm text-stone-500">
           {selectedTafsirIds.size === 0
-            ? 'Henüz tefsir seçmedin — yukarıdan "Tefsir Seç" ile istediğin kaynakları işaretle.'
+            ? 'Henüz tefsir seçmedin — yukarıdan "Kaynakları Seç" ile istediğin kaynakları işaretle.'
             : 'Bu ayet için seçtiğin tefsirlerde içerik bulunamadı.'}
         </p>
       ) : (
