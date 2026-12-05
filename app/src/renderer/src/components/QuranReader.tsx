@@ -37,6 +37,7 @@ interface QuranReaderProps {
 export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir, onSearchRoot }: QuranReaderProps): React.JSX.Element {
   const [quranView, setQuranView] = useState<'mushaf' | 'page_mushaf' | 'topics' | 'asbab' | 'cross_links'>('mushaf')
   const [studyPanelOpen, setStudyPanelOpen] = useState(false)
+  const [studyAyahNum, setStudyAyahNum] = useState<number | null>(null)
   const [showTranslation, setShowTranslation] = useState(true)
   const [tajweedEnabled, setTajweedEnabled] = useState<boolean>(() => {
     try {
@@ -315,9 +316,11 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
   }, [quranView, ayahs.length, selected, currentSurah, onAyahSelect])
 
   const showSplitStudio = quranView === 'mushaf' && studyPanelOpen
+  const activeStudyAyah =
+    ayahs.find((a) => a.ayah === (studyAyahNum ?? selected?.ayah ?? 1)) ?? currentAyah ?? ayahs[0]
 
   return (
-    <div className={`mx-auto transition-all ${showSplitStudio ? 'max-w-7xl' : 'max-w-4xl'}`}>
+    <div className="mx-auto max-w-4xl transition-all">
       {/* Top Navigation & View Switcher */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-3.5">
         <div className="flex flex-wrap items-center gap-1 rounded-xl bg-stone-100 p-1" role="tablist" aria-label="Kur'an Görünümleri">
@@ -1022,7 +1025,7 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
                 </button>
               </div>
 
-              <div className={showSplitStudio ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_410px] gap-6 items-start' : ''}>
+              <div>
               <div>
               <ul
                 dir="rtl"
@@ -1032,6 +1035,7 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
                 {ayahs.map((a) => {
                   const isCurrentPlaying = playingAyah === a.ayah
                   const isSelectedAyah = selected?.surah === a.surah && selected.ayah === a.ayah
+                  const isStudyTarget = studyPanelOpen && (studyAyahNum ?? selected?.ayah) === a.ayah
 
                   return (
                     <li key={a.ayah}>
@@ -1042,6 +1046,7 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
                         }}
                         onClick={() => {
                           onAyahSelect(a.surah, a.ayah)
+                          if (studyPanelOpen) setStudyAyahNum(a.ayah)
                           window.api.setReadingProgress(a.surah, a.ayah)
                         }}
                         className={`group cursor-pointer rounded-sm px-4 py-3 font-bold text-stone-950 transition-all ${
@@ -1133,20 +1138,21 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation()
-                                const alreadyOpenHere = studyPanelOpen && isSelectedAyah
+                                const alreadyOpenHere = isStudyTarget
                                 onAyahSelect(a.surah, a.ayah)
+                                setStudyAyahNum(a.ayah)
                                 window.api.setReadingProgress(a.surah, a.ayah)
                                 setStudyPanelOpen(!alreadyOpenHere)
                               }}
-                              aria-expanded={studyPanelOpen && isSelectedAyah}
+                              aria-expanded={isStudyTarget}
                               className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-lg px-3 text-[11px] font-semibold border transition cursor-pointer ${
-                                studyPanelOpen && isSelectedAyah
+                                isStudyTarget
                                   ? 'border-rubric-600 bg-rubric-50 text-rubric-800 font-bold'
                                   : 'border-stone-300 bg-white hover:bg-stone-50 text-rubric-800'
                               }`}
                               title="Tefsir, meal, hadis, iniş sebebi ve notları tek panelde aç"
                             >
-                              <span>{studyPanelOpen && isSelectedAyah ? 'Paneli Kapat' : 'Derinleş'}</span>
+                              <span>{isStudyTarget ? 'Paneli Kapat' : 'Derinleş'}</span>
                               {(surahAsbabAyahs.has(a.ayah) || surahHadithAyahs.has(a.ayah)) && (
                                 <span
                                   className="h-1.5 w-1.5 rounded-full bg-emerald-500"
@@ -1178,18 +1184,18 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
                 <a className="text-rubric-700 underline" href="https://tanzil.net" target="_blank" rel="noreferrer">tanzil.net — kaynak, lisans ve güncellemeler</a>
               </p>
               </div>
-              {showSplitStudio && (
+              {showSplitStudio && activeStudyAyah && (
                 <QuranStudyPanel
                   surah={currentSurah}
-                  ayah={currentAyah?.ayah ?? 1}
+                  ayah={activeStudyAyah.ayah}
                   surahName={current?.name_tr}
-                  ayahText={currentAyah?.text_uthmani}
-                  ayahTranslation={currentAyah?.translation_tr}
+                  ayahText={activeStudyAyah.text_uthmani}
+                  ayahTranslation={activeStudyAyah.translation_tr}
                   activeWord={activeWord}
-                  hasAsbab={surahAsbabAyahs.has(currentAyah?.ayah ?? 1)}
-                  hasHadith={surahHadithAyahs.has(currentAyah?.ayah ?? 1)}
-                  copied={copiedAyah === (currentAyah?.ayah ?? 1)}
-                  onCopyAyah={currentAyah ? () => void copyAyahToClipboard(currentAyah) : undefined}
+                  hasAsbab={surahAsbabAyahs.has(activeStudyAyah.ayah)}
+                  hasHadith={surahHadithAyahs.has(activeStudyAyah.ayah)}
+                  copied={copiedAyah === activeStudyAyah.ayah}
+                  onCopyAyah={() => void copyAyahToClipboard(activeStudyAyah)}
                   onSearchRoot={onSearchRoot}
                   onOpenFullTafsir={onGoToTafsir}
                   onGoToHadith={onGoToHadith}

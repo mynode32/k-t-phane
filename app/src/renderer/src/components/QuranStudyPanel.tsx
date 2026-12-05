@@ -203,11 +203,24 @@ export function QuranStudyPanel({
     }
   }, [tab, surah, ayah])
 
+  // Close on Escape key
+  useEffect(() => {
+    function onKey(e: KeyboardEvent): void {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black/75 p-2.5 pt-14 pb-20 backdrop-blur-xs lg:static lg:inset-auto lg:z-auto lg:block lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+    <div
+      className="fixed inset-0 z-50 flex flex-col bg-black/65 p-2.5 pt-14 pb-20 backdrop-blur-xs lg:inset-y-4 lg:left-auto lg:right-4 lg:w-[440px] lg:bg-transparent lg:p-0 lg:backdrop-blur-none"
+      onClick={onClose}
+    >
       <aside
         aria-label="Kur'an Çalışma Paneli"
-        className="bezel-outer flex flex-1 min-h-0 flex-col lg:sticky lg:top-4 lg:max-h-[calc(100vh-110px)]"
+        onClick={(e) => e.stopPropagation()}
+        className="bezel-outer flex flex-1 min-h-0 flex-col shadow-2xl"
       >
         <div
           className="bezel-inner flex flex-1 min-h-0 flex-col overflow-hidden p-4"
