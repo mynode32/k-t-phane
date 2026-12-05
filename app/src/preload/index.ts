@@ -263,6 +263,7 @@ const api = {
     ipcRenderer.on('updater:status', handler)
     return () => ipcRenderer.removeListener('updater:status', handler)
   },
+  checkLibraryPackUpdates: (): Promise<LibraryPackId[]> => ipcRenderer.invoke('library:check-updates'),
   downloadLibraryPack: (pack: LibraryPackId): Promise<{ ok: boolean; pack: LibraryPackId }> =>
     ipcRenderer.invoke('library:download-pack', pack),
   onLibraryDownloadProgress: (callback: (p: LibraryPackProgress) => void): (() => void) => {

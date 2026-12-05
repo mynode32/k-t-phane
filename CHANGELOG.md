@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.21 — Güvenilir veri paketi indirme (2026-12-05)
+- **Kaldığı yerden devam:** İnternet kopsa veya 30 sn veri gelmese bile indirme otomatik olarak (HTTP Range) kaldığı yerden sürer; uygulama kapansa bile yarım dosya saklanır.
+- **SHA-256 doğrulama:** İndirilen paket, GitHub'ın verdiği özetle doğrulanır; bozuk dosya asla kurulmaz.
+- **Güvenli kurulum:** Paket önce geçici klasöre açılır; hata olursa mevcut veritabanlarına dokunulmaz ve veritabanları her durumda yeniden açılır (eskiden `tar` hatasında uygulama kapalı veritabanıyla kalıyordu).
+- **Disk alanı kontrolü** ve yazma tamponu (yavaş diskte bellek şişmesi) düzeltmesi.
+- **Yeni veri var mı?** Ayarlar'da, GitHub'daki paket kuruludan farklıysa "Güncelle" düğmesi çıkar.
+- Test: `TafsirScreen` testi yeni "Kaynakları Seç" arayüzüne uyarlandı; indirici için 4 yeni test.
+
 ## 0.1.13 — Kullanılabilirlik, tema ve okuma düzeltmeleri (2026-10-16)
 
 > İki tur: (1) hızlı düzeltmeler + tema + zikir + yapay zekâ + Ayarlar, (2) arama/tefsir/hatim/zikir odak/tipografi. Doğrulama: `npm run typecheck` 0 hata, `npx vitest run` 213/213, `npm run build` başarılı.

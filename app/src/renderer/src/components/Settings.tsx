@@ -119,6 +119,7 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
   const [syncMsg, setSyncMsg] = useState<string | null>(null)
   const [desktopUpdateMsg, setDesktopUpdateMsg] = useState<string | null>(null)
   const [desktopUpdateReady, setDesktopUpdateReady] = useState(false)
+  const [packUpdates, setPackUpdates] = useState<('core' | 'tefsir')[]>([])
   const [desktopDlProgress, setDesktopDlProgress] = useState<{
     pack: string
     percent: number
@@ -141,6 +142,7 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
             setDesktopDlProgress(p)
             if (p.phase === 'done') {
               setMessage(p.message)
+              setPackUpdates((u) => u.filter((x) => x !== p.pack))
             }
           })
         : undefined
@@ -148,6 +150,10 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
       unsub1?.()
       unsub2?.()
     }
+  }, [])
+
+  useEffect(() => {
+    void window.api?.checkLibraryPackUpdates?.().then(setPackUpdates).catch(() => undefined)
   }, [])
 
   useEffect(() => {
@@ -569,6 +575,18 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
             </div>
           </div>
           {desktopUpdateMsg && <p className="text-xs font-medium text-rubric-700">{desktopUpdateMsg}</p>}
+          {packUpdates.map((pack) => (
+            <div key={pack} className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <span>{pack === 'core' ? 'Çekirdek kütüphane' : 'Tefsir paketi'} için yeni veri sürümü var.</span>
+              <button
+                type="button"
+                onClick={() => void window.api.downloadLibraryPack?.(pack)}
+                className="rounded-md bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700 cursor-pointer"
+              >
+                Güncelle
+              </button>
+            </div>
+          ))}
           {desktopDlProgress && (
             <div className="space-y-1">
               <div className="flex items-center justify-between text-xs text-stone-600">

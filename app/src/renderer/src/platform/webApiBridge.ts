@@ -620,6 +620,7 @@ export function createWebApiBase(): KutuphanemApi {
     checkDesktopUpdate: async () => ({ state: 'idle' as const }),
     installDesktopUpdate: async () => undefined,
     onDesktopUpdateStatus: () => () => undefined,
+    checkLibraryPackUpdates: async () => [],
     downloadLibraryPack: async (pack) => ({ ok: false, pack }),
     onLibraryDownloadProgress: () => () => undefined
   }

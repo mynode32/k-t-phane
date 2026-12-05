@@ -10,7 +10,11 @@ import { cloudChatStream } from './cloudLlm'
 import { buildLibraryContext } from './db/library-search'
 import { readSectionsConfig } from './sections'
 import { setupDesktopAutoUpdater } from './updater'
-import { downloadLibraryPackFromGitHub, type LibraryPackId } from './libraryDownloader'
+import {
+  checkLibraryPackUpdates,
+  downloadLibraryPackFromGitHub,
+  type LibraryPackId
+} from './libraryDownloader'
 import {
   addBookmark,
   addChatMessage,
@@ -568,6 +572,8 @@ app.whenReady().then(() => {
       return { surah, downloaded: downloadedCount, total: totalAyahs }
     }
   )
+
+  ipcMain.handle('library:check-updates', () => checkLibraryPackUpdates())
 
   ipcMain.handle('library:download-pack', async (event, pack: LibraryPackId) => {
     return downloadLibraryPackFromGitHub(pack, (p) => {

@@ -111,7 +111,6 @@ describe('TafsirScreen', () => {
 
   it('renders the meal and tafsir comparison sections underneath', async () => {
     render(<TafsirScreen selected={{ surah: 1, ayah: 1 }} onAyahChange={() => {}} />)
-    expect(await screen.findByRole('button', { name: /Meal Seç/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Tefsir Seç/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Kaynakları Seç/ })).toBeInTheDocument()
   })
 })
