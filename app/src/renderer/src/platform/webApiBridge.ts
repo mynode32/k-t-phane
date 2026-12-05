@@ -511,15 +511,137 @@ export function createWebApiBase(): KutuphanemApi {
       writeLocal('settings', map)
     },
 
-    // --- AI Streaming via SSE ---
+    // --- AI Streaming via Direct Cloud (Evren) or Backend SSE ---
     aiChatStream: async (model, messages, provider = 'ollama', cloudConfig) => {
       activeAiAbort?.abort()
       const ac = new AbortController()
       activeAiAbort = ac
 
+      const emitCloudContent = (parsed: {
+        choices?: Array<{
+          delta?: { content?: string; reasoning?: string; reasoning_content?: string }
+          message?: { content?: string; reasoning?: string; reasoning_content?: string }
+        }>
+      }): string => {
+        const choice = parsed.choices?.[0]
+        const reasoning =
+          choice?.delta?.reasoning ??
+          choice?.delta?.reasoning_content ??
+          choice?.message?.reasoning ??
+          choice?.message?.reasoning_content ??
+          ''
+        const delta = choice?.delta?.content ?? choice?.message?.content ?? ''
+        if (reasoning) thinkingListeners.forEach((cb) => cb(reasoning))
+        if (delta) chunkListeners.forEach((cb) => cb(delta))
+        return delta
+      }
+
+      // 1. Direct Cloud (Evren) call — works on Android APK & Web with ONLY an API key (no Kütüphane API server needed!)
+      if (provider === 'cloud' && cloudConfig?.apiKey?.trim()) {
+        let endpoint = (cloudConfig.baseUrl?.trim() || 'https://evren-llmapi.ssyz.org.tr/v1/chat/completions').replace(/\/+$/, '')
+        if (endpoint.endsWith('/v1')) endpoint = `${endpoint}/chat/completions`
+        const apiKey = cloudConfig.apiKey.trim()
+        const resolvedModel = model?.trim() || 'auto'
+
+        try {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${apiKey}`
+            },
+            body: JSON.stringify({ model: resolvedModel, messages, stream: true }),
+            signal: ac.signal
+          })
+
+          if (!res.ok) {
+            let detail = ''
+            try {
+              detail = (await res.text()).trim().slice(0, 220)
+            } catch {
+              // ignore
+            }
+            throw new Error(`Evren API hatası (HTTP ${res.status})${detail ? `: ${detail}` : ''}`)
+          }
+
+          const contentType = res.headers.get('content-type') ?? ''
+          if (contentType.includes('application/json')) {
+            const data = (await res.json()) as Parameters<typeof emitCloudContent>[0]
+            return emitCloudContent(data)
+          }
+
+          if (!res.body) {
+            throw new Error('Evren akış yanıtı alınamadı.')
+          }
+
+          const reader = res.body.getReader()
+          const decoder = new TextDecoder()
+          let buffer = ''
+          let fullText = ''
+          let doneFlag = false
+
+          const handleLine = (line: string): void => {
+            const trimmed = line.trim()
+            if (!trimmed || trimmed.startsWith(':') || !trimmed.startsWith('data:')) return
+            const payload = trimmed.slice(5).trim()
+            if (payload === '[DONE]') {
+              doneFlag = true
+              return
+            }
+            try {
+              const parsed = JSON.parse(payload) as Parameters<typeof emitCloudContent>[0]
+              fullText += emitCloudContent(parsed)
+            } catch {
+              // ignore partial/malformed SSE chunk
+            }
+          }
+
+          while (!doneFlag) {
+            const { done, value } = await reader.read()
+            if (done) break
+            buffer += decoder.decode(value, { stream: true })
+            const lines = buffer.split(/\r?\n/)
+            buffer = lines.pop() ?? ''
+            for (const line of lines) handleLine(line)
+          }
+          buffer += decoder.decode()
+          if (!doneFlag && buffer.trim()) {
+            for (const line of buffer.split(/\r?\n/)) handleLine(line)
+          }
+          return fullText
+        } catch (directErr) {
+          if (ac.signal.aborted) throw directErr
+
+          // Native Android fallback via CapacitorHttp (bypasses WebView CORS completely!)
+          const cap = typeof window !== 'undefined' ? (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor : undefined
+          if (cap?.isNativePlatform?.()) {
+            const { CapacitorHttp } = await import('@capacitor/core')
+            const nativeRes = await CapacitorHttp.post({
+              url: endpoint,
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${apiKey}`
+              },
+              data: { model: resolvedModel, messages, stream: false }
+            })
+            if (nativeRes.status < 200 || nativeRes.status >= 300) {
+              const detail = typeof nativeRes.data === 'string' ? nativeRes.data.slice(0, 220) : JSON.stringify(nativeRes.data ?? '').slice(0, 220)
+              throw new Error(`Evren API hatası (HTTP ${nativeRes.status})${detail ? `: ${detail}` : ''}`)
+            }
+            const parsed = (typeof nativeRes.data === 'string' ? JSON.parse(nativeRes.data) : nativeRes.data) as Parameters<typeof emitCloudContent>[0]
+            return emitCloudContent(parsed)
+          }
+
+          // If on Web (non-native) and a backend API proxy is configured, fall back to it; otherwise surface the direct error
+          if (!getApiBaseUrl()) {
+            throw directErr
+          }
+        }
+      }
+
       const base = getApiBaseUrl()
       if (!base) {
-        throw new Error('Yapay zekâ akışı için Ayarlar > Sunucu Bağlantısı alanından Kütüphane API adresini girin.')
+        throw new Error('Yapay zekâ için Ayarlar bölümünden Evren API anahtarını girin (veya yerel Ollama için Kütüphane API adresini bağlayın).')
       }
 
       const headers: Record<string, string> = { 'Content-Type': 'application/json' }

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   exportLocalUserData,
   getApiBaseUrl,
@@ -53,5 +53,38 @@ describe('webApiBridge (Mobile / Vercel PWA)', () => {
     expect(getApiBaseUrl()).toBe('https://api.kutuphanem.test')
     setApiBaseUrl('')
     expect(getApiBaseUrl()).toBe('')
+  })
+
+  it('calls Evren cloud API directly on mobile/web with only an API key and no Kütüphane API server', async () => {
+    installWebApiBridgeIfNeeded()
+    setApiBaseUrl('')
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: async () => ({ choices: [{ message: { content: 'Selam, çalışıyorum.' } }] })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const chunks: string[] = []
+    const unsub = window.api.onAiChatChunk((c) => chunks.push(c))
+    const reply = await window.api.aiChatStream(
+      'auto',
+      [{ role: 'user', content: 'Merhaba' }],
+      'cloud',
+      { baseUrl: 'https://evren-llmapi.ssyz.org.tr/v1', apiKey: 'test-evren-key' }
+    )
+    unsub()
+
+    expect(reply).toBe('Selam, çalışıyorum.')
+    expect(chunks.join('')).toBe('Selam, çalışıyorum.')
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://evren-llmapi.ssyz.org.tr/v1/chat/completions',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ Authorization: 'Bearer test-evren-key' })
+      })
+    )
+    vi.unstubAllGlobals()
   })
 })
