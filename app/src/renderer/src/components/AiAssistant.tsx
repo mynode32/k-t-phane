@@ -53,15 +53,6 @@ const DEFAULT_TRAINED_RULES: string[] = [
   'Sûre veya âyet sorulduğunda kelimeler arasına nokta koymadan tam ve sahih Türkçe mealini ver'
 ]
 
-const PRESET_TRAINING_RULES: string[] = [
-  'Sadece sorduğum soruya cevap ver, sormadığım yan konulara girme',
-  'Aşırı ayrıntı verme; net, anlaşılır ve akıcı Türkçe kullan',
-  'Sûre veya âyet sorulduğunda kelimeler arasına nokta koymadan tam ve sahih Türkçe mealini ver',
-  'Fıkıh sorularında öncelikle Hanefî mezhebinin müftâ-bih görüşünü esas al',
-  'Cevapları sade maddeler halinde yaz, uzun giriş ve kapanış cümleleri kurma',
-  'Âyet ve hadislerde önce Arapça metni ve tam Türkçe mealini göster, sonra kısaca açıkla'
-]
-
 // Module-level scroll memory so switching tabs and coming back resumes at the exact spot
 let savedChatScrollTop: number | null = null
 let savedChatStickToBottom = true
@@ -301,7 +292,6 @@ export function AiAssistant({
   const [trainedRules, setTrainedRules] = useState<string[]>(DEFAULT_TRAINED_RULES)
   const [customPersona, setCustomPersona] = useState<string>('')
   const [trainingPanelOpen, setTrainingPanelOpen] = useState<boolean>(false)
-  const [newRuleInput, setNewRuleInput] = useState<string>('')
   const [trainingSavedToast, setTrainingSavedToast] = useState<string | null>(null)
 
   // Scroll persistence & resume state
@@ -481,63 +471,19 @@ export function AiAssistant({
     if (preferCloudForPrompt && cloudConfigured) setModel(CLOUD_MODEL_VALUE)
   }, [preferCloudForPrompt, cloudConfigured])
 
-  function changeResponseMode(nextMode: AiResponseMode): void {
-    setResponseMode(nextMode)
-    if (typeof window.api.setSetting === 'function') {
-      void window.api.setSetting(SETTING_RESPONSE_MODE, nextMode)
-    }
-  }
-
-  function toggleStrictFocus(): void {
-    setStrictFocus((prev) => {
-      const next = !prev
-      if (typeof window.api.setSetting === 'function') {
-        void window.api.setSetting(SETTING_STRICT_FOCUS, String(next))
-      }
-      showTrainedNotification(
-        next
-          ? 'Odak Kilidi Açıldı: Sadece sorduğunuz soruya cevap verilecek.'
-          : 'Odak Kilidi Kapatıldı: Geniş açıklamalı cevaplara izin verildi.'
-      )
-      return next
-    })
-  }
-
-  function persistTrainedRules(nextRules: string[]): void {
-    setTrainedRules(nextRules)
-    if (typeof window.api.setSetting === 'function') {
-      void window.api.setSetting(SETTING_TRAINED_RULES, JSON.stringify(nextRules))
-    }
-  }
-
-  function togglePresetRule(rule: string): void {
-    if (trainedRules.includes(rule)) {
-      const next = trainedRules.filter((r) => r !== rule)
-      persistTrainedRules(next)
-      showTrainedNotification('Kural eğitim listesinden çıkarıldı.')
-    } else {
-      const next = [...trainedRules, rule]
-      persistTrainedRules(next)
-      showTrainedNotification('Yeni eğitim kuralı hafızaya kaydedildi!')
-    }
-  }
-
-  function addCustomRule(): void {
-    const trimmed = newRuleInput.trim()
-    if (!trimmed) return
-    if (!trainedRules.includes(trimmed)) {
-      const next = [...trainedRules, trimmed]
-      persistTrainedRules(next)
-    }
-    setNewRuleInput('')
-    showTrainedNotification('Kuralınız yapay zekâya öğretildi ve kalıcı olarak kaydedildi!')
-  }
-
   function saveCustomPersonaText(): void {
     if (typeof window.api.setSetting === 'function') {
       void window.api.setSetting(SETTING_CUSTOM_PERSONA, customPersona.trim())
     }
-    showTrainedNotification('Özel üslup ve eğitim talimatınız kaydedildi!')
+    showTrainedNotification('Eğitim talimatınız kaydedildi!')
+  }
+
+  function clearCustomPersonaText(): void {
+    setCustomPersona('')
+    if (typeof window.api.setSetting === 'function') {
+      void window.api.setSetting(SETTING_CUSTOM_PERSONA, '')
+    }
+    showTrainedNotification('Özel talimat temizlendi.')
   }
 
   function newChat(): void {
@@ -873,285 +819,152 @@ export function AiAssistant({
     await sendPromptText(input)
   }
 
-  function handleQuickRetrainAndRegenerate(
-    instructionRule: string,
-    modeOverride: AiResponseMode,
-    regenerateInstruction: string
-  ): void {
-    if (!trainedRules.includes(instructionRule)) {
-      persistTrainedRules([...trainedRules, instructionRule])
-    }
-    changeResponseMode(modeOverride)
-    showTrainedNotification(`Öğrenildi: "${instructionRule}"`)
-    // Find last user question
-    const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user')
-    if (lastUserMsg && !loading) {
-      void sendPromptText(lastUserMsg.content, modeOverride, regenerateInstruction)
-    }
-  }
-
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* Top Header Bar */}
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-stone-300 dark:border-stone-700 pb-2.5 shrink-0">
+      {/* Minimal Top Bar */}
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 dark:border-stone-800 pb-2.5 shrink-0">
         <div className="flex flex-wrap items-center gap-2">
-          <div>
-            <p className="text-[10px] font-bold tracking-wider text-stone-400 uppercase">YAPAY ZEKÂ ASİSTANI</p>
-            <div className="flex flex-wrap items-center gap-2 mt-0.5">
-              <select
-                aria-label="Model seç"
-                value={model ?? ''}
-                onChange={(e) => setModel(e.target.value)}
-                className="min-w-[170px] rounded-md border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 px-2.5 py-1 text-xs font-medium"
-              >
-                {models.length === 0 && !cloudConfigured ? (
-                  <option value="">Model yok (Bulut API ekleyin)</option>
-                ) : null}
-                {models.map((m) => (
-                  <option key={m.name} value={m.name}>
-                    {m.name}
-                  </option>
-                ))}
-                {cloudConfigured ? <option value={CLOUD_MODEL_VALUE}>Evren (bulut): {cloudSettings.model}</option> : null}
-              </select>
-              <button
-                type="button"
-                className="text-xs text-stone-500 underline hover:text-stone-800 dark:hover:text-stone-200"
-                onClick={() => setCloudSettingsOpen((open) => !open)}
-              >
-                Bulut Modeli Ayarları
-              </button>
-            </div>
-          </div>
-        </div>
+          <select
+            aria-label="Model seç"
+            value={model ?? ''}
+            onChange={(e) => setModel(e.target.value)}
+            className="min-w-[165px] rounded-lg border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 px-2.5 py-1.5 text-xs font-medium"
+          >
+            {models.length === 0 && !cloudConfigured ? (
+              <option value="">Model yok (Bulut API ekleyin)</option>
+            ) : null}
+            {models.map((m) => (
+              <option key={m.name} value={m.name}>
+                {m.name}
+              </option>
+            ))}
+            {cloudConfigured ? <option value={CLOUD_MODEL_VALUE}>Evren (bulut): {cloudSettings.model}</option> : null}
+          </select>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-1.5 text-xs text-stone-600 dark:text-stone-300 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={useContext}
-              disabled={!selected}
-              onChange={(e) => setUseContext(e.target.checked)}
-              className="accent-rubric-600"
-            />
-            Seçili ayeti bağlam olarak kullan{selected ? ` (${selected.surah}:${selected.ayah})` : ''} ·{' '}
-            {contextTafsirIds.length} tefsir
-          </label>
-          <label className="flex items-center gap-1.5 text-xs text-stone-600 dark:text-stone-300 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={useLibrarySearch}
-              onChange={(e) => setUseLibrarySearch(e.target.checked)}
-              className="accent-rubric-600"
-            />
-            Kütüphanede tüm kaynaklarda ara
-          </label>
           <button
             type="button"
-            onClick={newChat}
-            disabled={messages.length === 0}
-            className="rounded-md border border-stone-300 dark:border-stone-700 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-stone-600 dark:text-stone-300 hover:text-rubric-700 disabled:opacity-40"
+            onClick={() => {
+              setCloudSettingsOpen(false)
+              setTrainingPanelOpen((prev) => !prev)
+            }}
+            aria-expanded={trainingPanelOpen}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              trainingPanelOpen
+                ? 'border-rubric-600 bg-rubric-50 text-rubric-800'
+                : 'border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-50'
+            }`}
           >
-            Yeni Sohbet
+            <span>Asistanı Eğit</span>
+            {customPersona.trim() ? (
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+            ) : null}
+          </button>
+
+          <button
+            type="button"
+            className="text-xs text-stone-500 hover:text-stone-900 dark:hover:text-stone-200 px-1.5 py-1 cursor-pointer"
+            onClick={() => {
+              setTrainingPanelOpen(false)
+              setCloudSettingsOpen((open) => !open)
+            }}
+          >
+            Bulut Ayarları
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={newChat}
+          disabled={messages.length === 0}
+          className="rounded-lg border border-stone-300 dark:border-stone-700 px-2.5 py-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300 hover:text-rubric-700 disabled:opacity-40 cursor-pointer"
+        >
+          Yeni Sohbet
+        </button>
       </div>
 
-      {/* Response Style & Personal Training Bar ("Bana Uysun / Eğitilebilir Asistan") */}
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/80 dark:border-stone-700 bg-amber-50/70 dark:bg-stone-900/90 px-3 py-2 text-xs shrink-0">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-bold text-[11px] text-amber-950 dark:text-amber-300 mr-1">Cevap Tarzı:</span>
-          {[
-            { id: 'concise' as const, label: 'Kısa & Net (Sadece Sorulan)', desc: 'Aşırı ayrıntı vermez, doğrudan sorulanı cevaplar' },
-            { id: 'meal_only' as const, label: 'Doğrudan Meal / Tercüme', desc: 'Sûre ve âyetlerde beklemeden tam Türkçe meali verir' },
-            { id: 'balanced' as const, label: 'Dengeli Açıklama', desc: 'Orta uzunlukta, delilli ve anlaşılır izah' },
-            { id: 'detailed' as const, label: 'Detaylı Şerh', desc: 'Tablolu ve çok başlıklı derinlemesine tahlil' }
-          ].map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => changeResponseMode(m.id)}
-              title={m.desc}
-              className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
-                responseMode === m.id
-                  ? 'bg-emerald-800 text-amber-100 shadow-2xs'
-                  : 'bg-white/90 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-300 dark:border-stone-700 hover:bg-amber-100/70'
-              }`}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={toggleStrictFocus}
-            className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border transition cursor-pointer ${
-              strictFocus
-                ? 'border-emerald-600 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-950 dark:text-emerald-200'
-                : 'border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-600 dark:text-stone-400'
-            }`}
-            title="Açık olduğunda yapay zekâ sorduğunuz sorunun dışına çıkmaz ve aşırı ayrıntı vermez"
-          >
-            {strictFocus ? 'Aşırı Ayrıntı Kapalı (Sadece Sorulan)' : 'Serbest Ayrıntı Açık'}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setTrainingPanelOpen((prev) => !prev)}
-            className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border transition cursor-pointer ${
-              trainingPanelOpen
-                ? 'border-amber-600 bg-amber-500 text-stone-950'
-                : 'border-amber-400 dark:border-amber-700 bg-amber-100/90 dark:bg-amber-950/60 text-amber-950 dark:text-amber-200 hover:bg-amber-200'
-            }`}
-          >
-            Yapay Zekâyı Eğit ({trainedRules.length} Kural)
-          </button>
-        </div>
+      {/* Quiet 1-line Context Toggles */}
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-600 dark:text-stone-300 shrink-0">
+        <label className="flex items-center gap-1.5 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={useContext}
+            disabled={!selected}
+            onChange={(e) => setUseContext(e.target.checked)}
+            className="accent-rubric-600"
+          />
+          <span>
+            Seçili ayeti bağlam olarak kullan{selected ? ` (${selected.surah}:${selected.ayah} · ${contextTafsirIds.length} tefsir)` : ''}
+          </span>
+        </label>
+        <label className="flex items-center gap-1.5 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={useLibrarySearch}
+            onChange={(e) => setUseLibrarySearch(e.target.checked)}
+            className="accent-rubric-600"
+          />
+          <span>Kütüphanede tüm kaynaklarda ara</span>
+        </label>
       </div>
 
       {trainingSavedToast && (
-        <div className="mb-2 rounded-lg border border-emerald-400 bg-emerald-50 dark:bg-emerald-950/80 px-3 py-1.5 text-xs font-semibold text-emerald-900 dark:text-emerald-200 shrink-0">
+        <div className="mb-2 rounded-lg border border-emerald-400/70 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1.5 text-xs font-medium text-emerald-900 dark:text-emerald-200 shrink-0">
           {trainingSavedToast}
         </div>
       )}
 
-      {/* Trainable AI Panel ("Yapay Zekâyı Eğit / Bana Uygun Hale Getir") */}
+      {/* Simple Free-Form AI Training Box */}
       {trainingPanelOpen && (
-        <div className="mb-3 rounded-xl border-2 border-amber-400/90 dark:border-amber-700 bg-amber-50/95 dark:bg-stone-900 p-3.5 text-xs shadow-md shrink-0 space-y-3">
-          <div className="flex items-start justify-between gap-2 border-b border-amber-200 dark:border-stone-700 pb-2">
+        <div className="mb-3 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 p-3.5 text-xs shadow-sm shrink-0 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <h4 className="font-bold text-sm text-stone-900 dark:text-amber-200">
-                Yapay Zekâ Eğitim ve Kişiselleştirme Merkezi
-              </h4>
-              <p className="text-[11px] text-stone-600 dark:text-stone-400 mt-0.5">
-                Burada seçtiğiniz ve eklediğiniz kurallar kalıcı olarak kaydedilir; yapay zekâ her cevabında sizin üslubunuza ve kurallarınıza uyar.
+              <h4 className="font-semibold text-stone-900 dark:text-stone-100">Asistanı Kendi İstediğin Gibi Eğit</h4>
+              <p className="text-[11px] text-stone-500 mt-0.5">
+                Buraya yazdığın talimat kalıcı olarak saklanır ve asistan her cevabında buna uyar.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setTrainingPanelOpen(false)}
-              className="rounded-md border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-2 py-0.5 text-xs font-bold text-stone-600 dark:text-stone-300"
+              className="rounded-md px-2 py-1 text-xs text-stone-500 hover:bg-stone-200/70 dark:hover:bg-stone-800 cursor-pointer"
             >
               Kapat
             </button>
           </div>
-
-          {/* Preset Rules */}
-          <div>
-            <p className="font-bold text-[11px] text-stone-700 dark:text-stone-300 mb-1.5">
-              Tek Tıkla Hazır Eğitim Kuralları (Aktif etmek için tıklayın):
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {PRESET_TRAINING_RULES.map((rule) => {
-                const active = trainedRules.includes(rule)
-                return (
-                  <button
-                    key={rule}
-                    type="button"
-                    onClick={() => togglePresetRule(rule)}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-medium border text-left transition cursor-pointer ${
-                      active
-                        ? 'border-emerald-600 bg-emerald-700 text-white font-semibold shadow-2xs'
-                        : 'border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:bg-stone-100'
-                    }`}
-                  >
-                    {active ? '✓ ' : '+ '}
-                    {rule}
-                  </button>
-                )
-              })}
-            </div>
+          <textarea
+            rows={4}
+            aria-label="Asistan eğitim talimatı"
+            value={customPersona}
+            onChange={(e) => setCustomPersona(e.target.value)}
+            placeholder="Örn: Kısa ve net cevap ver, gereksiz uzatma. Fıkıh sorularında Hanefî mezhebini esas al ve her zaman kaynak belirt…"
+            className="w-full resize-y rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-3 py-2 text-xs leading-relaxed text-stone-800 dark:text-stone-100"
+          />
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={clearCustomPersonaText}
+              disabled={!customPersona.trim()}
+              className="rounded-lg border border-stone-300 dark:border-stone-700 px-3 py-1.5 text-xs font-medium text-stone-600 dark:text-stone-300 hover:bg-stone-100 disabled:opacity-40 cursor-pointer"
+            >
+              Temizle
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                saveCustomPersonaText()
+                setTrainingPanelOpen(false)
+              }}
+              className="rounded-lg bg-rubric-700 hover:bg-rubric-800 px-4 py-1.5 text-xs font-semibold text-white cursor-pointer"
+            >
+              Kaydet
+            </button>
           </div>
-
-          {/* Add Custom Rule */}
-          <div className="grid gap-2 sm:grid-cols-2">
-            <div>
-              <p className="font-bold text-[11px] text-stone-700 dark:text-stone-300 mb-1">
-                Kendi Eğitim Kuralınızı Ekleyin:
-              </p>
-              <div className="flex gap-1.5">
-                <input
-                  type="text"
-                  value={newRuleInput}
-                  onChange={(e) => setNewRuleInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      addCustomRule()
-                    }
-                  }}
-                  placeholder="Örn: Cevapları 3 cümleden uzun tutma..."
-                  className="flex-1 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-2.5 py-1.5 text-xs"
-                />
-                <button
-                  type="button"
-                  onClick={addCustomRule}
-                  className="rounded-lg bg-emerald-800 hover:bg-emerald-700 px-3 py-1.5 text-xs font-bold text-amber-100 cursor-pointer shrink-0"
-                >
-                  + Öğret
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <p className="font-bold text-[11px] text-stone-700 dark:text-stone-300 mb-1">
-                Kalıcı Özel Talimat / Kişisel Üslup Notu:
-              </p>
-              <div className="flex gap-1.5">
-                <input
-                  type="text"
-                  value={customPersona}
-                  onChange={(e) => setCustomPersona(e.target.value)}
-                  placeholder="Örn: Bana medrese hocası gibi sade ve net hitap et..."
-                  className="flex-1 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-2.5 py-1.5 text-xs"
-                />
-                <button
-                  type="button"
-                  onClick={saveCustomPersonaText}
-                  className="rounded-lg border border-amber-500 bg-amber-200 hover:bg-amber-300 px-3 py-1.5 text-xs font-bold text-stone-900 cursor-pointer shrink-0"
-                >
-                  Kaydet
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Active Custom Rules List */}
-          {trainedRules.length > 0 && (
-            <div className="border-t border-amber-200 dark:border-stone-700 pt-2">
-              <p className="text-[11px] font-bold text-stone-600 dark:text-stone-400 mb-1">
-                Şu An Aktif Olan Eğitim Kurallarınız ({trainedRules.length}):
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {trainedRules.map((r, idx) => (
-                  <span
-                    key={idx}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 text-[11px] text-emerald-950 dark:text-emerald-200"
-                  >
-                    <span>{r}</span>
-                    <button
-                      type="button"
-                      onClick={() => persistTrainedRules(trainedRules.filter((_, i) => i !== idx))}
-                      className="text-red-600 hover:text-red-800 font-bold ml-1 cursor-pointer"
-                      title="Bu kuralı sil"
-                      aria-label="Bu kuralı sil"
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       )}
 
       {cloudSettingsOpen ? (
-        <div className="mb-3 rounded-lg border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 p-3 text-xs shrink-0">
-          <p className="font-medium text-stone-700 dark:text-stone-200">Bulut Modeli Ayarları</p>
-          <p className="mt-1 text-stone-500">Evren için tam chat-completions adresini girin; otomatik yol eklenmez.</p>
+        <div className="mb-3 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 p-3 text-xs shrink-0">
+          <p className="font-semibold text-stone-700 dark:text-stone-200">Bulut Modeli Ayarları</p>
           <div className="mt-2 grid gap-2 md:grid-cols-3">
             <label className="flex flex-col gap-1">
               Base URL
@@ -1159,7 +972,7 @@ export function AiAssistant({
                 aria-label="Evren Base URL"
                 value={cloudSettings.baseUrl}
                 onChange={(e) => setCloudSettings((s) => ({ ...s, baseUrl: e.target.value }))}
-                className="rounded-sm border border-stone-300 bg-white px-2 py-1"
+                className="rounded-md border border-stone-300 bg-white px-2 py-1"
                 placeholder="https://.../v1/chat/completions"
               />
             </label>
@@ -1170,7 +983,7 @@ export function AiAssistant({
                 type="password"
                 value={cloudSettings.apiKey}
                 onChange={(e) => setCloudSettings((s) => ({ ...s, apiKey: e.target.value }))}
-                className="rounded-sm border border-stone-300 bg-white px-2 py-1"
+                className="rounded-md border border-stone-300 bg-white px-2 py-1"
               />
             </label>
             <label className="flex flex-col gap-1">
@@ -1179,27 +992,27 @@ export function AiAssistant({
                 aria-label="Evren model adı"
                 value={cloudSettings.model}
                 onChange={(e) => setCloudSettings((s) => ({ ...s, model: e.target.value }))}
-                className="rounded-sm border border-stone-300 bg-white px-2 py-1"
-                placeholder="model-id"
+                className="rounded-md border border-stone-300 bg-white px-2 py-1"
+                placeholder="auto"
               />
             </label>
           </div>
-          <div className="mt-2 flex items-center gap-3">
-            <button type="button" onClick={saveCloudSettings} className="rounded-sm border border-stone-300 px-3 py-1 hover:bg-stone-200">
+          <div className="mt-2.5 flex items-center gap-3">
+            <button type="button" onClick={saveCloudSettings} className="rounded-md border border-stone-300 bg-white px-3 py-1 font-medium hover:bg-stone-100 cursor-pointer">
               Kaydet
             </button>
-            {cloudSettingsSaved ? <span className="text-green-700">Kaydedildi</span> : null}
+            {cloudSettingsSaved ? <span className="text-emerald-700 font-medium">Kaydedildi</span> : null}
           </div>
         </div>
       ) : null}
 
       {usingCloud ? (
-        <p className="mb-2 rounded-sm border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 shrink-0">
+        <p className="mb-1.5 rounded-lg border border-amber-300/70 bg-amber-50/70 px-3 py-1 text-[11px] text-amber-900 shrink-0">
           Bu model bulutta çalışır — sorularınız ve varsa eklenen ayet/tefsir metni Evren sunucusuna gönderilir.
         </p>
       ) : null}
 
-      <p className="mb-2 text-xs text-stone-400 shrink-0">
+      <p className="mb-2 text-[11px] text-stone-400 shrink-0">
         Yapay zekâ hata yapabilir, kaynağı kontrol edin. Fetva yerine geçmez.
       </p>
 
@@ -1212,93 +1025,34 @@ export function AiAssistant({
         {messages.map((m, i) => (
           <div key={i} className={m.role === 'user' ? 'text-right' : 'text-left'}>
             {m.role === 'user' ? (
-              <p className="inline-block max-w-prose rounded-xl bg-rubric-50 dark:bg-stone-800 border border-rubric-200/60 dark:border-stone-700 px-3.5 py-2 text-sm font-medium text-stone-800 dark:text-stone-100">
+              <p className="inline-block max-w-prose rounded-2xl bg-rubric-50 dark:bg-stone-800 border border-rubric-200/60 dark:border-stone-700 px-3.5 py-2 text-sm font-medium text-stone-800 dark:text-stone-100">
                 {m.content}
               </p>
             ) : (
-              <div className="inline-block w-full max-w-4xl rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 p-4 text-sm text-stone-800 dark:text-stone-100 shadow-2xs">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 dark:border-stone-800 pb-2 mb-3">
-                  <div className="flex items-center gap-1.5 font-bold text-xs text-rubric-800 dark:text-amber-300">
+              <div className="inline-block w-full max-w-4xl rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 p-4 text-sm text-stone-800 dark:text-stone-100 shadow-2xs">
+                <div className="flex items-center justify-between gap-2 border-b border-stone-100 dark:border-stone-800 pb-2 mb-3">
+                  <div className="flex items-center gap-1.5 font-semibold text-xs text-rubric-800 dark:text-amber-300">
                     <span>✦</span>
-                    <span>
-                      {responseMode === 'meal_only'
-                        ? 'Sahih Sûre / Âyet Meali'
-                        : responseMode === 'concise'
-                          ? 'Kısa & Net Cevap'
-                          : 'İlmî Tahlil ve İzah'}
-                    </span>
+                    <span>Kütüphanem Asistanı</span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {i === messages.length - 1 && !loading && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleQuickRetrainAndRegenerate(
-                              'Aşırı ayrıntı verme; çok kısa ve öz cevap ver',
-                              'concise',
-                              'Bu soruyu aşırı ayrıntıya girmeden, sadece sorulan kısmı en fazla 3-4 cümleyle çok kısa ve öz olarak cevapla.'
-                            )
-                          }
-                          className="rounded border border-amber-300 dark:border-stone-700 bg-amber-50 dark:bg-stone-800 px-2 py-0.5 text-[10px] font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 transition cursor-pointer"
-                          title="Bu cevabı kısalt ve yapay zekâya kısa cevap vermeyi öğret"
-                        >
-                          Daha Kısa Yaz (Öğret)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleQuickRetrainAndRegenerate(
-                              'Sadece sorduğum soruya cevap ver, sormadığım yan konulara girme',
-                              'concise',
-                              'Yan konulara girmeden sadece ve sadece sorduğum sorunun doğrudan cevabını ver.'
-                            )
-                          }
-                          className="rounded border border-emerald-300 dark:border-stone-700 bg-emerald-50 dark:bg-stone-800 px-2 py-0.5 text-[10px] font-semibold text-emerald-900 dark:text-emerald-200 hover:bg-emerald-100 transition cursor-pointer"
-                          title="Konu dışına çıkmadan sadece sorulanı cevaplat"
-                        >
-                          Sadece Sorulanı Cevapla
-                        </button>
-                        {m.directMealMarkdown && m.content !== m.directMealMarkdown && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMessages((prev) => {
-                                const next = [...prev]
-                                next[i] = { ...next[i], content: m.directMealMarkdown! }
-                                return next
-                              })
-                            }}
-                            className="rounded border border-sky-300 bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-900 hover:bg-sky-100 transition cursor-pointer"
-                          >
-                            Sadece Tam Mealini Göster
-                          </button>
-                        )}
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => void copyMessage(m.content, i)}
-                      className="rounded border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 px-2.5 py-0.5 text-[11px] text-stone-600 dark:text-stone-300 hover:bg-stone-100 transition shadow-2xs"
-                      title="Cevabı panoya kopyala"
-                    >
-                      {copiedIndex === i ? '✓ Kopyalandı' : 'Kopyala'}
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void copyMessage(m.content, i)}
+                    className="rounded-md border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 px-2.5 py-0.5 text-[11px] text-stone-600 dark:text-stone-300 hover:bg-stone-100 transition cursor-pointer"
+                    title="Cevabı panoya kopyala"
+                  >
+                    {copiedIndex === i ? '✓ Kopyalandı' : 'Kopyala'}
+                  </button>
                 </div>
                 {m.thinking ? (
                   <details
                     open={loading && !m.content}
-                    className="mb-3 rounded-lg border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/60 dark:bg-stone-800/80 p-2.5 text-xs"
+                    className="mb-3 rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/80 p-2.5 text-xs"
                   >
-                    <summary className="cursor-pointer font-medium text-amber-900 dark:text-amber-200 select-none flex items-center gap-1.5">
-                      <span>
-                        {loading && !m.content
-                          ? 'Yapay zekâ tahlil ediyor ve düşünüyor...'
-                          : 'Tahlil Notları ve Düşünce Süreci'}
-                      </span>
+                    <summary className="cursor-pointer font-medium text-stone-600 dark:text-stone-300 select-none flex items-center gap-1.5">
+                      <span>{loading && !m.content ? 'Düşünüyor…' : 'Düşünce süreci'}</span>
                       {loading && !m.content ? (
-                        <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-500 animate-ping ml-1" />
+                        <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500 animate-ping ml-1" />
                       ) : null}
                     </summary>
                     <div className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-stone-700 dark:text-stone-300">
@@ -1309,24 +1063,24 @@ export function AiAssistant({
                 {loading && !m.content && !m.thinking ? (
                   <div className="flex items-center gap-2 py-2 text-xs text-stone-500 dark:text-stone-400">
                     <span className="inline-block h-2 w-2 rounded-full bg-emerald-600 animate-pulse" />
-                    <span>Yapay zekâ yanıt hazırlıyor...</span>
+                    <span>Yanıt hazırlanıyor…</span>
                   </div>
                 ) : null}
                 {m.content ? <MarkdownMessage content={m.content} /> : null}
               </div>
             )}
             {m.sources && m.sources.length > 0 ? (
-              <div className="mt-2 max-w-4xl rounded-lg border border-amber-200 dark:border-stone-700 bg-amber-50/70 dark:bg-stone-900/80 p-2.5 text-left text-xs shadow-2xs">
-                <div className="mb-1.5 flex items-center gap-1.5 font-semibold text-amber-900 dark:text-amber-300">
-                  <span>Doğrulanmış Delil ve Kaynaklar ({m.sources.length}):</span>
+              <div className="mt-2 max-w-4xl rounded-xl border border-amber-200/80 dark:border-stone-700 bg-amber-50/60 dark:bg-stone-900/80 p-2.5 text-left text-xs">
+                <div className="mb-1.5 font-semibold text-amber-900 dark:text-amber-300">
+                  Kaynaklar ({m.sources.length})
                 </div>
-                <div className="flex flex-wrap gap-2 text-[11px]">
+                <div className="flex flex-wrap gap-1.5 text-[11px]">
                   {m.sources.map((s, si) => (
                     <button
                       key={si}
                       type="button"
                       onClick={() => goToSource(s)}
-                      className="inline-flex items-center gap-1 rounded border border-amber-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-2 py-1 font-medium text-rubric-700 dark:text-amber-300 shadow-2xs hover:bg-amber-100 hover:underline"
+                      className="inline-flex items-center gap-1 rounded-md border border-amber-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-2 py-1 font-medium text-rubric-700 dark:text-amber-300 hover:bg-amber-100 hover:underline cursor-pointer"
                     >
                       {s.label} →
                     </button>
@@ -1345,38 +1099,15 @@ export function AiAssistant({
           <button
             type="button"
             onClick={scrollToBottom}
-            className="rounded-full border border-amber-400 bg-amber-100 hover:bg-amber-200 px-3.5 py-1 text-xs font-bold text-amber-950 shadow-md transition cursor-pointer"
+            className="rounded-full border border-stone-300 bg-white hover:bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-700 shadow-sm transition cursor-pointer"
           >
-            ⬇ Kaldığın Yere / Son Mesaja İn
+            ↓ Son mesaja in
           </button>
         </div>
       )}
 
-      {/* Quick Action Prompt Chips */}
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-stone-200 dark:border-stone-800 pt-2.5 shrink-0">
-        <span className="text-[11px] font-semibold text-stone-400 uppercase tracking-wider mr-1">Hızlı İstek:</span>
-        {[
-          { label: 'Sadece Mealini Ver', suffix: 'Yorum katmadan doğrudan âyet âyet tam Türkçe mealini ver.' },
-          { label: 'Kısa & Öz Cevapla', suffix: 'Aşırı ayrıntıya girmeden sadece sorduğum şeyi kısaca cevapla.' },
-          { label: 'Tabloyla Özetle', suffix: 'Bunu şematik bir tablo ve kısa maddeler halinde özetle.' },
-          { label: 'Hanefî Hükmü Nedir?', suffix: 'Bu meselenin Hanefî mezhebindeki müftâ-bih hükmünü ve delilini kısaca açıkla.' },
-          { label: 'Nüzul Sebebi', suffix: 'Bu sûrenin/âyetin nüzul sebebini ve tarihsel bağlamını kısaca açıkla.' }
-        ].map((chip) => (
-          <button
-            key={chip.label}
-            type="button"
-            onClick={() => {
-              setInput((prev) => (prev.trim() ? `${prev.trim()} ${chip.suffix}` : chip.suffix))
-            }}
-            className="rounded-full border border-amber-300 dark:border-stone-700 bg-amber-50/80 dark:bg-stone-800 hover:bg-amber-100 px-2.5 py-1 text-[11px] font-medium text-amber-900 dark:text-amber-200 transition-colors shadow-2xs cursor-pointer"
-          >
-            {chip.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Input Area */}
-      <div className="mt-2 flex items-end gap-2 shrink-0">
+      {/* Clean Input Area */}
+      <div className="mt-2.5 flex items-end gap-2 border-t border-stone-200 dark:border-stone-800 pt-2.5 shrink-0">
         <textarea
           rows={2}
           placeholder="Bir şey sorun…"
@@ -1388,13 +1119,13 @@ export function AiAssistant({
               void send()
             }
           }}
-          className="flex-1 resize-y rounded-lg border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 px-3 py-2 text-sm"
+          className="flex-1 resize-y rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 px-3.5 py-2 text-sm"
         />
         {loading ? (
           <button
             type="button"
             onClick={stopGeneration}
-            className="rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-xs font-bold uppercase tracking-wide text-red-800 hover:bg-red-100 cursor-pointer"
+            className="rounded-xl border border-red-300 bg-red-50 px-4 py-2 text-xs font-semibold text-red-800 hover:bg-red-100 cursor-pointer"
           >
             Durdur
           </button>
@@ -1403,13 +1134,12 @@ export function AiAssistant({
             type="button"
             onClick={() => void send()}
             disabled={!model}
-            className="rounded-lg border border-rubric-600 bg-rubric-700 text-white hover:bg-rubric-800 px-4 py-2 text-xs font-bold uppercase tracking-wide disabled:opacity-65 cursor-pointer"
+            className="rounded-xl border border-rubric-600 bg-rubric-700 text-white hover:bg-rubric-800 px-4 py-2 text-xs font-semibold disabled:opacity-60 cursor-pointer"
           >
             Gönder
           </button>
         )}
       </div>
-      <p className="mt-1 text-[10px] text-stone-400 shrink-0">Enter: gönder · Shift+Enter: yeni satır</p>
     </div>
   )
 }
