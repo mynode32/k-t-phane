@@ -19,6 +19,7 @@ import {
   getMealsForAyah,
   getReadingProgress,
   getSiraEventSections,
+  getSurahHadiths,
   getTafsirsForAyah,
   getTopicComparison,
   globalSearch,
@@ -603,5 +604,23 @@ describe('queries', () => {
     runMigrations(empty, join(MIGRATIONS_ROOT, 'quran'))
     expect(isLibraryEmpty({ ...dbs, quran: empty })).toBe(true)
     expect(isLibraryEmpty(dbs)).toBe(false)
+  })
+
+  it('matches only genuine surah hadiths and excludes bare-word false positives (e.g. Nisa / women)', () => {
+    dbs.quran.prepare("INSERT OR REPLACE INTO surahs (number, name_ar, name_tr, ayah_count, revelation_place) VALUES (4, 'النساء', 'Nisâ', 176, 'Medeni')").run()
+    dbs.hadis.prepare("INSERT OR IGNORE INTO hadith_books (id, title, author) VALUES ('bukhari', 'Sahîh-i Buhârî', 'Buhârî')").run()
+    dbs.hadis
+      .prepare("INSERT INTO hadiths (book_id, hadith_number, section_number, text_ar, text_tr) VALUES ('bukhari', 9001, 1, 'قرأ سورة النساء في صلاته', 'Namazında Nisâ sûresini okudu')")
+      .run()
+    dbs.hadis
+      .prepare("INSERT INTO hadiths (book_id, hadith_number, section_number, text_ar, text_tr) VALUES ('bukhari', 9002, 1, 'استوصوا بالنساء خيرا فإن النساء عوان', 'Kadınlar hakkında hayır tavsiye edin')")
+      .run()
+    dbs.hadis.prepare("INSERT INTO hadiths_fts (book_id, hadith_number, text_normalized) VALUES ('bukhari', 9001, 'قرا سوره النساء في صلاته')").run()
+    dbs.hadis.prepare("INSERT INTO hadiths_fts (book_id, hadith_number, text_normalized) VALUES ('bukhari', 9002, 'استوصوا بالنساء خيرا فان النساء عوان')").run()
+
+    const bundle = getSurahHadiths(dbs, 4)
+    const nums = bundle.authentic.map((h) => h.hadith_number)
+    expect(nums).toContain(9001)
+    expect(nums).not.toContain(9002)
   })
 })

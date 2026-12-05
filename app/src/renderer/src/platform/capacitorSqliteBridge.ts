@@ -945,9 +945,35 @@ function createAndroidNativeApi(): KutuphanemApi {
         return { surah, authentic: [], weak: [], total_raw: 0, deduplicated_count: 0 }
       }
 
-      const normAr = normalizeArabic(surahRow.name_ar).replace(/^سوره\s+/, '').trim()
+      const normAr = normalizeArabic(
+        surahRow.name_ar
+          .replace(/\u0671/g, 'ا')
+          .replace(/[\u06D6-\u06ED]/g, '')
+      )
+        .replace(/^سوره\s+/, '')
+        .trim()
       const trClean = surahRow.name_tr.trim()
       const trAscii = trClean.replace(/[âÂ]/g, 'a').replace(/[îÎ]/g, 'i').replace(/[ûÛ]/g, 'u').replace(/['’`]/g, '')
+
+      const surahArabicAliases: Record<number, string[]> = {
+        1: ['فاتحه الكتاب', 'ام القران', 'ام الكتاب', 'السبع المثاني'],
+        67: ['تبارك الذي بيده الملك'],
+        109: ['قل يا ايها الكافرون'],
+        112: ['قل هو الله احد'],
+        113: ['قل اعوذ برب الفلق'],
+        114: ['قل اعوذ برب الناس']
+      }
+      const arPhrases = new Set<string>()
+      if (normAr.length >= 2) {
+        arPhrases.add(`"سوره ${normAr}"`)
+        if (normAr.startsWith('ال') && normAr.length >= 5) {
+          arPhrases.add(`"سوره ${normAr.slice(2)}"`)
+        }
+      }
+      for (const alias of surahArabicAliases[surah] ?? []) {
+        arPhrases.add(`"${alias}"`)
+      }
+      const arFtsQuery = Array.from(arPhrases).join(' OR ')
 
       type RawH = {
         book_id: string
@@ -976,7 +1002,7 @@ function createAndroidNativeApi(): KutuphanemApi {
            WHERE l.surah = ? ORDER BY l.ayah, l.book_id`,
           [surah]
         ).catch(() => []),
-        normAr.length >= 3
+        arFtsQuery
           ? sqlAll<RawH>(
               'hadis',
               `SELECT h.book_id, b.title AS book_title, h.hadith_number,
@@ -988,10 +1014,10 @@ function createAndroidNativeApi(): KutuphanemApi {
                LEFT JOIN hadith_books b ON b.id = h.book_id
                LEFT JOIN hadith_sections hs ON hs.book_id = h.book_id AND hs.section_number = h.section_number
                WHERE f.text_normalized MATCH ? LIMIT 100`,
-              [safeFtsQuery(normAr)]
+              [arFtsQuery]
             ).catch(() => [])
           : Promise.resolve([]),
-        trClean.length >= 3
+        trClean.length >= 2
           ? sqlAll<RawH>(
               'hadis',
               `SELECT h.book_id, b.title AS book_title, h.hadith_number,
@@ -1001,8 +1027,8 @@ function createAndroidNativeApi(): KutuphanemApi {
                FROM hadiths h
                LEFT JOIN hadith_books b ON b.id = h.book_id
                LEFT JOIN hadith_sections hs ON hs.book_id = h.book_id AND hs.section_number = h.section_number
-               WHERE h.text_tr LIKE ? OR h.text_tr LIKE ? LIMIT 80`,
-              [`%${trClean}%`, `%${trAscii}%`]
+               WHERE h.text_tr LIKE ? OR h.text_tr LIKE ? OR h.text_tr LIKE ? OR h.text_tr LIKE ? LIMIT 80`,
+              [`%${trClean} sure%`, `%${trClean} sûre%`, `%${trAscii} sure%`, `%${trAscii} sûre%`]
             ).catch(() => [])
           : Promise.resolve([])
       ])

@@ -3088,6 +3088,29 @@ function turkishAsciiFold(text: string): string {
     .trim()
 }
 
+const SURAH_ARABIC_ALIASES: Record<number, string[]> = {
+  1: ['فاتحه الكتاب', 'ام القران', 'ام الكتاب', 'السبع المثاني'],
+  67: ['تبارك الذي بيده الملك'],
+  109: ['قل يا ايها الكافرون'],
+  112: ['قل هو الله احد'],
+  113: ['قل اعوذ برب الفلق'],
+  114: ['قل اعوذ برب الناس']
+}
+
+function cleanSurahArabicName(nameAr: string): string {
+  return normalizeArabic(
+    nameAr
+      .replace(/\u0671/g, 'ا')
+      .replace(/[\u06D6-\u06ED]/g, '')
+  )
+    .replace(/^سوره\s+/, '')
+    .trim()
+}
+
+function escapeFtsPhrase(phrase: string): string {
+  return `"${phrase.replace(/"/g, ' ').replace(/\s+/g, ' ').trim()}"`
+}
+
 export function getSurahHadiths(dbs: Databases, surah: number): SurahHadithBundle {
   const surahRow = dbs.quran
     .prepare('SELECT number, name_ar, name_tr FROM surahs WHERE number = ?')
@@ -3121,7 +3144,7 @@ export function getSurahHadiths(dbs: Databases, surah: number): SurahHadithBundl
     }
   }
 
-  // 1. Direct ayah_hadith_links for this surah
+  // 1. Direct ayah_hadith_links for this surah (curated, highest precision)
   try {
     const linked = dbs.hadis
       .prepare(
@@ -3142,40 +3165,54 @@ export function getSurahHadiths(dbs: Databases, surah: number): SurahHadithBundl
     // ignore if table absent
   }
 
-  // 2. Arabic FTS for surah name (e.g. "سوره الواقعه" or "الواقعه")
-  const normAr = normalizeArabic(surahRow.name_ar).replace(/^سوره\s+/, '').trim()
-  if (normAr.length >= 3) {
-    const ftsQ = toFtsMatchQuery(normAr)
-    if (ftsQ) {
-      try {
-        const arMatches = dbs.hadis
-          .prepare(
-            `SELECT h.book_id, b.title AS book_title, h.hadith_number,
-                    COALESCE(hs.name_tr, hs.name) AS section_name,
-                    h.text_ar, h.text_tr, h.translation_source,
-                    NULL AS ayah_ref, NULL AS relationship_type, NULL AS note_tr
-             FROM hadiths_fts f
-             JOIN hadiths h ON h.book_id = f.book_id AND h.hadith_number = f.hadith_number
-             LEFT JOIN hadith_books b ON b.id = h.book_id
-             LEFT JOIN hadith_sections hs ON hs.book_id = h.book_id AND hs.section_number = h.section_number
-             WHERE f.text_normalized MATCH ?
-             LIMIT 120`
-          )
-          .all(ftsQ) as RawCandidate[]
-        for (const r of arMatches) addRow(r)
-      } catch {
-        // ignore FTS error
-      }
+  // 2. Strict Arabic phrase FTS: ONLY match explicit "سوره <name>" phrases or authentic Prophetic surah titles.
+  // Never search the bare surah word alone (e.g. "النساء", "البقرة", "الحج", "النور") which causes unrelated matches.
+  const normAr = cleanSurahArabicName(surahRow.name_ar)
+  const arPhrases = new Set<string>()
+  if (normAr.length >= 2) {
+    arPhrases.add(`سوره ${normAr}`)
+    if (normAr.startsWith('ال') && normAr.length >= 5) {
+      arPhrases.add(`سوره ${normAr.slice(2)}`)
+    }
+  }
+  for (const alias of SURAH_ARABIC_ALIASES[surah] ?? []) {
+    arPhrases.add(alias)
+  }
+  if (arPhrases.size > 0) {
+    const ftsAr = Array.from(arPhrases).map(escapeFtsPhrase).join(' OR ')
+    try {
+      const arMatches = dbs.hadis
+        .prepare(
+          `SELECT h.book_id, b.title AS book_title, h.hadith_number,
+                  COALESCE(hs.name_tr, hs.name) AS section_name,
+                  h.text_ar, h.text_tr, h.translation_source,
+                  NULL AS ayah_ref, NULL AS relationship_type, NULL AS note_tr
+           FROM hadiths_fts f
+           JOIN hadiths h ON h.book_id = f.book_id AND h.hadith_number = f.hadith_number
+           LEFT JOIN hadith_books b ON b.id = h.book_id
+           LEFT JOIN hadith_sections hs ON hs.book_id = h.book_id AND hs.section_number = h.section_number
+           WHERE f.text_normalized MATCH ?
+           LIMIT 120`
+        )
+        .all(ftsAr) as RawCandidate[]
+      for (const r of arMatches) addRow(r)
+    } catch {
+      // ignore FTS error
     }
   }
 
-  // 3. Turkish FTS for surah name (e.g. "Vâkıa" / "Vakia")
+  // 3. Strict Turkish phrase FTS: ONLY match "<surah> suresi/sûresi/..." phrases, never the bare word alone.
   const trVariants = Array.from(
-    new Set([surahRow.name_tr.trim(), turkishAsciiFold(surahRow.name_tr)].filter((v) => v.length >= 3))
+    new Set([surahRow.name_tr.trim(), turkishAsciiFold(surahRow.name_tr)].filter((v) => v.length >= 2))
   )
+  const trSuffixes = ['suresi', 'sûresi', 'suresini', 'sûresini', 'suresinde', 'sûresinde', 'suresinin', 'sûresinin']
+  const trPhrases: string[] = []
   for (const variant of trVariants) {
-    const ftsTr = toFtsMatchQuery(variant)
-    if (!ftsTr) continue
+    for (const suf of trSuffixes) {
+      trPhrases.push(escapeFtsPhrase(`${variant} ${suf}`))
+    }
+  }
+  if (trPhrases.length > 0) {
     try {
       const trMatches = dbs.hadis
         .prepare(
@@ -3190,7 +3227,7 @@ export function getSurahHadiths(dbs: Databases, surah: number): SurahHadithBundl
            WHERE f.text_tr MATCH ?
            LIMIT 100`
         )
-        .all(ftsTr) as RawCandidate[]
+        .all(trPhrases.join(' OR ')) as RawCandidate[]
       for (const r of trMatches) addRow(r)
     } catch {
       // ignore FTS error
