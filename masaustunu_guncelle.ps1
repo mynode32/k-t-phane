@@ -36,6 +36,14 @@ if ($LASTEXITCODE -ge 8) {
   throw "Dosya kopyalama sirasinda hata olustu (robocopy kodu: $LASTEXITCODE)."
 }
 
+# --dir derlemesi app-update.yml uretmedigi icin electron-updater hata vermesin diye BOM'suz ekle
+$UpdateYml = Join-Path $InstallDir "resources\app-update.yml"
+if (-not (Test-Path $UpdateYml)) {
+  $Utf8NoBom = New-Object System.Text.UTF8Encoding $false
+  $UpdateYmlContent = "provider: github`nowner: mynode32`nrepo: k-t-phane`nupdaterCacheDirName: kutuphanem-updater`n"
+  [System.IO.File]::WriteAllText($UpdateYml, $UpdateYmlContent, $Utf8NoBom)
+}
+
 Write-Host "[4/4] Guncel Kutuphanem aciliyor..." -ForegroundColor Green
 $Exe = Get-ChildItem -Path $InstallDir -Filter "*.exe" | Select-Object -First 1
 if ($Exe) {
