@@ -99,6 +99,7 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
   const [cloudBaseUrl, setCloudBaseUrl] = useState('https://evren-llmapi.ssyz.org.tr/v1/chat/completions')
   const [cloudApiKey, setCloudApiKey] = useState('')
   const [cloudModel, setCloudModel] = useState('auto')
+  const [showApiKey, setShowApiKey] = useState(false)
   const [localModels, setLocalModels] = useState<string[]>([])
 
   const [autoBackupDir, setAutoBackupDir] = useState<string | null>(null)
@@ -253,12 +254,20 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
     if (typeof window.api?.setSetting !== 'function') return
     setBusy(true)
     try {
+      const cleanKey = cloudApiKey
+        .trim()
+        .replace(/^["'`]+|["'`]+$/g, '')
+        .replace(/^bearer\s+/i, '')
+        .replace(/\s+/g, '')
+      setCloudApiKey(cleanKey)
       await Promise.all([
-        window.api.setSetting('ai:cloud-base-url', cloudBaseUrl.trim()),
-        window.api.setSetting('ai:cloud-api-key', cloudApiKey.trim()),
-        window.api.setSetting('ai:cloud-model', cloudModel.trim())
+        window.api.setSetting('ai:cloud-base-url', 'https://evren-llmapi.ssyz.org.tr/v1/chat/completions'),
+        window.api.setSetting('ai:cloud-api-key', cleanKey),
+        window.api.setSetting('ai:cloud-model', 'auto')
       ])
-      setMessage('Yapay zekâ bulut API ayarları kaydedildi.')
+      setCloudBaseUrl('https://evren-llmapi.ssyz.org.tr/v1/chat/completions')
+      setCloudModel('auto')
+      setMessage('Evren API anahtarı kaydedildi.')
     } finally {
       setBusy(false)
     }
@@ -392,38 +401,27 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
         <h2 className="text-sm font-semibold text-stone-900">Yapay Zekâ (Ollama & Bulut API)</h2>
         <p className="mt-1 text-xs text-stone-500">
           Yerel Ollama modelleri otomatik algılanır ({localModels.length > 0 ? `Algılanan: ${localModels.join(', ')}` : 'Çevrimdışı veya model yok'}).
-          İsterseniz OpenAI uyumlu bulut bağlantı bilgilerini girebilirsiniz.
+          Sadece <strong>evren.ssyz.org.tr</strong> (LLM Çıkarımı) bölümünden aldığınız <code>evren_llm_...</code> API anahtarını girmeniz yeterlidir. Adres ve model otomatik ayarlanır.
         </p>
-        <div className="mt-3.5 grid gap-3 sm:grid-cols-3">
+        <div className="mt-3.5 max-w-xl">
           <label className="block text-xs font-medium text-stone-700">
-            Base URL
-            <input
-              type="text"
-              value={cloudBaseUrl}
-              onChange={(e) => setCloudBaseUrl(e.target.value)}
-              placeholder="https://api.openai.com/v1"
-              className="mt-1 w-full rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs text-stone-900"
-            />
-          </label>
-          <label className="block text-xs font-medium text-stone-700">
-            Model Adı
-            <input
-              type="text"
-              value={cloudModel}
-              onChange={(e) => setCloudModel(e.target.value)}
-              placeholder="gpt-4o-mini / qwen3:14b"
-              className="mt-1 w-full rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs text-stone-900"
-            />
-          </label>
-          <label className="block text-xs font-medium text-stone-700">
-            API Anahtarı
-            <input
-              type="password"
-              value={cloudApiKey}
-              onChange={(e) => setCloudApiKey(e.target.value)}
-              placeholder="sk-..."
-              className="mt-1 w-full rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs text-stone-900"
-            />
+            Evren API Anahtarı
+            <div className="mt-1 flex items-center gap-2">
+              <input
+                type={showApiKey ? 'text' : 'password'}
+                value={cloudApiKey}
+                onChange={(e) => setCloudApiKey(e.target.value)}
+                placeholder="evren_llm_..."
+                className="flex-1 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-900"
+              />
+              <button
+                type="button"
+                onClick={() => setShowApiKey((v) => !v)}
+                className="rounded-lg border border-stone-200 bg-white px-2.5 py-2 text-xs font-medium text-stone-600 hover:bg-stone-50 cursor-pointer"
+              >
+                {showApiKey ? 'Gizle' : 'Göster'}
+              </button>
+            </div>
           </label>
         </div>
         <div className="mt-3.5 flex flex-wrap items-center gap-2">

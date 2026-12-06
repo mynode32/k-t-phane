@@ -975,41 +975,30 @@ export function AiAssistant({
 
       {cloudSettingsOpen ? (
         <div className="mb-3 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 p-3 text-xs shrink-0">
-          <p className="font-semibold text-stone-700 dark:text-stone-200">Bulut Modeli Ayarları</p>
-          <div className="mt-2 grid gap-2 md:grid-cols-3">
-            <label className="flex flex-col gap-1">
-              Base URL
-              <input
-                aria-label="Evren Base URL"
-                value={cloudSettings.baseUrl}
-                onChange={(e) => setCloudSettings((s) => ({ ...s, baseUrl: e.target.value }))}
-                className="rounded-md border border-stone-300 bg-white px-2 py-1"
-                placeholder="https://.../v1/chat/completions"
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              API anahtarı
-              <input
-                aria-label="Evren API anahtarı"
-                type="password"
-                value={cloudSettings.apiKey}
-                onChange={(e) => setCloudSettings((s) => ({ ...s, apiKey: e.target.value }))}
-                className="rounded-md border border-stone-300 bg-white px-2 py-1"
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              Model adı
-              <input
-                aria-label="Evren model adı"
-                value={cloudSettings.model}
-                onChange={(e) => setCloudSettings((s) => ({ ...s, model: e.target.value }))}
-                className="rounded-md border border-stone-300 bg-white px-2 py-1"
-                placeholder="auto"
-              />
-            </label>
-          </div>
-          <div className="mt-2.5 flex items-center gap-3">
-            <button type="button" onClick={saveCloudSettings} className="rounded-md border border-stone-300 bg-white px-3 py-1 font-medium hover:bg-stone-100 cursor-pointer">
+          <p className="font-semibold text-stone-700 dark:text-stone-200">Evren API Anahtarı</p>
+          <p className="mt-0.5 text-[11px] text-stone-500">
+            Sadece <code>evren_llm_...</code> anahtarınızı yapıştırın; adres ve model otomatik ayarlanır.
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <input
+              aria-label="Evren API anahtarı"
+              type="password"
+              value={cloudSettings.apiKey}
+              onChange={(e) =>
+                setCloudSettings({
+                  baseUrl: DEFAULT_EVREN_BASE_URL,
+                  apiKey: e.target.value,
+                  model: DEFAULT_EVREN_MODEL
+                })
+              }
+              placeholder="evren_llm_..."
+              className="flex-1 min-w-[200px] rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+            />
+            <button
+              type="button"
+              onClick={saveCloudSettings}
+              className="rounded-lg bg-rubric-700 hover:bg-rubric-800 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+            >
               Kaydet
             </button>
             {cloudSettingsSaved ? <span className="text-emerald-700 font-medium">Kaydedildi</span> : null}

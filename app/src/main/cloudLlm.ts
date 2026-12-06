@@ -90,6 +90,9 @@ export async function cloudChatStream(
     } catch {
       // ignore
     }
+    if (res.status === 403 && detail.toLowerCase().includes('terms')) {
+      throw new Error('Evren kullanım şartları henüz onaylanmamış. evren.ssyz.org.tr panelinden şartları onaylayıp tekrar deneyin.')
+    }
     throw new Error(`Evren API hatası (HTTP ${res.status})${detail ? `: ${detail}` : ''}`)
   }
   if (!res.body) throw new Error('Evren akış yanıtı alınamadı')
