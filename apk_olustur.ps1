@@ -17,6 +17,9 @@ npm run build:web
 npx cap sync android
 Pop-Location
 
+# ota-bundle.zip APK icine gereksiz girmesin (Android bunu sadece uzaktan OTA icin kullanir)
+Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $AndroidDir "app\src\main\assets\public\ota-bundle.zip")
+
 Write-Host "[2/3] Imzali Android Release APK derleniyor (Gradle)..." -ForegroundColor Yellow
 Push-Location $AndroidDir
 .\gradlew.bat assembleRelease
@@ -28,9 +31,7 @@ Pop-Location
 
 $SrcApk = Join-Path $AndroidDir "app\build\outputs\apk\release\app-release.apk"
 $DestApk = Join-Path $RootDir "Kutuphanem-Android.apk"
-$LegacyApk = Join-Path $RootDir "Kutuphanem-v0.1.13.apk"
 Copy-Item -Path $SrcApk -Destination $DestApk -Force
-Copy-Item -Path $SrcApk -Destination $LegacyApk -Force
 
 $SizeMb = [math]::Round((Get-Item $DestApk).Length / 1MB, 2)
 Write-Host "[3/3] IMZALI RELEASE APK HAZIR: $DestApk ($SizeMb MB)" -ForegroundColor Green
