@@ -15,10 +15,20 @@ interface CloudChatResponse {
   }>
 }
 
+function sanitizeApiKey(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^["'`]+|["'`]+$/g, '')
+    .replace(/^bearer\s+/i, '')
+    .replace(/\s+/g, '')
+}
+
 function authHeaders(apiKey: string): Record<string, string> {
+  const key = sanitizeApiKey(apiKey)
   return {
     'Content-Type': 'application/json',
-    Authorization: `Bearer ${apiKey}`
+    'X-API-Key': key,
+    Authorization: `Bearer ${key}`
   }
 }
 

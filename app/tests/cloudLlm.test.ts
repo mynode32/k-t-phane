@@ -37,6 +37,7 @@ describe('cloudLlm', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('https://example.test/v1/chat/completions')
     expect(fetchMock.mock.calls[0][1].headers).toEqual({
       'Content-Type': 'application/json',
+      'X-API-Key': 'secret-from-ui',
       Authorization: 'Bearer secret-from-ui'
     })
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({

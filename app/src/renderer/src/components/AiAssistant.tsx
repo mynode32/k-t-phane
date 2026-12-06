@@ -551,24 +551,33 @@ export function AiAssistant({
     const text = rawText.trim()
     if (!text) return
 
-    // Always pull latest cloud settings from storage if user just saved them in Settings
+    // Always pull latest cloud settings from storage so updating the API key in Settings takes effect immediately
     let effectiveCloud = cloudSettings
     let effectiveModel = model
-    if (typeof window.api.getSetting === 'function' && (!effectiveCloud.apiKey.trim() || !effectiveModel)) {
+    if (typeof window.api.getSetting === 'function') {
       const [u, k, m] = await Promise.all([
         window.api.getSetting('ai:cloud-base-url'),
         window.api.getSetting('ai:cloud-api-key'),
         window.api.getSetting('ai:cloud-model')
       ])
       if (k && k.trim()) {
-        effectiveCloud = {
+        const latestCloud = {
           baseUrl: u?.trim() || DEFAULT_EVREN_BASE_URL,
           apiKey: k.trim(),
           model: m?.trim() || DEFAULT_EVREN_MODEL
         }
-        setCloudSettings(effectiveCloud)
-        effectiveModel = CLOUD_MODEL_VALUE
-        setModel(CLOUD_MODEL_VALUE)
+        if (
+          latestCloud.apiKey !== effectiveCloud.apiKey ||
+          latestCloud.baseUrl !== effectiveCloud.baseUrl ||
+          latestCloud.model !== effectiveCloud.model
+        ) {
+          effectiveCloud = latestCloud
+          setCloudSettings(latestCloud)
+        }
+        if (!effectiveModel || effectiveModel === CLOUD_MODEL_VALUE) {
+          effectiveModel = CLOUD_MODEL_VALUE
+          setModel(CLOUD_MODEL_VALUE)
+        }
       }
     }
 
@@ -794,7 +803,9 @@ export function AiAssistant({
         const errorText = e instanceof Error ? e.message : String(e)
         const friendlyFallback = directMealMarkdown
           ? `${directMealMarkdown}\n\n> *Not: Yapay zekâ modeli yanıt verirken bir sorun oluştu (${errorText}). Sûrenin kütüphanedeki tam Türkçe meali yukarıda sunulmuştur.*`
-          : `> **Cevap verilemedi:** Yapay zekâ servisine bağlanılamadı veya model yanıt vermede takıldı.\n\n*Ayrıntı: ${errorText}*\n\nLütfen yerel modelin (Ollama) çalıştığından emin olunuz veya kütüphanedeki kaynaklardan doğrudan araştırma yapınız.`
+          : effectiveUsingCloud
+            ? `> **Evren API yanıt veremedi:** ${errorText}\n\nLütfen Ayarlar → Yapay Zekâ bölümünden Evren API anahtarınızı (evren_llm_...) kontrol edip **Kaydet**'e basın.`
+            : `> **Cevap verilemedi:** Yapay zekâ servisine bağlanılamadı veya model yanıt vermede takıldı.\n\n*Ayrıntı: ${errorText}*\n\nLütfen yerel modelin (Ollama) çalıştığından emin olunuz veya kütüphanedeki kaynaklardan doğrudan araştırma yapınız.`
 
         if (placeholderAdded) {
           setMessages((prev) => {

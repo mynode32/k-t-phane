@@ -540,7 +540,11 @@ export function createWebApiBase(): KutuphanemApi {
       if (provider === 'cloud' && cloudConfig?.apiKey?.trim()) {
         let endpoint = (cloudConfig.baseUrl?.trim() || 'https://evren-llmapi.ssyz.org.tr/v1/chat/completions').replace(/\/+$/, '')
         if (endpoint.endsWith('/v1')) endpoint = `${endpoint}/chat/completions`
-        const apiKey = cloudConfig.apiKey.trim()
+        const apiKey = cloudConfig.apiKey
+          .trim()
+          .replace(/^["'`]+|["'`]+$/g, '')
+          .replace(/^bearer\s+/i, '')
+          .replace(/\s+/g, '')
         const resolvedModel = model?.trim() || 'auto'
 
         try {
@@ -548,6 +552,7 @@ export function createWebApiBase(): KutuphanemApi {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
+              'X-API-Key': apiKey,
               Authorization: `Bearer ${apiKey}`
             },
             body: JSON.stringify({ model: resolvedModel, messages, stream: true }),
@@ -620,6 +625,7 @@ export function createWebApiBase(): KutuphanemApi {
               url: endpoint,
               headers: {
                 'Content-Type': 'application/json',
+                'X-API-Key': apiKey,
                 Authorization: `Bearer ${apiKey}`
               },
               data: { model: resolvedModel, messages, stream: false }
