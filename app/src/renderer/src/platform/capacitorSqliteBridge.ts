@@ -417,16 +417,32 @@ function createAndroidNativeApi(): KutuphanemApi {
     },
 
     searchTafsirs: async (query) => {
-      const fts = safeFtsQuery(query)
-      if (!fts) return []
+      const cleaned = query.trim()
+      if (!cleaned) return []
+      const fts = safeFtsQuery(cleaned)
+      if (fts) {
+        try {
+          const rows = await sqlAll<{ source_id: string; source_title: string; surah: number; ayah: number; text: string }>(
+            'tefsir',
+            `SELECT f.source_id, COALESCE(s.title, f.source_id) AS source_title, f.surah, f.ayah_from AS ayah, substr(t.text, 1, 360) AS text
+             FROM tafsir_entries_fts f
+             JOIN tafsir_entries t ON t.source_id = f.source_id AND t.surah = f.surah AND t.ayah_from = f.ayah_from
+             LEFT JOIN catalog.sources s ON s.id = f.source_id
+             WHERE tafsir_entries_fts MATCH ? LIMIT 30`,
+            [fts]
+          )
+          if (rows.length > 0) return rows
+        } catch {
+          // Lightweight mobile tefsir.db omits FTS5 table to stay compact — fall back to LIKE
+        }
+      }
       return sqlAll(
         'tefsir',
-        `SELECT f.source_id, COALESCE(s.title, f.source_id) AS source_title, f.surah, f.ayah_from AS ayah, substr(t.text, 1, 360) AS text
-         FROM tafsir_entries_fts f
-         JOIN tafsir_entries t ON t.source_id = f.source_id AND t.surah = f.surah AND t.ayah_from = f.ayah_from
-         LEFT JOIN catalog.sources s ON s.id = f.source_id
-         WHERE tafsir_entries_fts MATCH ? LIMIT 30`,
-        [fts]
+        `SELECT t.source_id, COALESCE(s.title, t.source_id) AS source_title, t.surah, t.ayah_from AS ayah, substr(t.text, 1, 360) AS text
+         FROM tafsir_entries t
+         LEFT JOIN catalog.sources s ON s.id = t.source_id
+         WHERE t.text LIKE ? LIMIT 30`,
+        [`%${cleaned}%`]
       )
     },
 

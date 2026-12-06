@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { RecentlyRead } from '../../../main/db/queries'
 import { NavIcon } from './Sidebar'
 import { StudyStatsDashboard } from './StudyStatsDashboard'
+import { ShareCardModal, type ShareCardData } from './ShareCardModal'
 
 interface HomeProps {
   onSelect: (id: string) => void
@@ -140,6 +141,7 @@ export function Home({ onSelect, onOpenBook, onOpenAyah, onOpenHadith, onSearch 
     const dayOfYear = Math.floor(Date.now() / 86_400_000)
     return dayOfYear % DAILY_WISDOM_POOL.length
   })
+  const [shareCard, setShareCard] = useState<ShareCardData | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -209,7 +211,7 @@ export function Home({ onSelect, onOpenBook, onOpenAyah, onOpenHadith, onSearch 
           <div className="bezel-inner p-4 sm:p-8 h-full flex flex-col justify-between">
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-2xl sm:rounded-full border border-stone-200 bg-stone-50 p-1 text-[11px] sm:text-xs">
+                <div className="grid w-full grid-cols-3 sm:w-auto sm:inline-flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 p-1 text-[11px] sm:text-xs">
                   {(
                     [
                       { id: 'ayah', label: 'Günün Âyeti' },
@@ -221,7 +223,7 @@ export function Home({ onSelect, onOpenBook, onOpenAyah, onOpenHadith, onSearch 
                       key={tab.id}
                       type="button"
                       onClick={() => setWisdomTab(tab.id)}
-                      className={`rounded-full px-2.5 sm:px-3 py-1 font-medium transition cursor-pointer ${
+                      className={`whitespace-nowrap rounded-full px-2 sm:px-3 py-1 text-center font-medium transition cursor-pointer ${
                         wisdomTab === tab.id
                           ? 'bg-rubric-50 text-rubric-700 font-semibold'
                           : 'text-stone-500 hover:text-stone-900'
@@ -278,13 +280,51 @@ export function Home({ onSelect, onOpenBook, onOpenAyah, onOpenHadith, onSearch 
             </div>
 
             <div className="mt-8 pt-4 border-t border-stone-200 flex flex-wrap items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => setWisdomIndex((i) => (i + 1) % DAILY_WISDOM_POOL.length)}
-                className="text-xs font-medium text-stone-500 hover:text-stone-900 transition cursor-pointer"
-              >
-                Başka hikmet göster →
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setWisdomIndex((i) => (i + 1) % DAILY_WISDOM_POOL.length)}
+                  className="text-xs font-medium text-stone-500 hover:text-stone-900 transition cursor-pointer"
+                >
+                  Başka hikmet göster →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (wisdomTab === 'ayah') {
+                      setShareCard({
+                        kind: 'ayah',
+                        badge: "Kur'an-ı Kerim",
+                        reference: currentWisdom.ayah.ref,
+                        arabic: currentWisdom.ayah.ar,
+                        turkish: currentWisdom.ayah.tr,
+                        filenameSlug: `ayet-${currentWisdom.ayah.surah}-${currentWisdom.ayah.ayahNo}`
+                      })
+                    } else if (wisdomTab === 'hadith') {
+                      setShareCard({
+                        kind: 'hadith',
+                        badge: 'Hadîs-i Şerîf',
+                        reference: currentWisdom.hadith.ref,
+                        arabic: currentWisdom.hadith.ar,
+                        turkish: currentWisdom.hadith.tr,
+                        filenameSlug: `hadis-${currentWisdom.hadith.bookId}-${currentWisdom.hadith.hadithNo}`
+                      })
+                    } else {
+                      setShareCard({
+                        kind: 'hadith',
+                        badge: 'Fıkıh Kâidesi',
+                        reference: currentWisdom.kaide.ref,
+                        arabic: currentWisdom.kaide.ar,
+                        turkish: currentWisdom.kaide.tr,
+                        filenameSlug: `mecelle-kaide`
+                      })
+                    }
+                  }}
+                  className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-semibold text-stone-700 hover:border-rubric-600/50 hover:text-rubric-800 transition cursor-pointer"
+                >
+                  Kart Paylaş
+                </button>
+              </div>
 
               {wisdomTab === 'ayah' ? (
                 <button
@@ -401,7 +441,12 @@ export function Home({ onSelect, onOpenBook, onOpenAyah, onOpenHadith, onSearch 
       </div>
 
       {/* 2.5 Daily Study Stats & Streak Dashboard */}
-      <StudyStatsDashboard onOpenSurahStudy={() => onSelect('sure_calis')} />
+      <StudyStatsDashboard
+        onOpenSurahStudy={() => onSelect('sure_calis')}
+        onOpenQuran={() => onSelect('quran')}
+      />
+
+      {shareCard && <ShareCardModal data={shareCard} onClose={() => setShareCard(null)} />}
     </div>
   )
 }

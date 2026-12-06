@@ -15,9 +15,20 @@ import {
   type NativeLibraryStatus,
   type NativeOtaStatus
 } from '../platform/capacitorSqliteBridge'
-import { SURAH_CAMPS_SETTING_KEY, parseSurahCamps } from '../utils/surahStudyEngine'
-import { SRS_SETTING_KEY, parseSrsDeck } from '../utils/srsEngine'
-import { STUDY_STATS_KEY, parseStudyStats } from '../utils/studyStats'
+import QRCode from 'qrcode'
+import {
+  buildWifiSyncQrUrl,
+  collectSyncBundle,
+  getWifiSyncUrl,
+  mergeSyncBundle,
+  parseSyncBundle,
+  setWifiSyncUrl
+} from '../utils/syncBundle'
+import {
+  getLicenseStats,
+  OPEN_CORE_ONLY_SETTING_KEY,
+  SOURCE_LICENSES
+} from '../utils/sourceLicenses'
 import {
   checkApiHealth,
   exportLocalUserData,
@@ -74,6 +85,7 @@ interface SettingsProps {
   onReadingZoomOut?: () => void
   onReadingZoomReset?: () => void
   onReplayLaunchAnimation?: () => void
+  onOpenFeedback?: () => void
 }
 
 export function Settings(props: SettingsProps = {}): React.JSX.Element {
@@ -112,12 +124,16 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
   const [nativeDbStatus, setNativeDbStatus] = useState<NativeLibraryStatus | null>(null)
   const [importingDb, setImportingDb] = useState(false)
   const [otaUrl, setOtaUrlState] = useState(() => getOtaUpdateUrl())
+  const [wifiSyncUrl, setWifiSyncUrlState] = useState(() => getWifiSyncUrl())
   const [otaStatus, setOtaStatus] = useState<NativeOtaStatus | null>(null)
   const [otaBusy, setOtaBusy] = useState(false)
   const [otaMessage, setOtaMessage] = useState<string | null>(null)
   const [tefsirDlProgress, setTefsirDlProgress] = useState<{ receivedMb: number; totalMb: number; percent: number } | null>(null)
   const [syncBusy, setSyncBusy] = useState(false)
   const [syncMsg, setSyncMsg] = useState<string | null>(null)
+  const [showSyncQr, setShowSyncQr] = useState(false)
+  const [syncQrSvg, setSyncQrSvg] = useState<string | null>(null)
+  const [openCoreOnly, setOpenCoreOnly] = useState(false)
   const [desktopUpdateMsg, setDesktopUpdateMsg] = useState<string | null>(null)
   const [desktopUpdateReady, setDesktopUpdateReady] = useState(false)
   const [packUpdates, setPackUpdates] = useState<('core' | 'tefsir')[]>([])
@@ -177,13 +193,15 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
         window.api.getSetting('ai:cloud-api-key'),
         window.api.getSetting('ai:cloud-model'),
         window.api.getSetting('backup:auto_dir'),
-        window.api.getSetting('backup:last_auto_backup')
-      ]).then(([url, key, model, autoDir, lastBackup]) => {
+        window.api.getSetting('backup:last_auto_backup'),
+        window.api.getSetting(OPEN_CORE_ONLY_SETTING_KEY)
+      ]).then(([url, key, model, autoDir, lastBackup, openCoreRaw]) => {
         setCloudBaseUrl(url?.trim() || 'https://evren-llmapi.ssyz.org.tr/v1/chat/completions')
         setCloudApiKey(key ?? '')
         setCloudModel(model?.trim() || 'auto')
         setAutoBackupDir(autoDir || null)
         setLastAutoBackup(lastBackup || null)
+        setOpenCoreOnly(openCoreRaw === 'true')
       })
     }
     if (typeof window.api?.listAiModels === 'function') {
@@ -193,6 +211,35 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
         .catch(() => setLocalModels([]))
     }
   }, [])
+
+  useEffect(() => {
+    if (!showSyncQr) return
+    let alive = true
+    const base = (wifiSyncUrl.trim() || 'http://192.168.1.100:8765').replace(/\/+$/, '')
+    QRCode.toString(buildWifiSyncQrUrl(base), { type: 'svg', margin: 1, width: 176 })
+      .then((svg) => {
+        if (alive) setSyncQrSvg(svg)
+      })
+      .catch(() => {
+        if (alive) setSyncQrSvg(null)
+      })
+    return () => {
+      alive = false
+    }
+  }, [showSyncQr, wifiSyncUrl])
+
+  async function toggleOpenCoreOnly(): Promise<void> {
+    const next = !openCoreOnly
+    setOpenCoreOnly(next)
+    if (typeof window.api?.setSetting === 'function') {
+      await window.api.setSetting(OPEN_CORE_ONLY_SETTING_KEY, String(next)).catch(() => undefined)
+    }
+    setMessage(
+      next
+        ? 'Yalnızca Açık Lisanslı Çekirdek modu etkinleştirildi (mağaza / genel dağıtım önizlemesi).'
+        : 'Tam kütüphane modu (Açık Çekirdek + Kişisel Çalışma Paketi) etkin.'
+    )
+  }
 
   async function changeDataDir(): Promise<void> {
     if (typeof window.api?.pickDataDir !== 'function') return
@@ -783,160 +830,227 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
         </section>
       )}
 
-      {/* PC ↔ Telefon Wi-Fi İlerleme & Not Eşitleme */}
-      <section className="home-card p-5 space-y-3">
-        <div>
-          <h2 className="text-sm font-semibold text-stone-900">PC ↔ Telefon Wi-Fi Eşitleme (Kamp, SRS &amp; İstatistik)</h2>
-          <p className="mt-1 text-xs text-stone-500">
-            Bilgisayardaki Sûreni Bul kamp ilerlemeni, SRS kelime kartlarını ve günlük ilim serini aynı Wi-Fi üzerinden telefonunla kayıpsız birleştir.
-          </p>
+      {/* PC ↔ Telefon Senkronizasyon (.kutuphanem Dosya + Wi-Fi QR Kod) */}
+      <section className="home-card p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-stone-900">
+              PC ↔ Telefon Senkronizasyon (.kutuphanem &amp; Wi-Fi QR)
+            </h2>
+            <p className="mt-1 text-xs text-stone-500">
+              Notların, yer imlerin, 30 cüz hatim karnen, okuma ilerlemen, günlük serin, SRS kartların ve Sûreni Bul kampların sunucusuz ve kayıpsız olarak cihazlar arasında taşınır.
+            </p>
+          </div>
+          <span className="rounded-full border border-emerald-500/40 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+            Sıfır Sunucu · Tam Birleştirme
+          </span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={syncBusy}
-            onClick={async () => {
-              setSyncBusy(true)
-              setSyncMsg(null)
-              const base = (otaUrl.trim() || 'http://192.168.1.100:8765').replace(/\/+$/, '')
-              try {
-                const [campsRaw, srsRaw, statsRaw] = await Promise.all([
-                  window.api.getSetting(SURAH_CAMPS_SETTING_KEY).catch(() => null),
-                  window.api.getSetting(SRS_SETTING_KEY).catch(() => null),
-                  window.api.getSetting(STUDY_STATS_KEY).catch(() => null)
-                ])
-                const res = await fetch(`${base}/api/sync/snapshot`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    data: {
-                      camps: parseSurahCamps(campsRaw),
-                      srs: parseSrsDeck(srsRaw),
-                      stats: parseStudyStats(statsRaw)
-                    }
-                  })
-                })
-                if (!res.ok) throw new Error(`HTTP ${res.status}`)
-                setSyncMsg('Bu cihazdaki kamp, SRS ve seri verileri Wi-Fi sunucusuna gönderildi ✓')
-              } catch (err) {
-                setSyncMsg(`Gönderilemedi: ${err instanceof Error ? err.message : String(err)}`)
-              } finally {
-                setSyncBusy(false)
-              }
-            }}
-            className="rounded-lg bg-rubric-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rubric-800 disabled:opacity-50 cursor-pointer"
-          >
-            {syncBusy ? 'Eşitleniyor…' : 'Bu Cihazdan Gönder (Push)'}
-          </button>
 
-          <button
-            type="button"
-            disabled={syncBusy}
-            onClick={async () => {
-              setSyncBusy(true)
-              setSyncMsg(null)
-              const base = (otaUrl.trim() || 'http://192.168.1.100:8765').replace(/\/+$/, '')
-              try {
-                const res = await fetch(`${base}/api/sync/snapshot?t=${Date.now()}`)
-                if (!res.ok) throw new Error(`HTTP ${res.status}`)
-                const payload = (await res.json()) as {
-                  data?: {
-                    camps?: ReturnType<typeof parseSurahCamps>
-                    srs?: ReturnType<typeof parseSrsDeck>
-                    stats?: ReturnType<typeof parseStudyStats>
-                  }
-                }
-                const remote = payload.data
-                if (!remote) {
-                  setSyncMsg('Sunucuda henüz kayıtlı eşitleme verisi yok.')
-                  return
-                }
-                const [localCampsRaw, localSrsRaw, localStatsRaw] = await Promise.all([
-                  window.api.getSetting(SURAH_CAMPS_SETTING_KEY).catch(() => null),
-                  window.api.getSetting(SRS_SETTING_KEY).catch(() => null),
-                  window.api.getSetting(STUDY_STATS_KEY).catch(() => null)
-                ])
-                // Merge Camps (union of completed items)
-                if (remote.camps) {
-                  const loc = parseSurahCamps(localCampsRaw)
-                  const mergedCamps = { ...loc.camps }
-                  for (const [k, rc] of Object.entries(remote.camps.camps)) {
-                    const lc = mergedCamps[k]
-                    if (!lc) {
-                      mergedCamps[k] = rc
-                    } else {
-                      mergedCamps[k] = {
-                        ...lc,
-                        completedAyahs: Array.from(new Set([...lc.completedAyahs, ...rc.completedAyahs])),
-                        completedHadiths: Array.from(new Set([...lc.completedHadiths, ...rc.completedHadiths])),
-                        completedWords: Array.from(new Set([...lc.completedWords, ...rc.completedWords])),
-                        completedWindows: Array.from(new Set([...lc.completedWindows, ...rc.completedWindows])),
-                        notes: lc.notes.length >= rc.notes.length ? lc.notes : rc.notes
-                      }
-                    }
-                  }
-                  await window.api.setSetting(
-                    SURAH_CAMPS_SETTING_KEY,
-                    JSON.stringify({ activeSurah: loc.activeSurah ?? remote.camps.activeSurah, camps: mergedCamps })
+        {/* 1. Tek Dosya (.kutuphanem) Dışa / İçe Aktar */}
+        <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 space-y-2.5">
+          <p className="text-xs font-semibold text-stone-800">1. Tek Dosya (.kutuphanem) ile Aktarım</p>
+          <p className="text-[11px] text-stone-500">
+            WhatsApp, Bluetooth, USB veya bulut diskin üzerinden PC ve telefon arasında tek dosya gönderip mevcut verilerini silmeden birleştir.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={syncBusy}
+              onClick={async () => {
+                setSyncBusy(true)
+                setSyncMsg(null)
+                try {
+                  const bundle = await collectSyncBundle()
+                  const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' })
+                  const url = URL.createObjectURL(blob)
+                  const a = document.createElement('a')
+                  a.href = url
+                  a.download = `kutuphanem-senkron-${new Date().toISOString().slice(0, 10)}.kutuphanem`
+                  a.click()
+                  URL.revokeObjectURL(url)
+                  setSyncMsg(
+                    `Senkron paketi indirildi ✓ (${bundle.notes.length} not, ${bundle.bookmarks.length} yer imi, ${bundle.hatimCompletedJuzs.length} hatim cüzü)`
                   )
+                } catch (err) {
+                  setSyncMsg(`Dışa aktarılamadı: ${err instanceof Error ? err.message : String(err)}`)
+                } finally {
+                  setSyncBusy(false)
                 }
-                // Merge SRS
-                if (remote.srs) {
-                  const locSrs = parseSrsDeck(localSrsRaw)
-                  const byId = new Map(locSrs.map((c) => [c.id, c]))
-                  for (const rc of remote.srs) {
-                    const ex = byId.get(rc.id)
-                    if (!ex || rc.reviews > ex.reviews) byId.set(rc.id, rc)
-                  }
-                  await window.api.setSetting(SRS_SETTING_KEY, JSON.stringify(Array.from(byId.values())))
-                }
-                // Merge Stats
-                if (remote.stats) {
-                  const locStats = parseStudyStats(localStatsRaw)
-                  const mergedDays = { ...locStats.days }
-                  for (const [d, rd] of Object.entries(remote.stats.days)) {
-                    const ld = mergedDays[d]
-                    mergedDays[d] = ld
-                      ? {
-                          date: d,
-                          ayahs: Math.max(ld.ayahs, rd.ayahs),
-                          hadiths: Math.max(ld.hadiths, rd.hadiths),
-                          words: Math.max(ld.words, rd.words),
-                          tafsirs: Math.max(ld.tafsirs, rd.tafsirs)
-                        }
-                      : rd
-                  }
-                  await window.api.setSetting(STUDY_STATS_KEY, JSON.stringify({ days: mergedDays }))
-                }
-                setSyncMsg('Diğer cihazın verileri kayıpsız olarak birleştirildi ✓')
-              } catch (err) {
-                setSyncMsg(`Alınamadı: ${err instanceof Error ? err.message : String(err)}`)
-              } finally {
-                setSyncBusy(false)
-              }
-            }}
-            className="rounded-lg border border-stone-300 bg-stone-50 px-3.5 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-100 disabled:opacity-50 cursor-pointer"
-          >
-            Diğer Cihazdan Al &amp; Birleştir (Pull)
-          </button>
+              }}
+              className="rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer"
+            >
+              .kutuphanem Dışa Aktar
+            </button>
+
+            <label className="rounded-lg border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-100 cursor-pointer">
+              .kutuphanem İçe Aktar &amp; Birleştir
+              <input
+                type="file"
+                accept=".kutuphanem,.json,application/json"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (!file) return
+                  setSyncBusy(true)
+                  setSyncMsg(null)
+                  file
+                    .text()
+                    .then(async (txt) => {
+                      const bundle = parseSyncBundle(txt)
+                      const res = await mergeSyncBundle(bundle)
+                      setSyncMsg(
+                        `Kayıpsız birleştirildi ✓ (+${res.notesAdded} not, +${res.bookmarksAdded} yer imi, +${res.hatimJuzsMerged} hatim cüzü, ${res.statsDaysMerged} seri günü)`
+                      )
+                    })
+                    .catch((err) => {
+                      setSyncMsg(`İçe aktarılamadı: ${err instanceof Error ? err.message : String(err)}`)
+                    })
+                    .finally(() => {
+                      setSyncBusy(false)
+                      e.target.value = ''
+                    })
+                }}
+              />
+            </label>
+          </div>
         </div>
+
+        {/* 2. Aynı Wi-Fi Üzerinde QR Kod ile Eşitleme */}
+        <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-stone-800">2. Aynı Wi-Fi Üzerinde QR Kod ile Eşitleme</p>
+            <button
+              type="button"
+              onClick={() => setShowSyncQr((v) => !v)}
+              aria-pressed={showSyncQr}
+              className="rounded-lg border border-rubric-600/40 bg-rubric-50 px-2.5 py-1 text-[11px] font-semibold text-rubric-800 hover:bg-rubric-100 cursor-pointer"
+            >
+              {showSyncQr ? 'QR Kodu Gizle' : 'Wi-Fi QR Kodu Göster'}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="url"
+              aria-label="Wi-Fi eşitleme sunucu adresi"
+              value={wifiSyncUrl}
+              onChange={(e) => {
+                setWifiSyncUrlState(e.target.value)
+                setWifiSyncUrl(e.target.value)
+              }}
+              placeholder="http://192.168.1.100:8765"
+              className="flex-1 min-w-[200px] rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-900"
+            />
+            <button
+              type="button"
+              disabled={syncBusy}
+              onClick={async () => {
+                setSyncBusy(true)
+                setSyncMsg(null)
+                const base = (wifiSyncUrl.trim() || 'http://192.168.1.100:8765').replace(/\/+$/, '')
+                try {
+                  const bundle = await collectSyncBundle()
+                  const res = await fetch(`${base}/api/sync/snapshot`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ data: bundle })
+                  })
+                  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+                  setSyncMsg(
+                    `Wi-Fi sunucusuna gönderildi ✓ (${bundle.notes.length} not, ${bundle.bookmarks.length} yer imi, ${bundle.hatimCompletedJuzs.length} hatim cüzü)`
+                  )
+                } catch (err) {
+                  setSyncMsg(`Gönderilemedi: ${err instanceof Error ? err.message : String(err)}`)
+                } finally {
+                  setSyncBusy(false)
+                }
+              }}
+              className="rounded-lg bg-rubric-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rubric-800 disabled:opacity-50 cursor-pointer"
+            >
+              {syncBusy ? 'Eşitleniyor…' : 'Wi-Fi’ye Gönder (Push)'}
+            </button>
+
+            <button
+              type="button"
+              disabled={syncBusy}
+              onClick={async () => {
+                setSyncBusy(true)
+                setSyncMsg(null)
+                const base = (wifiSyncUrl.trim() || 'http://192.168.1.100:8765').replace(/\/+$/, '')
+                try {
+                  const res = await fetch(`${base}/api/sync/snapshot?t=${Date.now()}`)
+                  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+                  const raw = await res.text()
+                  const parsed = JSON.parse(raw) as { data?: Record<string, unknown> }
+                  if (!parsed.data || Object.keys(parsed.data).length === 0) {
+                    setSyncMsg('Wi-Fi sunucusunda henüz kayıtlı eşitleme paketi yok.')
+                    return
+                  }
+                  const bundle = parseSyncBundle(raw)
+                  const merged = await mergeSyncBundle(bundle)
+                  setSyncMsg(
+                    `Diğer cihazın verileri birleştirildi ✓ (+${merged.notesAdded} not, +${merged.bookmarksAdded} yer imi, +${merged.hatimJuzsMerged} hatim cüzü)`
+                  )
+                } catch (err) {
+                  setSyncMsg(`Alınamadı: ${err instanceof Error ? err.message : String(err)}`)
+                } finally {
+                  setSyncBusy(false)
+                }
+              }}
+              className="rounded-lg border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-100 disabled:opacity-50 cursor-pointer"
+            >
+              Wi-Fi’den Al &amp; Birleştir (Pull)
+            </button>
+          </div>
+
+          {showSyncQr && (
+            <div className="flex flex-wrap items-center gap-4 rounded-xl border border-stone-200 bg-white p-3.5">
+              {syncQrSvg ? (
+                <div
+                  aria-label="Wi-Fi eşitleme QR kodu"
+                  className="h-44 w-44 shrink-0 rounded-lg border border-stone-200 bg-white p-1.5"
+                  dangerouslySetInnerHTML={{ __html: syncQrSvg }}
+                />
+              ) : (
+                <div className="flex h-44 w-44 items-center justify-center rounded-lg border border-stone-200 text-xs text-stone-400">
+                  QR hazırlanıyor…
+                </div>
+              )}
+              <div className="min-w-0 flex-1 space-y-1.5 text-xs text-stone-600">
+                <p className="font-semibold text-stone-900">Telefon kamerasıyla tara ve eşitle</p>
+                <p>
+                  Telefonunla aynı Wi-Fi ağındayken bu QR kodu okut; adres otomatik kaydedilir, ardından <strong>Wi-Fi’den Al &amp; Birleştir</strong> düğmesine bas.
+                </p>
+                <code className="block break-all rounded bg-stone-100 px-2 py-1 text-[10px] text-stone-700">
+                  {buildWifiSyncQrUrl((wifiSyncUrl.trim() || 'http://192.168.1.100:8765').replace(/\/+$/, ''))}
+                </code>
+              </div>
+            </div>
+          )}
+        </div>
+
         {syncMsg && <p className="text-xs font-medium text-rubric-700">{syncMsg}</p>}
       </section>
 
-      {/* 5. Mobil / Web Sunucu Bağlantısı (Vercel PWA -> 3,67 GB Kütüphane API) */}
-      <section className="home-card p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* 5. Mobil / Web Sunucu Bağlantısı (Masaüstünde katlanır, Web/Mobilde açık) */}
+      <details open={detectPlatform() !== 'electron'} className="home-card p-5">
+        <summary className="cursor-pointer list-none flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-stone-900">Mobil / Web Kütüphane Sunucu Bağlantısı</h2>
+            <h2 className="text-sm font-semibold text-stone-900">
+              Mobil / Web Kütüphane Sunucu Bağlantısı {detectPlatform() === 'electron' ? '▾' : ''}
+            </h2>
             <p className="mt-1 text-xs text-stone-500">
-              Vercel PWA sürümünde 3,67 GB kütüphaneye sıfır eksikle erişmek için Kütüphane API sunucusu adresini buraya girin (örn. Cloudflare Tunnel veya VPS HTTPS adresi).
+              {detectPlatform() === 'electron'
+                ? 'Masaüstünde yerel SQLite veritabanı kullanılır; yalnızca harici Web/PWA sunucusu bağlayacaksanız açın.'
+                : 'Web/PWA sürümünde 3,67 GB kütüphaneye erişmek için Kütüphane API sunucu adresini buraya girin.'}
             </p>
           </div>
           <span className="rounded-full border border-stone-200 bg-stone-50 px-2.5 py-0.5 text-[11px] font-medium text-stone-600">
             {detectPlatform() === 'electron' ? 'Masaüstü (Yerel SQLite)' : 'Web / Mobil PWA'}
           </span>
-        </div>
+        </summary>
 
+        <div className="mt-3 space-y-3">
         <div className="grid gap-2.5 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-[11px] font-medium text-stone-600">API Sunucu Adresi (HTTPS)</label>
@@ -1025,7 +1139,8 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
         </div>
 
         {apiStatus && <p className="text-xs font-medium text-rubric-700">{apiStatus}</p>}
-      </section>
+        </div>
+      </details>
 
       {/* 6. Depolama & İçerik Paketleri (Mobil Hazırlık) */}
       <section className="home-card p-5">
@@ -1074,11 +1189,88 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
         </div>
       </section>
 
-      {/* 6. Sürüm & Kısayollar */}
+      {/* 7. Telif & Kaynak Lisansları (Açık Çekirdek / Kişisel Paket Ayrımı) */}
+      <section className="home-card p-5 space-y-3.5" aria-label="Telif ve Kaynak Lisansları">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-stone-900">Telif &amp; Kaynak Lisansları (Dağıtım Netliği)</h2>
+            <p className="mt-1 text-xs text-stone-500">
+              Geniş dağıtım ve mağaza uyumluluğu için <strong>Açık Çekirdek (Kamu Malı / CC)</strong> ile <strong>Kişisel Çalışma Paketi</strong> kaynakları şeffaf biçimde ayrıştırılmıştır.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="rounded-full border border-emerald-500/40 bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-800">
+              {getLicenseStats().openCoreCount} Açık Çekirdek
+            </span>
+            <span className="rounded-full border border-amber-500/40 bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-900">
+              {getLicenseStats().personalPackCount} Kişisel Paket
+            </span>
+          </div>
+        </div>
+
+        <label className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-xs cursor-pointer">
+          <div>
+            <span className="font-semibold text-stone-900">Yalnızca Açık Lisanslı Çekirdek Modu</span>
+            <p className="mt-0.5 text-[11px] text-stone-500">
+              Etkinleştirildiğinde yalnızca kamu malı / açık lisanslı çekirdek kaynaklar (Tanzil, Klasik Arapça Tefsirler, Kütüb-i Tis‘a, Mecelle) esas alınır.
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            checked={openCoreOnly}
+            onChange={() => void toggleOpenCoreOnly()}
+            className="h-4 w-4 shrink-0 accent-emerald-700"
+          />
+        </label>
+
+        <details className="rounded-xl border border-stone-200 bg-stone-50/60 px-3.5 py-2.5">
+          <summary className="cursor-pointer text-xs font-semibold text-stone-800">
+            Tüm Kaynak Telif &amp; Atıf Dökümünü Göster ({SOURCE_LICENSES.length} kaynak grubu) ▾
+          </summary>
+          <ul className="mt-3 space-y-2 text-xs">
+            {SOURCE_LICENSES.map((src) => (
+              <li key={src.id} className="rounded-lg border border-stone-200 bg-white p-3 space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-stone-900">{src.name}</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      src.tier === 'open_core'
+                        ? 'bg-emerald-100 text-emerald-900'
+                        : 'bg-amber-100 text-amber-950'
+                    }`}
+                  >
+                    {src.tier === 'open_core' ? 'Açık Çekirdek' : 'Kişisel Paket'} · {src.licenseLabel}
+                  </span>
+                </div>
+                <p className="text-[11px] text-stone-600">
+                  <strong>Atıf:</strong> {src.attribution}
+                </p>
+                <p className="text-[11px] text-stone-500">{src.distributionNote}</p>
+              </li>
+            ))}
+          </ul>
+        </details>
+      </section>
+
+      {/* 8. Sürüm & Kısayollar */}
       <div className="grid gap-4 md:grid-cols-2">
-        <section className="home-card p-5">
-          <h2 className="text-sm font-semibold text-stone-900">Sürüm</h2>
-          <p className="mt-1.5 text-sm text-stone-600">Kütüphanem {version || '…'}</p>
+        <section className="home-card p-5 space-y-3">
+          <div>
+            <h2 className="text-sm font-semibold text-stone-900">Sürüm &amp; Geri Bildirim</h2>
+            <p className="mt-1.5 text-sm text-stone-600">Kütüphanem {version || '…'}</p>
+            <p className="mt-1 text-xs text-stone-500">
+              Gördüğünüz bir hatayı veya eklenmesini istediğiniz bir özelliği tek tıkla geliştiriciye iletebilirsiniz.
+            </p>
+          </div>
+          {props.onOpenFeedback && (
+            <button
+              type="button"
+              onClick={props.onOpenFeedback}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rubric-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rubric-800 transition cursor-pointer"
+            >
+              Geri Bildirim Gönder
+            </button>
+          )}
         </section>
 
         <section className="home-card hidden md:block p-5">

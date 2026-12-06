@@ -900,44 +900,23 @@ export function getWordInfo(dbs: Databases, surah: number, ayah: number, wordPos
 
     if (ayahRow?.text_uthmani) {
       const rawTokens = ayahRow.text_uthmani.trim().split(/\s+/)
-      clickedTokenAr = rawTokens[wordPosition - 1] ?? ''
       const isRealArabicWord = (tok: string): boolean => /[\u0621-\u064A\u0671]/.test(tok)
+      let effectiveWords = rawTokens.filter(isRealArabicWord)
 
-      // Count only real Arabic words up to wordPosition (ignoring standalone waqf/pause marks like ۖ ۗ ۛ ۚ)
-      let realWordIndex = 0
-      for (let i = 0; i < Math.min(wordPosition, rawTokens.length); i++) {
-        if (isRealArabicWord(rawTokens[i])) {
-          realWordIndex++
-        }
-      }
-      if (realWordIndex > 0) {
-        targetPos = realWordIndex
-      }
-
-      // In quran.db, Ayah 1 of Surahs 2..114 (except 9) starts with the 4 words of Bismillah,
-      // while lugat.db numbers Ayah 1's words starting after Bismillah.
-      const realWords = rawTokens.filter(isRealArabicWord)
+      // Callers (tokenizeAyahWords) already pass exact 1-based lugat word positions with
+      // pause marks skipped and prepended Bismillah (on surahs 2..114 except 9) excluded.
       if (
         surah !== 1 &&
         surah !== 9 &&
         ayah === 1 &&
-        realWords.length >= 4 &&
-        normalizeArabic(realWords[0]) === 'بسم' &&
-        normalizeArabic(realWords[1]) === 'الله'
+        effectiveWords.length > 4 &&
+        normalizeArabic(effectiveWords[0]) === 'بسم' &&
+        normalizeArabic(effectiveWords[1]) === 'الله'
       ) {
-        const firstLugatWord = dbs.lugat
-          .prepare('SELECT text_ar FROM word_translations_tr WHERE surah = ? AND ayah = 1 AND word_position = 1')
-          .get(surah) as { text_ar: string } | undefined
-
-        if (firstLugatWord && normalizeArabic(firstLugatWord.text_ar) !== 'بسم') {
-          if (targetPos <= 4) {
-            targetSurah = 1
-            targetAyah = 1
-          } else {
-            targetPos = targetPos - 4
-          }
-        }
+        effectiveWords = effectiveWords.slice(4)
       }
+
+      clickedTokenAr = effectiveWords[wordPosition - 1] ?? ''
 
       // Verify alignment with word_translations_tr in case of compound Uthmani tokens (e.g. بعد ما / إل ياسين)
       if (clickedTokenAr && isRealArabicWord(clickedTokenAr)) {

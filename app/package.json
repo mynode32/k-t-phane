@@ -1,6 +1,6 @@
 {
   "name": "kutuphanem",
-  "version": "0.1.29",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "main": "./out/main/index.js",
@@ -80,6 +80,7 @@
     "better-sqlite3": "^13.0.3",
     "electron-updater": "^6.8.11",
     "js-yaml": "^5.4.2",
+    "qrcode": "^1.5.4",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },
@@ -90,6 +91,7 @@
     "@testing-library/react": "^16.3.3",
     "@types/better-sqlite3": "^9.6.0",
     "@types/js-yaml": "^4.0.9",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^4.7.0",

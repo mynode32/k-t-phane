@@ -5,6 +5,8 @@ import { NotesBookmark } from './NotesBookmark'
 import { normalizeArabic } from '../../../main/db/arabicNormalize'
 import { hasEditionArtifacts, stripEditionArtifacts } from '../editionText'
 import { computeNoveltyParagraphs } from '../utils/surahStudyEngine'
+import { formatIsnadTafsir } from '../utils/isnadCitation'
+import { OPEN_CORE_ONLY_SETTING_KEY, isOpenCoreTafsirId } from '../utils/sourceLicenses'
 
 const SCHOOL_PRESETS: { id: string; label: string; patterns: string[] }[] = [
   {
@@ -292,16 +294,27 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
       window.api.getSetting(MEAL_SELECTION_KEY),
       window.api.getSetting('ai:cloud-base-url'),
       window.api.getSetting('ai:cloud-api-key'),
-      window.api.getSetting('ai:cloud-model')
-    ]).then(([tafsirSources, mealSources, savedTafsirIds, savedMealIds, baseUrl, apiKey, model]) => {
+      window.api.getSetting('ai:cloud-model'),
+      window.api.getSetting(OPEN_CORE_ONLY_SETTING_KEY)
+    ]).then(([rawTafsirSources, rawMealSources, savedTafsirIds, savedMealIds, baseUrl, apiKey, model, openCoreRaw]) => {
+      const openCoreOnly = openCoreRaw === 'true'
+      const tafsirSources = openCoreOnly
+        ? rawTafsirSources.filter((s) => isOpenCoreTafsirId(s.id))
+        : rawTafsirSources
+      const mealSources = openCoreOnly ? [] : rawMealSources
       setAllTafsirSources(tafsirSources)
       setAllMealSources(mealSources)
       const savedTafsirs = parseIdSet(savedTafsirIds)
       const defaultTafsirs = DEFAULT_TAFSIR_IDS.filter((id) => tafsirSources.some((source) => source.id === id)).slice(0, DEFAULT_TAFSIR_LIMIT)
-      const initialTafsirs = savedTafsirIds === null ? defaultTafsirs : Array.from(savedTafsirs)
+      const initialTafsirs =
+        savedTafsirIds === null
+          ? defaultTafsirs
+          : openCoreOnly
+            ? Array.from(savedTafsirs).filter((id) => isOpenCoreTafsirId(id))
+            : Array.from(savedTafsirs)
       setSelectedTafsirIds(new Set(initialTafsirs))
       if (savedTafsirIds === null) void window.api.setSetting(TAFSIR_SELECTION_KEY, JSON.stringify(initialTafsirs))
-      const initialMeals = savedMealIds === null ? [] : Array.from(parseIdSet(savedMealIds))
+      const initialMeals = openCoreOnly || savedMealIds === null ? [] : Array.from(parseIdSet(savedMealIds))
       setSelectedMealIds(new Set(initialMeals))
       if (savedMealIds === null) void window.api.setSetting(MEAL_SELECTION_KEY, JSON.stringify(initialMeals))
       setCloudConfig({ baseUrl: baseUrl ?? '', apiKey: apiKey ?? '', model: model ?? '' })
@@ -420,7 +433,14 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
   }
 
   async function copyCitation(t: TafsirEntry): Promise<void> {
-    const citation = `${t.title}${t.author ? ` - ${t.author}` : ''}, sure ${selected?.surah}, ayet ${selected?.ayah}${t.origin_url ? `; kaynak: ${t.origin_url}` : ''}`
+    const citation = formatIsnadTafsir({
+      author: t.author,
+      title: t.title,
+      surah: selected?.surah ?? 1,
+      ayahFrom: selected?.ayah ?? t.ayah_from,
+      ayahTo: t.ayah_to,
+      originUrl: t.origin_url
+    })
     await navigator.clipboard?.writeText(citation)
     setCopiedSourceId(t.source_id)
     setTimeout(() => setCopiedSourceId((cur) => (cur === t.source_id ? null : cur)), 1800)

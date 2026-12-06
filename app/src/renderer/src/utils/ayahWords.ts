@@ -25,12 +25,29 @@ function hasPrependedBesmele(tokens: string[], surah: number, ayah: number): boo
 }
 
 /**
+ * Removes the prepended 4-word Besmele from Ayah 1 of surahs 2..114 (except 9),
+ * so Mushaf/Ayah headers can render a single centered Besmele without duplicating it.
+ */
+export function stripLeadingBasmala(text: string, surah: number, ayah: number): string {
+  const raw = text.trim().split(/\s+/).filter(Boolean)
+  if (hasPrependedBesmele(raw, surah, ayah)) {
+    return raw.slice(4).join(' ')
+  }
+  return text
+}
+
+/**
  * Splits Uthmani ayah text into display tokens with exact 1-based morphology
  * word positions. Skips Quranic pause marks (ۖ ۗ ۛ ۚ ۙ ۘ ۞ ۩) and maps
  * prepended Besmele on surahs 2..114 (except 9) to 1:1 (positions 1..4) so
  * actual ayah words stay aligned with word_morphology & word_translations_tr.
  */
-export function tokenizeAyahWords(text: string, surah: number, ayah: number): AyahWordToken[] {
+export function tokenizeAyahWords(
+  text: string,
+  surah: number,
+  ayah: number,
+  excludePrependedBesmele = false
+): AyahWordToken[] {
   const raw = text.trim().split(/\s+/).filter(Boolean)
   const besmelePrefix = hasPrependedBesmele(raw, surah, ayah)
   const result: AyahWordToken[] = []
@@ -39,12 +56,14 @@ export function tokenizeAyahWords(text: string, surah: number, ayah: number): Ay
   for (let i = 0; i < raw.length; i++) {
     const token = raw[i]
     if (besmelePrefix && i < 4) {
-      result.push({
-        text: token,
-        position: i + 1,
-        targetSurah: 1,
-        targetAyah: 1
-      })
+      if (!excludePrependedBesmele) {
+        result.push({
+          text: token,
+          position: i + 1,
+          targetSurah: 1,
+          targetAyah: 1
+        })
+      }
       continue
     }
 

@@ -184,7 +184,7 @@ export function TafsirScreen({ selected, goTo, onAyahChange, onSummarize, onSear
             className="reader-arabic font-arabic leading-[2.4] text-stone-950 dark:text-stone-100"
             style={{ fontSize: 'var(--arabic-display)' }}
           >
-            {tokenizeAyahWords(currentAyah.text_uthmani, currentAyah.surah, currentAyah.ayah).map((tok, i) => {
+            {tokenizeAyahWords(currentAyah.text_uthmani, currentAyah.surah, currentAyah.ayah, true).map((tok, i) => {
               if (tok.position === null) {
                 return (
                   <span key={i} className="text-amber-700/80 mx-0.5 select-none">

@@ -11,7 +11,11 @@ $env:ANDROID_HOME = $SdkDir
 $env:ANDROID_SDK_ROOT = $SdkDir
 $env:PATH = "$JdkDir\bin;$SdkDir\platform-tools;$env:PATH"
 
-Write-Host "[1/3] Web arayuzu derleniyor ve Android ile esitleniyor..." -ForegroundColor Yellow
+Write-Host "[1/3] Web arayuzu + mobil hafif tefsir hazirlaniyor ve Android ile esitleniyor..." -ForegroundColor Yellow
+$MobileTafsirScript = Join-Path $RootDir "scripts\build_mobile_tefsir_db.mjs"
+if (Test-Path $MobileTafsirScript) {
+  node $MobileTafsirScript
+}
 Push-Location $AppDir
 npm run build:web
 npx cap sync android

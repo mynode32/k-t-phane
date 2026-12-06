@@ -1118,3 +1118,36 @@ body,
     padding-bottom: 5.5rem !important;
   }
 }
+
+/* Clean multi-page PDF / Print output for AyahDossierModal */
+@media print {
+  body:has(.ayah-dossier-print-root) #root {
+    display: none !important;
+  }
+
+  .ayah-dossier-print-root {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    backdrop-filter: none !important;
+  }
+
+  .ayah-dossier-dialog,
+  .ayah-dossier-inner,
+  .ayah-dossier-body {
+    height: auto !important;
+    max-height: none !important;
+    max-width: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  .ayah-dossier-actions {
+    display: none !important;
+  }
+}

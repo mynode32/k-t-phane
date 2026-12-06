@@ -40,6 +40,8 @@ export function getAyahAudioUrl(reciterId: string, surah: number, ayah: number):
   return getAyahAudioCandidates(reciterId, surah, ayah)[0]
 }
 
+export type AudioRepeatMode = 1 | 3 | 5 | 0 // 0 = sonsuz (∞) tekrar
+
 export interface AudioReciterPlayerProps {
   surah: number
   surahName?: string
@@ -48,6 +50,8 @@ export interface AudioReciterPlayerProps {
   onAyahChange: (ayah: number) => void
   onPlayingChange?: (isPlaying: boolean, playingAyah: number) => void
   playTrigger?: number
+  repeatMode?: AudioRepeatMode
+  onRepeatModeChange?: (mode: AudioRepeatMode) => void
   className?: string
 }
 
@@ -59,16 +63,32 @@ export function AudioReciterPlayer({
   onAyahChange,
   onPlayingChange,
   playTrigger,
+  repeatMode: controlledRepeatMode,
+  onRepeatModeChange,
   className = ''
 }: AudioReciterPlayerProps): React.JSX.Element {
   const [selectedReciter, setSelectedReciter] = useState<string>('Alafasy_128kbps')
   const [isPlaying, setIsPlaying] = useState<boolean>(false)
   const [isLoading, setIsLoading] = useState<boolean>(false)
   const [autoAdvance, setAutoAdvance] = useState<boolean>(true)
-  const [repeatCurrent, setRepeatCurrent] = useState<boolean>(false)
+  const [internalRepeatMode, setInternalRepeatMode] = useState<AudioRepeatMode>(1)
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1.0)
   const [hasError, setHasError] = useState<string | null>(null)
   const [isMinimized, setIsMinimized] = useState<boolean>(false)
+  const repeatMode: AudioRepeatMode = controlledRepeatMode ?? internalRepeatMode
+  const repeatPlayedRef = useRef<number>(0)
+
+  function setRepeatMode(next: AudioRepeatMode): void {
+    setInternalRepeatMode(next)
+    onRepeatModeChange?.(next)
+    repeatPlayedRef.current = 0
+  }
+
+  function cycleRepeatMode(): void {
+    const order: AudioRepeatMode[] = [1, 3, 5, 0]
+    const idx = order.indexOf(repeatMode)
+    setRepeatMode(order[(idx + 1) % order.length])
+  }
 
   // Çevrimdışı İndirme & Önbellek Durumu
   const [cachedAyahs, setCachedAyahs] = useState<number[]>([])
@@ -190,6 +210,7 @@ export function AudioReciterPlayer({
 
   // Update audio source when ayah or reciter changes while playing
   useEffect(() => {
+    repeatPlayedRef.current = 0
     if (isPlaying) {
       playSource(0)
     } else if (audioRef.current) {
@@ -210,13 +231,24 @@ export function AudioReciterPlayer({
   }
 
   function handleAudioEnded(): void {
-    if (repeatCurrent) {
+    if (repeatMode === 0) {
       if (audioRef.current) {
         audioRef.current.currentTime = 0
         audioRef.current.play().catch(console.warn)
       }
       return
     }
+
+    if (repeatMode > 1 && repeatPlayedRef.current + 1 < repeatMode) {
+      repeatPlayedRef.current += 1
+      if (audioRef.current) {
+        audioRef.current.currentTime = 0
+        audioRef.current.play().catch(console.warn)
+      }
+      return
+    }
+
+    repeatPlayedRef.current = 0
 
     if (autoAdvance && activeAyahRef.current < totalAyahs) {
       const nextAyah = activeAyahRef.current + 1
@@ -364,15 +396,15 @@ export function AudioReciterPlayer({
 
           <button
             type="button"
-            onClick={() => setRepeatCurrent((v) => !v)}
-            className={`rounded-md border px-2 py-1 text-[11px] font-medium transition shadow-2xs ${
-              repeatCurrent
+            onClick={cycleRepeatMode}
+            className={`rounded-md border px-2 py-1 text-[11px] font-medium transition shadow-2xs cursor-pointer ${
+              repeatMode !== 1
                 ? 'border-amber-500 bg-amber-200 font-bold text-amber-950'
                 : 'border-stone-300 bg-white text-stone-600 hover:bg-stone-100'
             }`}
-            title="Aynı âyeti sürekli tekrar et (ezberleme modu)"
+            title="Âyet tekrar döngüsünü değiştir: 1x → 3x → 5x → Sonsuz (Hıfz)"
           >
-            {repeatCurrent ? 'Tekrar Açık' : 'Tekrar'}
+            {repeatMode === 0 ? 'Tekrar: ∞' : repeatMode === 1 ? 'Tekrar: 1x' : `Tekrar: ${repeatMode}x`}
           </button>
 
           {/* Speed Selector */}

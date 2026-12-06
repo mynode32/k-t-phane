@@ -27,6 +27,7 @@ import {
   checkAndApplyNativeOtaUpdate,
   isAndroidNativeApp
 } from './platform/capacitorSqliteBridge'
+import { setWifiSyncUrl } from './utils/syncBundle'
 import { getApiBaseUrl } from './platform/webApiBridge'
 import type { ArabicPhraseTranslation } from '../../main/db/queries'
 
@@ -113,6 +114,11 @@ export default function App(): React.JSX.Element {
     const params = new URLSearchParams(window.location.search)
     const sec = params.get('section')
     if (sec) setActiveId(sec)
+    const syncParam = params.get('sync')
+    if (syncParam && /^https?:\/\//i.test(syncParam.trim())) {
+      setWifiSyncUrl(syncParam.trim())
+      setActiveId('ayarlar')
+    }
 
     const onBeforeInstall = (e: Event): void => {
       e.preventDefault()
@@ -713,7 +719,7 @@ export default function App(): React.JSX.Element {
         <div className="mx-auto w-full max-w-4xl px-3 pt-1.5 pb-0.5">
           <nav
             aria-label={activeTopNav === 'quran_group' ? "Kur'an alt menüsü" : 'İlimler alt menüsü'}
-            className="flex items-center gap-1 overflow-x-auto rounded-2xl border border-stone-200/80 bg-stone-100/70 p-1 backdrop-blur-md no-scrollbar"
+            className={`grid ${activeSubTabs.length === 3 ? 'grid-cols-3' : 'grid-cols-2'} sm:flex sm:items-center gap-1 rounded-2xl border border-stone-200/80 bg-stone-100/70 p-1 backdrop-blur-md`}
           >
             {activeSubTabs.map((tab) => {
               const isCurrent = activeId === tab.id
@@ -723,14 +729,14 @@ export default function App(): React.JSX.Element {
                   type="button"
                   onClick={() => selectSection(tab.id)}
                   aria-current={isCurrent ? 'page' : undefined}
-                  className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+                  className={`flex items-center justify-center sm:justify-start sm:shrink-0 gap-1.5 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
                     isCurrent
                       ? 'bg-white text-rubric-700 font-semibold shadow-xs ring-1 ring-stone-200/80'
                       : 'text-stone-600 hover:text-stone-900 hover:bg-white/50'
                   }`}
                 >
                   <NavIcon icon={tab.icon} />
-                  <span>{tab.label}</span>
+                  <span className="truncate">{tab.label}</span>
                 </button>
               )
             })}
@@ -847,6 +853,7 @@ export default function App(): React.JSX.Element {
                   onReadingZoomIn={readingZoomIn}
                   onReadingZoomOut={readingZoomOut}
                   onReadingZoomReset={resetReadingZoom}
+                  onOpenFeedback={() => setFeedbackOpen(true)}
                 />
               </section>
             ) : activeId === 'arama' ? (
@@ -957,7 +964,7 @@ export default function App(): React.JSX.Element {
 
       {/* Slide-Over AI Drawer (Outside obsidian-stage so z-50 clears both top and bottom navbars) */}
       {aiDrawerOpen && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-black/70 p-2 md:inset-y-3 md:left-auto md:right-3 md:w-full md:max-w-lg md:bg-transparent md:p-0">
+        <div className="fixed inset-0 z-50 flex flex-col bg-black/70 p-2 pt-16 pb-20 md:top-20 md:bottom-3 md:left-auto md:right-3 md:w-full md:max-w-lg md:bg-transparent md:p-0">
           <aside
             aria-label="Yapay Zekâ Asistanı Paneli"
             className="bezel-outer flex flex-1 min-h-0 flex-col"

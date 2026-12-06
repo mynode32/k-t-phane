@@ -7,8 +7,13 @@ import type {
   TafsirSourceOption
 } from '../../../main/db/queries'
 import { stripEditionArtifacts } from '../editionText'
+import { parseTafsirBakRedirect } from './TafsirCompare'
 import { NotesBookmark } from './NotesBookmark'
 import { WordInfoPanel, type ActiveWord } from './WordInfoPanel'
+import { AyahDossierModal } from './AyahDossierModal'
+import { ShareCardModal } from './ShareCardModal'
+import { stripLeadingBasmala } from '../utils/ayahWords'
+import { OPEN_CORE_ONLY_SETTING_KEY, isOpenCoreTafsirId } from '../utils/sourceLicenses'
 
 interface QuranStudyPanelProps {
   surah: number
@@ -68,6 +73,8 @@ export function QuranStudyPanel({
   const [loadingHadith, setLoadingHadith] = useState(false)
   const [asbabList, setAsbabList] = useState<AsbabAlNuzulEntry[]>([])
   const [loadingAsbab, setLoadingAsbab] = useState(false)
+  const [dossierOpen, setDossierOpen] = useState(false)
+  const [shareCardOpen, setShareCardOpen] = useState(false)
 
   // Switch automatically to Kelime tab when user clicks a word while panel is open
   useEffect(() => {
@@ -84,10 +91,14 @@ export function QuranStudyPanel({
       window.api.listTafsirSources(),
       typeof window.api.getSetting === 'function'
         ? window.api.getSetting('tefsir:selected-sources').catch(() => null)
+        : Promise.resolve(null),
+      typeof window.api.getSetting === 'function'
+        ? window.api.getSetting(OPEN_CORE_ONLY_SETTING_KEY).catch(() => null)
         : Promise.resolve(null)
     ])
-      .then(([all, savedRaw]) => {
+      .then(([rawAll, savedRaw, openCoreRaw]) => {
         if (!alive) return
+        const all = openCoreRaw === 'true' ? rawAll.filter((s) => isOpenCoreTafsirId(s.id)) : rawAll
         let preferredIds: string[] = []
         if (savedRaw) {
           try {
@@ -125,9 +136,28 @@ export function QuranStudyPanel({
     setLoadingTafsir(true)
     window.api
       .getTafsirsForAyah(surah, ayah, [activeSourceId])
-      .then((list) => {
+      .then(async (list) => {
         if (!alive) return
-        setTafsirEntry(list[0] ?? null)
+        const entry = list[0] ?? null
+        if (entry) {
+          const targetAyah = parseTafsirBakRedirect(entry.text)
+          if (targetAyah !== null && targetAyah !== ayah) {
+            try {
+              const resolved = await window.api.getTafsirsForAyah(surah, targetAyah, [activeSourceId])
+              const target = resolved.find((r) => r.source_id === activeSourceId && r.text && !parseTafsirBakRedirect(r.text))
+              if (alive && target) {
+                setTafsirEntry({
+                  ...entry,
+                  text: `[Bu âyetin tefsiri aynı sûrenin ${targetAyah}. âyetiyle birlikte yapılmıştır — ${surah}:${targetAyah} tefsiri otomatik getirildi]\n\n${target.text}`
+                })
+                return
+              }
+            } catch {
+              // fallback to original entry
+            }
+          }
+        }
+        if (alive) setTafsirEntry(entry)
       })
       .catch(() => {
         if (alive) setTafsirEntry(null)
@@ -203,18 +233,19 @@ export function QuranStudyPanel({
     }
   }, [tab, surah, ayah])
 
-  // Close on Escape key
+  // Close on Escape key (only if child modal is not open)
   useEffect(() => {
+    if (dossierOpen || shareCardOpen) return
     function onKey(e: KeyboardEvent): void {
       if (e.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [onClose, dossierOpen, shareCardOpen])
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-black/65 p-2.5 pt-14 pb-20 backdrop-blur-xs lg:inset-y-4 lg:left-auto lg:right-4 lg:w-[440px] lg:bg-transparent lg:p-0 lg:backdrop-blur-none"
+      className="fixed inset-0 z-50 flex flex-col bg-black/65 p-2.5 pt-16 pb-20 backdrop-blur-xs lg:top-20 lg:bottom-4 lg:left-auto lg:right-4 lg:w-[440px] lg:bg-transparent lg:p-0 lg:backdrop-blur-none"
       onClick={onClose}
     >
       <aside
@@ -235,6 +266,22 @@ export function QuranStudyPanel({
             </h3>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setDossierOpen(true)}
+              className="rounded-full border border-rubric-600/40 bg-rubric-50 px-2.5 py-1 text-xs font-semibold text-rubric-800 hover:bg-rubric-100 cursor-pointer"
+              title="Mealler, tefsirler, hadisler, iniş sebebi ve kelime tahlilini tek raporda aç"
+            >
+              Âyet Dosyası
+            </button>
+            <button
+              type="button"
+              onClick={() => setShareCardOpen(true)}
+              className="rounded-full border border-emerald-600/40 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+              title="Bu âyetten PNG görsel paylaşım kartı oluştur"
+            >
+              Kart
+            </button>
             {onCopyAyah && (
               <button
                 type="button"
@@ -530,6 +577,31 @@ export function QuranStudyPanel({
         </div>
       </div>
       </aside>
+      {dossierOpen && (
+        <AyahDossierModal
+          surah={surah}
+          ayah={ayah}
+          surahName={surahName}
+          ayahText={ayahText}
+          ayahTranslation={ayahTranslation}
+          onGoToHadith={onGoToHadith}
+          onSearchRoot={onSearchRoot}
+          onClose={() => setDossierOpen(false)}
+        />
+      )}
+      {shareCardOpen && (
+        <ShareCardModal
+          data={{
+            kind: 'ayah',
+            badge: "Kur'an-ı Kerim",
+            reference: `${surahName ?? `Sûre ${surah}`} Sûresi, ${surah}:${ayah}`,
+            arabic: ayahText ? stripLeadingBasmala(ayahText, surah, ayah) : null,
+            turkish: ayahTranslation?.trim() || meals[0]?.text?.trim() || `${surahName ?? `Sûre ${surah}`} ${surah}:${ayah}`,
+            filenameSlug: `ayet-${surah}-${ayah}`
+          }}
+          onClose={() => setShareCardOpen(false)}
+        />
+      )}
     </div>
   )
 }

@@ -1,12 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Ayah, HatimJuz, PageAyah, QuranMarker, QuranTopic, QuranTopicAyahMatch, Surah } from '../../../main/db/queries'
 import { WordInfoPanel, type ActiveWord } from './WordInfoPanel'
 import { AsbabNuzulBrowser } from './AsbabNuzulBrowser'
 import { AyahHadithMatrix } from './AyahHadithMatrix'
-import { AudioReciterPlayer } from './AudioReciterPlayer'
+import { AudioReciterPlayer, type AudioRepeatMode } from './AudioReciterPlayer'
 import { QuranStudyPanel } from './QuranStudyPanel'
-import { tokenizeAyahWords } from '../utils/ayahWords'
+import { stripLeadingBasmala, tokenizeAyahWords } from '../utils/ayahWords'
 import { getTajweedClass, TAJWEED_LEGEND, tokenizeTajweed } from '../utils/tajweedEngine'
+import { recordStudyActivity } from '../utils/studyStats'
+
+export function formatMushafSurahNameAr(nameAr: string): string {
+  const trimmed = (nameAr || '').trim()
+  if (!trimmed) return ''
+  const plain = trimmed.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+  if (plain.startsWith('سورة')) return trimmed
+  return `سُورَةُ ${trimmed}`
+}
+
+export function isMakkiRevelation(place?: string | null): boolean {
+  return /mekk|makk|mecc/i.test((place ?? '').trim())
+}
 
 function renderTajweedText(text: string, enabled: boolean): React.ReactNode {
   if (!enabled) return text
@@ -69,6 +83,73 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
   const [isPlaying, setIsPlaying] = useState(false)
   const [playingAyah, setPlayingAyah] = useState<number | null>(null)
   const [audioPlayTrigger, setAudioPlayTrigger] = useState<number>(0)
+  const [audioRepeatMode, setAudioRepeatMode] = useState<AudioRepeatMode>(1)
+
+  // Saf "Kitap Gibi Okuma" Modu (Ayah/KSU standardı)
+  const [bookMode, setBookMode] = useState<boolean>(false)
+  const [bookFontScale, setBookFontScale] = useState<number>(1)
+
+  // Ücretsiz Çevrimdışı Ezber (Hıfz) Modu
+  const [hifzMode, setHifzMode] = useState<boolean>(false)
+  const [hifzStyle, setHifzStyle] = useState<'all' | 'first_word'>('first_word')
+  const [revealedWords, setRevealedWords] = useState<Set<string>>(() => new Set())
+  const [revealedAyahs, setRevealedAyahs] = useState<Set<number>>(() => new Set())
+
+  // Günlük okuma serisi için oturum içi tekil ayet sayacı
+  const loggedAyahsRef = useRef<Set<string>>(new Set())
+  function trackAyahRead(surah: number, ayah: number): void {
+    const key = `${surah}:${ayah}`
+    if (loggedAyahsRef.current.has(key)) return
+    loggedAyahsRef.current.add(key)
+    void recordStudyActivity('ayahs', 1)
+  }
+
+  function toggleHifzMode(): void {
+    setHifzMode((prev) => {
+      const next = !prev
+      if (next) {
+        setRevealedWords(new Set())
+        setRevealedAyahs(new Set())
+        if (audioRepeatMode === 1) setAudioRepeatMode(3)
+      }
+      return next
+    })
+  }
+
+  function isWordHiddenInHifz(surah: number, ayah: number, wordPos: number): boolean {
+    if (!hifzMode) return false
+    if (revealedAyahs.has(ayah)) return false
+    if (hifzStyle === 'first_word' && wordPos === 1) return false
+    return !revealedWords.has(`${surah}:${ayah}:${wordPos}`)
+  }
+
+  function toggleRevealWord(surah: number, ayah: number, wordPos: number): void {
+    const key = `${surah}:${ayah}:${wordPos}`
+    setRevealedWords((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
+  function toggleRevealAyah(ayah: number): void {
+    setRevealedAyahs((prev) => {
+      const next = new Set(prev)
+      if (next.has(ayah)) next.delete(ayah)
+      else next.add(ayah)
+      return next
+    })
+  }
+
+  useEffect(() => {
+    if (!bookMode) return
+    function onKey(e: KeyboardEvent): void {
+      if (e.key === 'Escape') setBookMode(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [bookMode])
 
   // Hatim (cüz) takibi: Kur'an okurken görünür olsun diye buraya taşındı.
   const [hatim, setHatim] = useState<HatimJuz[]>([])
@@ -96,7 +177,8 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
   }
 
   async function copyAyahToClipboard(a: Ayah): Promise<void> {
-    const textToCopy = `${a.text_uthmani}\n\n${a.translation_tr ? `"${a.translation_tr}"\n\n` : ''}(${current?.name_tr ?? 'Sûre'} Sûresi, ${a.surah}:${a.ayah})`
+    const cleanArabic = stripLeadingBasmala(a.text_uthmani, a.surah, a.ayah)
+    const textToCopy = `${cleanArabic}\n\n${a.translation_tr ? `"${a.translation_tr}"\n\n` : ''}(${current?.name_tr ?? 'Sûre'} Sûresi, ${a.surah}:${a.ayah})`
     try {
       await navigator.clipboard.writeText(textToCopy)
       setCopiedAyah(a.ayah)
@@ -153,6 +235,8 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
     window.api.getAyahs(currentSurah).then(setAyahs)
     setIsPlaying(false)
     setPlayingAyah(null)
+    setRevealedWords(new Set())
+    setRevealedAyahs(new Set())
   }, [currentSurah])
 
   useEffect(() => {
@@ -238,6 +322,7 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
     setIsPlaying(true)
     onAyahSelect(currentSurah, ayahNumber)
     window.api.setReadingProgress(currentSurah, ayahNumber)
+    trackAyahRead(currentSurah, ayahNumber)
     setAudioPlayTrigger(Date.now())
     ayahRefs.current.get(ayahNumber)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }
@@ -308,6 +393,7 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
         e.preventDefault()
         onAyahSelect(currentSurah, nextNum)
         window.api.setReadingProgress(currentSurah, nextNum)
+        trackAyahRead(currentSurah, nextNum)
         ayahRefs.current.get(nextNum)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
       }
     }
@@ -386,18 +472,42 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
         </div>
 
         {quranView === 'mushaf' && (
-          <button
-            type="button"
-            onClick={() => setStudyPanelOpen((open) => !open)}
-            aria-pressed={studyPanelOpen}
-            className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
-              studyPanelOpen
-                ? 'border-rubric-600 bg-rubric-50 text-rubric-700'
-                : 'border-stone-200 bg-white text-stone-700 hover:border-rubric-600/50'
-            }`}
-          >
-            {studyPanelOpen ? 'Çalışma Paneli Açık' : 'Tefsir & Meal Paneli'}
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setBookMode(true)}
+              aria-pressed={bookMode}
+              className="rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 hover:border-emerald-600/50 hover:text-emerald-800 transition cursor-pointer"
+              title="Tüm menü ve araçları gizleyerek saf kitap okuma görünümüne geç (Esc ile çık)"
+            >
+              Saf Okuma
+            </button>
+            <button
+              type="button"
+              onClick={toggleHifzMode}
+              aria-pressed={hifzMode}
+              className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                hifzMode
+                  ? 'border-amber-600 bg-amber-100 text-amber-950'
+                  : 'border-stone-200 bg-white text-stone-700 hover:border-amber-600/50'
+              }`}
+              title="Kelimeleri gizleyip dokundukça açarak ve 3x/5x/∞ ses döngüsüyle ücretsiz çevrimdışı ezber çalış"
+            >
+              {hifzMode ? 'Ezber Modu: Açık' : 'Ezber (Hıfz)'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setStudyPanelOpen((open) => !open)}
+              aria-pressed={studyPanelOpen}
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                studyPanelOpen
+                  ? 'border-rubric-600 bg-rubric-50 text-rubric-700'
+                  : 'border-stone-200 bg-white text-stone-700 hover:border-rubric-600/50'
+              }`}
+            >
+              {studyPanelOpen ? 'Çalışma Paneli Açık' : 'Tefsir & Meal Paneli'}
+            </button>
+          </div>
         )}
 
         {/* Hatim (cüz) karnesi — Kur'an okurken elde olsun */}
@@ -507,6 +617,102 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
         </div>
       )}
 
+      {/* Hifz (Memorization) Control Bar */}
+      {hifzMode && quranView === 'mushaf' && (
+        <div
+          role="region"
+          aria-label="Ezber (Hıfz) Çalışma Çubuğu"
+          className="mb-4 rounded-xl border border-amber-300 bg-amber-50/80 p-3 text-xs text-amber-950 space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-amber-200 px-2.5 py-0.5 text-[11px] font-bold text-amber-950">
+                Ezber (Hıfz) Modu
+              </span>
+              <span className="text-[11px] text-amber-900">
+                Gizli kelimelere dokunarak tek tek açın, ses döngüsüyle tekrar edin.
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setRevealedWords(new Set())
+                  setRevealedAyahs(new Set())
+                }}
+                className="rounded-lg border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-950 hover:bg-amber-100 cursor-pointer"
+              >
+                Tümünü Gizle
+              </button>
+              <button
+                type="button"
+                onClick={() => setRevealedAyahs(new Set(ayahs.map((a) => a.ayah)))}
+                className="rounded-lg border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-950 hover:bg-amber-100 cursor-pointer"
+              >
+                Tümünü Göster
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-amber-200">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-amber-900">Gizleme:</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setHifzStyle('first_word')
+                  setRevealedWords(new Set())
+                  setRevealedAyahs(new Set())
+                }}
+                aria-pressed={hifzStyle === 'first_word'}
+                className={`rounded-md px-2 py-0.5 text-[11px] font-semibold cursor-pointer ${
+                  hifzStyle === 'first_word'
+                    ? 'bg-amber-800 text-white'
+                    : 'border border-amber-300 bg-white text-amber-900'
+                }`}
+              >
+                İlk Kelime Açık
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setHifzStyle('all')
+                  setRevealedWords(new Set())
+                  setRevealedAyahs(new Set())
+                }}
+                aria-pressed={hifzStyle === 'all'}
+                className={`rounded-md px-2 py-0.5 text-[11px] font-semibold cursor-pointer ${
+                  hifzStyle === 'all'
+                    ? 'bg-amber-800 text-white'
+                    : 'border border-amber-300 bg-white text-amber-900'
+                }`}
+              >
+                Tamamı Gizli
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[11px] font-semibold text-amber-900 mr-1">Ses Döngüsü:</span>
+              {([1, 3, 5, 0] as AudioRepeatMode[]).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setAudioRepeatMode(mode)}
+                  aria-pressed={audioRepeatMode === mode}
+                  className={`rounded-md px-2 py-0.5 text-[11px] font-bold cursor-pointer ${
+                    audioRepeatMode === mode
+                      ? 'bg-emerald-700 text-white'
+                      : 'border border-amber-300 bg-white text-amber-900 hover:bg-amber-100'
+                  }`}
+                >
+                  {mode === 0 ? '∞' : `${mode}x`}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Audio Quran Player Bar in Mushaf View */}
       {quranView === 'mushaf' && (
         <div className="mb-5">
@@ -515,10 +721,13 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
             surahName={current?.name_tr}
             currentAyah={playingAyah ?? 1}
             totalAyahs={ayahs.length}
+            repeatMode={audioRepeatMode}
+            onRepeatModeChange={setAudioRepeatMode}
             onAyahChange={(ayah) => {
               setPlayingAyah(ayah)
               onAyahSelect(currentSurah, ayah)
               window.api.setReadingProgress(currentSurah, ayah)
+              trackAyahRead(currentSurah, ayah)
               ayahRefs.current.get(ayah)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
             }}
             onPlayingChange={(playing, ayah) => {
@@ -782,15 +991,15 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
                               {/* Surah Banner Cartouche */}
                               <div className="mx-auto max-w-md rounded-lg bg-gradient-to-r from-amber-700 via-amber-600 to-amber-700 py-2.5 px-4 text-white shadow-md border-2 border-amber-300/60 select-none">
                                 <p className="font-arabic text-xl font-bold tracking-wide" dir="rtl">
-                                  سُورَةُ {a.surah_name_ar}
+                                  {formatMushafSurahNameAr(a.surah_name_ar)}
                                 </p>
                                 <p className="text-xs font-medium text-amber-100 mt-0.5">
-                                  {a.surah_name_tr} Sûresi • {a.revelation_place === 'makkah' ? 'Mekkî' : 'Medenî'}
+                                  {a.surah_name_tr} Sûresi • {isMakkiRevelation(a.revelation_place) ? 'Mekkî' : 'Medenî'}
                                 </p>
                               </div>
 
-                              {/* Basmalah (except Tawbah 9) */}
-                              {a.surah !== 9 && (
+                              {/* Basmalah (except Fatiha 1 where Ayah 1 IS the Basmalah, and Tawbah 9) */}
+                              {a.surah !== 1 && a.surah !== 9 && (
                                 <div className="my-3 font-arabic text-2xl font-bold text-amber-800 dark:text-amber-300 select-none" dir="rtl">
                                   بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
                                 </div>
@@ -814,7 +1023,7 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
                             }`}
                             title={`${a.surah_name_tr} Sûresi, ${a.ayah}. Âyet (Tıklayarak alt panelden mealini okuyun)`}
                           >
-                            {renderTajweedText(a.text_uthmani, tajweedEnabled)}
+                            {renderTajweedText(stripLeadingBasmala(a.text_uthmani, a.surah, a.ayah), tajweedEnabled)}
                             <span className="inline-flex items-center justify-center text-amber-700 dark:text-amber-400 font-sans mx-1 text-base font-bold select-none align-middle">
                               ۝<span className="text-[11px] font-mono -mr-0.5">{toEasternArabic(a.ayah)}</span>
                             </span>{' '}
@@ -1027,15 +1236,39 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
 
               <div>
               <div>
+              {currentSurah !== 1 && currentSurah !== 9 && ayahs.length > 0 && (
+                <div
+                  dir="rtl"
+                  lang="ar"
+                  className="mb-5 text-center font-arabic text-2xl font-bold text-amber-800 dark:text-amber-300 select-none"
+                >
+                  بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+                </div>
+              )}
               <ul
                 dir="rtl"
                 className="space-y-4 text-right font-arabic leading-[2.15]"
                 style={{ fontSize: 'var(--arabic-ayat)' }}
               >
-                {ayahs.map((a) => {
+                {ayahs.map((a, idx) => {
                   const isCurrentPlaying = playingAyah === a.ayah
                   const isSelectedAyah = selected?.surah === a.surah && selected.ayah === a.ayah
                   const isStudyTarget = studyPanelOpen && (studyAyahNum ?? selected?.ayah) === a.ayah
+
+                  // Detect consecutive identical combined-ayah meals (e.g. Diyanet Vâkıa 1-3)
+                  const tr = (a.translation_tr ?? '').trim()
+                  let mealGroupStart = a.ayah
+                  let mealGroupEnd = a.ayah
+                  let isMealContinuation = false
+                  if (tr) {
+                    let s = idx
+                    while (s > 0 && (ayahs[s - 1].translation_tr ?? '').trim() === tr) s--
+                    let e = idx
+                    while (e < ayahs.length - 1 && (ayahs[e + 1].translation_tr ?? '').trim() === tr) e++
+                    mealGroupStart = ayahs[s].ayah
+                    mealGroupEnd = ayahs[e].ayah
+                    isMealContinuation = s < idx
+                  }
 
                   return (
                     <li key={a.ayah}>
@@ -1048,6 +1281,7 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
                           onAyahSelect(a.surah, a.ayah)
                           if (studyPanelOpen) setStudyAyahNum(a.ayah)
                           window.api.setReadingProgress(a.surah, a.ayah)
+                          trackAyahRead(a.surah, a.ayah)
                         }}
                         className={`group cursor-pointer rounded-sm px-4 py-3 font-bold text-stone-950 transition-all ${
                           isCurrentPlaying
@@ -1057,7 +1291,7 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
                             : 'hover:bg-mushaf-100'
                         }`}
                       >
-                        {tokenizeAyahWords(a.text_uthmani, a.surah, a.ayah).map((tok, i) => {
+                        {tokenizeAyahWords(a.text_uthmani, a.surah, a.ayah, true).map((tok, i) => {
                           if (tok.position === null) {
                             return (
                               <span key={i} className="text-amber-700/80 dark:text-amber-400/80 mx-0.5 select-none">
@@ -1066,16 +1300,29 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
                             )
                           }
                           const wordPos = tok.position
+                          const hiddenInHifz = isWordHiddenInHifz(a.surah, a.ayah, wordPos)
                           return (
                             <span
                               key={i}
                               onClick={(e) => {
                                 e.stopPropagation()
+                                if (hifzMode) {
+                                  toggleRevealWord(a.surah, a.ayah, wordPos)
+                                  return
+                                }
                                 onAyahSelect(a.surah, a.ayah)
                                 window.api.setReadingProgress(a.surah, a.ayah)
+                                trackAyahRead(a.surah, a.ayah)
                                 clickWord(tok.targetSurah, tok.targetAyah, wordPos)
                               }}
-                              className="rounded-sm hover:bg-gold-600/20"
+                              title={hifzMode ? (hiddenInHifz ? 'Kelimeyi açmak için dokun' : 'Kelimeyi gizlemek için dokun') : undefined}
+                              className={`rounded-sm transition-all ${
+                                hiddenInHifz
+                                  ? 'inline-block mx-0.5 px-1 bg-stone-300/70 text-transparent blur-[6px] select-none hover:bg-amber-200/80'
+                                  : hifzMode
+                                    ? 'rounded-sm bg-emerald-50/70 px-0.5 hover:bg-amber-100'
+                                    : 'hover:bg-gold-600/20'
+                              }`}
                             >
                               {renderTajweedText(tok.text, tajweedEnabled)}{' '}
                             </span>
@@ -1103,11 +1350,22 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
                           Dinle
                         </button>
 
-                        {/* Inline Turkish Meal (Diyanet) */}
-                        {showTranslation && a.translation_tr ? (
-                          <div className="mt-2 text-left font-sans text-sm font-normal text-stone-700 dark:text-stone-300 leading-relaxed" dir="ltr">
-                            {a.translation_tr}
-                          </div>
+                        {/* Inline Turkish Meal (Diyanet) — deduplicates combined multi-ayah translations */}
+                        {showTranslation && tr ? (
+                          isMealContinuation ? (
+                            <div className="mt-1.5 text-left font-sans text-xs italic font-normal text-stone-500" dir="ltr">
+                              ↑ {mealGroupStart}–{mealGroupEnd}. âyetler birlikte meal edilmiştir.
+                            </div>
+                          ) : (
+                            <div className="mt-2 text-left font-sans text-sm font-normal text-stone-700 dark:text-stone-300 leading-relaxed" dir="ltr">
+                              {mealGroupEnd > mealGroupStart && (
+                                <span className="mr-1.5 inline-block rounded bg-stone-200/80 px-1.5 py-0.5 text-[11px] font-semibold text-stone-600 align-middle">
+                                  {mealGroupStart}–{mealGroupEnd}. âyetler birlikte
+                                </span>
+                              )}
+                              {tr}
+                            </div>
+                          )
                         ) : null}
 
                         {/* Calm 2-Action Bar: Dinle + Derinleş (opens unified study panel) */}
@@ -1134,6 +1392,19 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
                               {isCurrentPlaying && isPlaying ? 'Çalıyor' : 'Dinle'}
                             </button>
 
+                            {hifzMode && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  toggleRevealAyah(a.ayah)
+                                }}
+                                className="inline-flex h-7 items-center justify-center rounded-lg border border-amber-400 bg-amber-50 px-2.5 text-[11px] font-semibold text-amber-950 hover:bg-amber-100 transition cursor-pointer"
+                              >
+                                {revealedAyahs.has(a.ayah) ? 'Âyeti Gizle' : 'Âyeti Göster'}
+                              </button>
+                            )}
+
                             <button
                               type="button"
                               onClick={(e) => {
@@ -1142,6 +1413,7 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
                                 onAyahSelect(a.surah, a.ayah)
                                 setStudyAyahNum(a.ayah)
                                 window.api.setReadingProgress(a.surah, a.ayah)
+                                trackAyahRead(a.surah, a.ayah)
                                 setStudyPanelOpen(!alreadyOpenHere)
                               }}
                               aria-expanded={isStudyTarget}
@@ -1215,6 +1487,158 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
           )}
         </>
       )}
+
+      {/* Saf "Kitap Gibi Okuma" Modu (Ayah/KSU standardı — tüm menü ve araçları gizleyen dingin okuma görünümü) */}
+      {bookMode &&
+        (() => {
+          const bookOverlay = (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Saf Kitap Okuma Modu"
+              className="fixed inset-0 z-[90] overflow-y-auto bg-mushaf-50 text-stone-900"
+            >
+          {/* İnce ve dikkat dağıtmayan üst şerit */}
+          <div
+            className="sticky top-0 z-10 border-b border-stone-200/70 backdrop-blur-md"
+            style={{ background: 'var(--popover-bg, rgba(246, 244, 239, 0.92))' }}
+          >
+            <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+              <button
+                type="button"
+                onClick={() => setBookMode(false)}
+                className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-semibold text-stone-800 hover:bg-stone-100 cursor-pointer"
+              >
+                ← Çık (Esc)
+              </button>
+
+              <div className="text-center">
+                <span className="font-serif text-sm font-bold text-stone-900">
+                  {current ? `${current.number}. ${current.name_tr}` : `${currentSurah}. Sûre`}
+                </span>
+                {current?.name_ar ? (
+                  <span dir="rtl" lang="ar" className="ml-2 font-arabic text-base text-rubric-700">
+                    {current.name_ar}
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowTranslation((v) => !v)}
+                  className={`rounded-full border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                    showTranslation
+                      ? 'border-rubric-600/40 bg-rubric-50 text-rubric-800'
+                      : 'border-stone-300 bg-white text-stone-600'
+                  }`}
+                >
+                  {showTranslation ? 'Meal: Açık' : 'Sadece Arapça'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBookFontScale((s) => Math.max(0.85, Number((s - 0.1).toFixed(2))))}
+                  aria-label="Yazıyı küçült"
+                  className="rounded-full border border-stone-300 bg-white px-2 py-1 text-xs font-bold text-stone-700 hover:bg-stone-100 cursor-pointer"
+                >
+                  A-
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBookFontScale((s) => Math.min(1.45, Number((s + 0.1).toFixed(2))))}
+                  aria-label="Yazıyı büyüt"
+                  className="rounded-full border border-stone-300 bg-white px-2 py-1 text-xs font-bold text-stone-700 hover:bg-stone-100 cursor-pointer"
+                >
+                  A+
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Dingin Kitap Sayfası */}
+          <article className="mx-auto max-w-3xl px-5 py-10 sm:px-10 sm:py-14">
+            <header className="mb-10 text-center">
+              <p className="text-[11px] uppercase tracking-[0.2em] text-stone-500">
+                {current ? `${current.number}. Sûre · ${isMakkiRevelation(current.revelation_place) ? 'Mekkî' : 'Medenî'}` : ''}
+              </p>
+              <h1 dir="rtl" lang="ar" className="mt-2 font-arabic text-4xl font-bold text-stone-950">
+                {formatMushafSurahNameAr(current?.name_ar ?? '')}
+              </h1>
+              <p className="mt-1 font-serif text-sm text-stone-600">{current?.name_tr ?? ''}</p>
+              {currentSurah !== 1 && currentSurah !== 9 && ayahs.length > 0 && (
+                <p dir="rtl" lang="ar" className="mt-7 font-arabic text-2xl font-bold text-amber-800 dark:text-amber-300">
+                  بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+                </p>
+              )}
+            </header>
+
+            <div className="space-y-8">
+              {ayahs.map((a) => {
+                const cleanAr = stripLeadingBasmala(a.text_uthmani, a.surah, a.ayah)
+                const isSelectedBookAyah = selected?.surah === a.surah && selected.ayah === a.ayah
+                return (
+                  <div
+                    key={a.ayah}
+                    onClick={() => {
+                      onAyahSelect(a.surah, a.ayah)
+                      window.api.setReadingProgress(a.surah, a.ayah)
+                      trackAyahRead(a.surah, a.ayah)
+                    }}
+                    className={`cursor-pointer rounded-2xl px-4 py-3 transition ${
+                      isSelectedBookAyah ? 'bg-mushaf-200/70' : 'hover:bg-mushaf-100/50'
+                    }`}
+                  >
+                    <p
+                      dir="rtl"
+                      lang="ar"
+                      className="text-right font-arabic leading-[2.35] text-stone-950"
+                      style={{ fontSize: `calc(var(--arabic-ayat, 1.85rem) * ${bookFontScale})` }}
+                    >
+                      {renderTajweedText(cleanAr, tajweedEnabled)}
+                      <span
+                        aria-hidden="true"
+                        className="mx-2 inline-flex h-[1.35em] w-[1.35em] items-center justify-center rounded-full border border-gold-600 align-middle text-[0.48em] font-bold text-gold-700"
+                      >
+                        {toEasternArabic(a.ayah)}
+                      </span>
+                    </p>
+                    {showTranslation && a.translation_tr ? (
+                      <p
+                        className="mt-3 font-serif leading-relaxed text-stone-700"
+                        style={{ fontSize: `${Math.round(15 * bookFontScale)}px` }}
+                      >
+                        <span className="mr-1.5 text-xs font-semibold text-stone-400">{a.ayah}.</span>
+                        {a.translation_tr}
+                      </p>
+                    ) : null}
+                  </div>
+                )
+              })}
+            </div>
+
+            <footer className="mt-12 flex items-center justify-between border-t border-stone-200 pt-6 text-xs font-semibold">
+              <button
+                type="button"
+                disabled={!canGoPrev}
+                onClick={() => setCurrentSurah((s) => s - 1)}
+                className="rounded-full border border-stone-300 bg-white px-4 py-2 text-stone-700 hover:bg-stone-100 disabled:opacity-30 cursor-pointer"
+              >
+                ← Önceki Sûre
+              </button>
+              <button
+                type="button"
+                disabled={!canGoNext}
+                onClick={() => setCurrentSurah((s) => s + 1)}
+                className="rounded-full border border-stone-300 bg-white px-4 py-2 text-stone-700 hover:bg-stone-100 disabled:opacity-30 cursor-pointer"
+              >
+                Sonraki Sûre →
+              </button>
+            </footer>
+          </article>
+        </div>
+          )
+          return typeof document !== 'undefined' ? createPortal(bookOverlay, document.body) : bookOverlay
+        })()}
     </div>
   )
 }

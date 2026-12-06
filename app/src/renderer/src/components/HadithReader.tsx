@@ -19,6 +19,8 @@ import { stripArabicAffixes } from './BookReader'
 import { NotesBookmark } from './NotesBookmark'
 import { HadithCommentary } from './HadithCommentary'
 import { AyahHadithMatrix } from './AyahHadithMatrix'
+import { formatIsnadHadith } from '../utils/isnadCitation'
+import { ShareCardModal, type ShareCardData } from './ShareCardModal'
 import { classifyHadithGrade } from '../utils/hadithAnalyzer'
 
 function InteractiveHadithArabicText({
@@ -919,6 +921,9 @@ export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): Reac
     )
   }
 
+  const [copiedIsnadHadith, setCopiedIsnadHadith] = useState<number | null>(null)
+  const [shareCardData, setShareCardData] = useState<ShareCardData | null>(null)
+
   async function copyHadithToClipboard(hadith: Hadith): Promise<void> {
     const bookName = selectedBook?.title ?? hadith.book_title ?? hadith.book_id
     const content = `${hadith.text_ar}\n\n${hadith.text_tr ? `"${hadith.text_tr}"\n\n` : ''}(${bookName}, Hadis No: ${hadith.hadith_number}${hadith.section_name ? ` · ${formatHadithSectionTitle(hadith.section_name)}` : ''})`
@@ -926,6 +931,22 @@ export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): Reac
       await navigator.clipboard.writeText(content)
       setCopiedHadith(hadith.hadith_number)
       setTimeout(() => setCopiedHadith(null), 2000)
+    } catch {
+      // ignore
+    }
+  }
+
+  async function copyHadithIsnad(hadith: Hadith): Promise<void> {
+    const citation = formatIsnadHadith({
+      bookId: hadith.book_id,
+      bookTitle: selectedBook?.title ?? hadith.book_title,
+      sectionName: hadith.section_name ? formatHadithSectionTitle(hadith.section_name) : null,
+      hadithNumber: hadith.hadith_number
+    })
+    try {
+      await navigator.clipboard.writeText(citation)
+      setCopiedIsnadHadith(hadith.hadith_number)
+      setTimeout(() => setCopiedIsnadHadith(null), 2000)
     } catch {
       // ignore
     }
@@ -973,6 +994,35 @@ export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): Reac
               title="Hadis Arapça metni ve Türkçe tercümesini panoya kopyala"
             >
               {copiedHadith === hadith.hadith_number ? '✓ Kopyalandı' : 'Kopyala'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void copyHadithIsnad(hadith)}
+              className="rounded-sm border border-stone-300 bg-white px-2.5 py-1 text-xs text-rubric-800 hover:bg-rubric-50 transition-colors cursor-pointer"
+              title="İSNAD 2 akademik dipnot künyesini kopyala"
+            >
+              {copiedIsnadHadith === hadith.hadith_number ? '✓ İSNAD Kopyalandı' : 'İSNAD Künye'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const turkishText =
+                  hadith.text_tr?.trim() ||
+                  aiTranslations[`${hadith.book_id}:${hadith.hadith_number}`]?.trim() ||
+                  ''
+                setShareCardData({
+                  kind: 'hadith',
+                  badge: 'Hadîs-i Şerîf',
+                  reference: `${selectedBook?.title ?? hadith.book_title ?? hadith.book_id} · Hadis No. ${hadith.hadith_number}`,
+                  arabic: hadith.text_ar,
+                  turkish: turkishText || 'Hadis metni',
+                  filenameSlug: `hadis-${hadith.book_id}-${hadith.hadith_number}`
+                })
+              }}
+              className="rounded-sm border border-emerald-500/50 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 transition-colors cursor-pointer"
+              title="Bu hadisten PNG görsel paylaşım kartı oluştur"
+            >
+              Kart Paylaş
             </button>
             {hasSanad ? (
               <button
@@ -2040,6 +2090,9 @@ export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): Reac
             )}
           </section>
         </div>
+      )}
+      {shareCardData && (
+        <ShareCardModal data={shareCardData} onClose={() => setShareCardData(null)} />
       )}
     </div>
   )

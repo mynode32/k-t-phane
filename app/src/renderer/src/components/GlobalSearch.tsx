@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { GlobalSearchResults, GlobalSearchTotals } from '../../../main/db/queries'
 import { Highlighted } from './Highlighted'
 import { stripEditionArtifacts } from '../editionText'
+import { expandSemanticQuery, type SemanticExpansion } from '../../../main/db/islamicConceptIndex'
 
 interface GlobalSearchProps {
   initialQuery?: string
@@ -34,15 +35,75 @@ export function GlobalSearch({
   const [query, setQuery] = useState('')
   const [activeQuery, setActiveQuery] = useState('')
   const [results, setResults] = useState<GlobalSearchResults | null>(null)
+  const [semanticInfo, setSemanticInfo] = useState<SemanticExpansion | null>(null)
   const [loading, setLoading] = useState(false)
   const [searchError, setSearchError] = useState<string | null>(null)
   const [limit, setLimit] = useState(PAGE_SIZE)
   const requestSeq = useRef(0)
 
+  function mergeHybridResults(primary: GlobalSearchResults, extras: GlobalSearchResults[]): GlobalSearchResults {
+    if (extras.length === 0) return primary
+    const ayahs = [...primary.ayahs]
+    const seenAyahs = new Set(ayahs.map((a) => `${a.surah}:${a.ayah}`))
+    const tafsirs = [...primary.tafsirs]
+    const seenTafsirs = new Set(tafsirs.map((t) => `${t.source_id}:${t.surah}:${t.ayah}`))
+    const hadiths = [...primary.hadiths]
+    const seenHadiths = new Set(hadiths.map((h) => `${h.book_id}:${h.hadith_number}`))
+    const bookSections = [...primary.bookSections]
+    const seenSections = new Set(bookSections.map((b) => `${b.book_id}:${b.id}`))
+
+    for (const ex of extras) {
+      for (const a of ex.ayahs) {
+        const k = `${a.surah}:${a.ayah}`
+        if (!seenAyahs.has(k)) {
+          seenAyahs.add(k)
+          ayahs.push(a)
+        }
+      }
+      for (const t of ex.tafsirs) {
+        const k = `${t.source_id}:${t.surah}:${t.ayah}`
+        if (!seenTafsirs.has(k)) {
+          seenTafsirs.add(k)
+          tafsirs.push(t)
+        }
+      }
+      for (const h of ex.hadiths) {
+        const k = `${h.book_id}:${h.hadith_number}`
+        if (!seenHadiths.has(k)) {
+          seenHadiths.add(k)
+          hadiths.push(h)
+        }
+      }
+      for (const b of ex.bookSections) {
+        const k = `${b.book_id}:${b.id}`
+        if (!seenSections.has(k)) {
+          seenSections.add(k)
+          bookSections.push(b)
+        }
+      }
+    }
+
+    return {
+      ...primary,
+      ayahs,
+      tafsirs,
+      hadiths,
+      bookSections,
+      totals: {
+        ayahs: Math.max(primary.totals?.ayahs ?? ayahs.length, ayahs.length),
+        tafsirs: Math.max(primary.totals?.tafsirs ?? tafsirs.length, tafsirs.length),
+        hadiths: Math.max(primary.totals?.hadiths ?? hadiths.length, hadiths.length),
+        bookSections: Math.max(primary.totals?.bookSections ?? bookSections.length, bookSections.length),
+        personalBooks: primary.totals?.personalBooks ?? primary.personalBooks?.length ?? 0
+      }
+    }
+  }
+
   function runSearch(term: string, nextLimit: number = PAGE_SIZE): void {
     const q = term.trim()
     if (!q) {
       setResults(null)
+      setSemanticInfo(null)
       setSearchError(null)
       setActiveQuery('')
       return
@@ -52,10 +113,39 @@ export function GlobalSearch({
     setLimit(nextLimit)
     setSearchError(null)
     setLoading(true)
+
+    const expansion = expandSemanticQuery(q)
+    setSemanticInfo(expansion.matchedConcepts.length > 0 ? expansion : null)
+
     window.api
       .globalSearch(q, nextLimit)
-      .then((r) => {
-        if (seq === requestSeq.current) setResults(r)
+      .then(async (primary) => {
+        if (seq !== requestSeq.current) return
+        // Hibrit kavram genişletme: kullanıcı bileşik kavram sorduğunda (ör. "komşu hakkı")
+        // temel eşanlamlı terimlerle de kütüphaneyi tarayıp sonuçları tekilleştirerek ekle.
+        const shouldExpand =
+          expansion.matchedConcepts.length > 0 &&
+          totalShown(primary) < 12 &&
+          expansion.expandedTerms.length > 0
+        if (!shouldExpand) {
+          setResults(primary)
+          return
+        }
+        const extraTerms = expansion.expandedTerms
+          .filter((t) => t.toLocaleLowerCase('tr') !== q.toLocaleLowerCase('tr'))
+          .slice(0, 2)
+        const extras = await Promise.all(
+          extraTerms.map((et) =>
+            window.api.globalSearch(et, Math.min(10, nextLimit)).catch(() => null)
+          )
+        )
+        if (seq !== requestSeq.current) return
+        setResults(
+          mergeHybridResults(
+            primary,
+            extras.filter((x): x is GlobalSearchResults => Boolean(x))
+          )
+        )
       })
       .catch((err: unknown) => {
         if (seq === requestSeq.current) {
@@ -157,6 +247,57 @@ export function GlobalSearch({
           Arama yapılamadı: {searchError}
         </p>
       ) : null}
+
+      {/* Faz 3 — Semantik Kavram Eşleşmesi Bandı */}
+      {semanticInfo && semanticInfo.matchedConcepts.length > 0 && (
+        <div
+          role="region"
+          aria-label="Kavram Eşleşmesi"
+          className="mb-5 rounded-xl border border-emerald-500/35 bg-emerald-50/70 p-3.5 text-xs space-y-2"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-emerald-700 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+              Kavram Eşleşmesi
+            </span>
+            <span className="font-semibold text-emerald-950">
+              {semanticInfo.matchedConcepts.map((c) => c.title).join(' · ')}
+            </span>
+          </div>
+          {semanticInfo.anchorAyahs.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-emerald-900">Temel Âyet Delilleri:</span>
+              {semanticInfo.anchorAyahs.map((a) => (
+                <button
+                  key={`${a.surah}:${a.ayah}`}
+                  type="button"
+                  onClick={() => onGoToAyah(a.surah, a.ayah)}
+                  className="rounded-full border border-emerald-600/40 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-emerald-900 hover:bg-emerald-100 cursor-pointer"
+                >
+                  {a.surah}:{a.ayah} →
+                </button>
+              ))}
+            </div>
+          )}
+          {semanticInfo.expandedTerms.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-emerald-900">İlişkili Kavramlar:</span>
+              {semanticInfo.expandedTerms.map((term) => (
+                <button
+                  key={term}
+                  type="button"
+                  onClick={() => {
+                    setQuery(term)
+                    runSearch(term)
+                  }}
+                  className="rounded-md border border-stone-300 bg-white px-2 py-0.5 text-[11px] text-stone-700 hover:border-rubric-600 hover:text-rubric-800 cursor-pointer"
+                >
+                  {term}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {results === null ? (
         <p className="text-sm text-stone-500">Aramak için yukarıya bir kelime yazın.</p>

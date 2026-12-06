@@ -24,3 +24,4 @@ __pycache__/
 *.blockmap
 app/.vitest/
 .agents/
+graphify-out/

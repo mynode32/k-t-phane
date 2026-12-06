@@ -17,6 +17,7 @@ import {
   searchBookSections
 } from './queries'
 import { normalizeArabic } from './arabicNormalize'
+import { expandSemanticQuery } from './islamicConceptIndex'
 
 // Mirrors importers/import_book.py's TOPICS Arabic keyword lists exactly --
 // kept in sync by hand, the same tradeoff normalizeArabic already makes
@@ -381,43 +382,100 @@ export function buildLibraryContext(dbs: Databases, questionTr: string): Library
     }
   }
 
-  const topicId = detectFiqhTopic(dbs, questionTr)
+  const seenSourceKeys = new Set<string>(sources.map((s) => `${s.targetType}:${s.targetId}`))
+  const pushSource = (src: LibrarySource): boolean => {
+    const key = `${src.targetType}:${src.targetId}`
+    if (seenSourceKeys.has(key) || sources.length >= MAX_SOURCES) return false
+    seenSourceKeys.add(key)
+    sources.push(src)
+    return true
+  }
+
+  const semantic = expandSemanticQuery(questionTr)
+  const topicId = detectFiqhTopic(dbs, questionTr) ?? semantic.fiqhTopicHint ?? null
   if (topicId) {
     const MAX_SECTIONS_PER_BOOK = 2
     for (const book of getFiqhSectionsAcrossMadhhabs(dbs, topicId)) {
       if (sources.length >= MAX_SOURCES) break
       for (const section of book.sections.slice(0, MAX_SECTIONS_PER_BOOK)) {
         if (sources.length >= MAX_SOURCES) break
-        parts.push(
-          `${book.book_title}${book.mezhep ? ` (${book.mezhep})` : ''} — ${section.title}: ${truncate(section.text)}`
-        )
-        sources.push({
-          label: `${book.book_title} — ${section.title}`,
-          targetType: 'book_section',
-          targetId: `${section.book_id}:${section.id}`
-        })
+        if (
+          pushSource({
+            label: `${book.book_title} — ${section.title}`,
+            targetType: 'book_section',
+            targetId: `${section.book_id}:${section.id}`
+          })
+        ) {
+          parts.push(
+            `${book.book_title}${book.mezhep ? ` (${book.mezhep})` : ''} — ${section.title}: ${truncate(section.text)}`
+          )
+        }
       }
     }
   }
 
-  if (sources.length < MAX_SOURCES) {
-    for (const h of searchHadiths(dbs, questionTr)) {
+  // Semantik kavram eşleşmesi: doğrudan ilgili temel âyetleri + meâl + kısa tefsiri bağlama ekle
+  if (!surahAyah && semantic.matchedConcepts.length > 0 && sources.length < MAX_SOURCES) {
+    const conceptLabels = semantic.matchedConcepts.map((c) => c.title).join(', ')
+    parts.push(`[Kavram Eşleşmesi: ${conceptLabels}]`)
+    const surahsMap = new Map(listSurahs(dbs).map((s) => [s.number, s]))
+    for (const anchor of semantic.anchorAyahs.slice(0, 3)) {
       if (sources.length >= MAX_SOURCES) break
-      parts.push(`Hadis (${h.book_id} no. ${h.hadith_number}): ${h.text_ar}`)
-      sources.push({
-        label: `${h.book_id} — No. ${h.hadith_number}`,
-        targetType: 'hadith',
-        targetId: `${h.book_id}:${h.hadith_number}`
-      })
+      const surahAyahs = getAyahs(dbs, anchor.surah)
+      const ay = surahAyahs.find((a) => a.ayah === anchor.ayah)
+      if (!ay) continue
+      const meals = getMealsForAyah(dbs, anchor.surah, anchor.ayah)
+      const diyanetMeal =
+        meals.find((m) => m.source_id === 'diyanet')?.text ?? ay.translation_tr ?? meals[0]?.text ?? null
+      const surahMeta = surahsMap.get(anchor.surah)
+      if (
+        pushSource({
+          label: `${surahMeta ? `${surahMeta.name_tr} ` : ''}${anchor.surah}:${anchor.ayah}`,
+          targetType: 'ayah',
+          targetId: `${anchor.surah}:${anchor.ayah}`
+        })
+      ) {
+        let block = `Ayet ${anchor.surah}:${anchor.ayah}: ${ay.text_uthmani}`
+        if (diyanetMeal) block += `\nTürkçe Meali (${anchor.surah}:${anchor.ayah}): ${diyanetMeal}`
+        const tafsirs = getTafsirsForAyah(dbs, anchor.surah, anchor.ayah, ['tr-tefsir-elmalili-sade', 'tr-tefsir-taberi', ...CONTEXT_TAFSIR_IDS], 1)
+        if (tafsirs[0]) {
+          block += `\n${tafsirs[0].title} (${anchor.surah}:${anchor.ayah}): ${truncate(tafsirs[0].text)}`
+        }
+        parts.push(block)
+      }
     }
-    for (const s of searchBookSections(dbs, questionTr)) {
+  }
+
+  // Doğrudan arama + semantik genişletilmiş terimlerle hibrit hadis & kitap araması
+  const hybridSearchTerms = [questionTr, ...semantic.expandedTerms.slice(0, 3)]
+  if (sources.length < MAX_SOURCES) {
+    for (const term of hybridSearchTerms) {
       if (sources.length >= MAX_SOURCES) break
-      parts.push(`${s.title ?? ''}: ${truncate(s.text)}`)
-      sources.push({
-        label: s.title || `Bölüm ${s.id}`,
-        targetType: 'book_section',
-        targetId: `${s.book_id}:${s.id}`
-      })
+      for (const h of searchHadiths(dbs, term)) {
+        if (sources.length >= MAX_SOURCES) break
+        if (
+          pushSource({
+            label: `${h.book_id} — No. ${h.hadith_number}`,
+            targetType: 'hadith',
+            targetId: `${h.book_id}:${h.hadith_number}`
+          })
+        ) {
+          const snippet = h.text_tr?.trim() ? `${h.text_tr.trim()} (${h.text_ar.slice(0, 220)})` : h.text_ar
+          parts.push(`Hadis (${h.book_id} no. ${h.hadith_number}): ${truncate(snippet)}`)
+        }
+      }
+      for (const s of searchBookSections(dbs, term)) {
+        if (sources.length >= MAX_SOURCES) break
+        if (
+          pushSource({
+            label: s.title || `Bölüm ${s.id}`,
+            targetType: 'book_section',
+            targetId: `${s.book_id}:${s.id}`
+          })
+        ) {
+          parts.push(`${s.title ?? ''}: ${truncate(s.text)}`)
+        }
+      }
     }
   }
 

@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { QuranReader } from '../../src/renderer/src/components/QuranReader'
+import {
+  formatMushafSurahNameAr,
+  isMakkiRevelation,
+  QuranReader
+} from '../../src/renderer/src/components/QuranReader'
+import { stripLeadingBasmala, tokenizeAyahWords } from '../../src/renderer/src/utils/ayahWords'
 
 beforeEach(() => {
   vi.stubGlobal('api', {
@@ -287,5 +292,62 @@ describe('QuranReader', () => {
     expect(screen.getByRole('tab', { name: 'Hadis' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'İniş Sebebi' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Kelime & Not' })).toBeInTheDocument()
+  })
+
+  it('strips prepended Basmala from non-Fatiha surahs, avoids double سُورَةُ, and detects Mekki correctly', () => {
+    expect(stripLeadingBasmala('بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ إِذَا وَقَعَتِ ٱلْوَاقِعَةُ', 56, 1)).toBe(
+      'إِذَا وَقَعَتِ ٱلْوَاقِعَةُ'
+    )
+    expect(stripLeadingBasmala('بِّسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ الٓمٓ', 2, 1)).toBe('الٓمٓ')
+    // Fatiha 1:1 MUST remain intact
+    expect(stripLeadingBasmala('بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ', 1, 1)).toBe('بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ')
+    // Excluding prepended Besmele keeps exact 1-based word positions for Ayah 1
+    const toks = tokenizeAyahWords('بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ إِذَا وَقَعَتِ', 56, 1, true)
+    expect(toks.map((t) => [t.text, t.position])).toEqual([
+      ['إِذَا', 1],
+      ['وَقَعَتِ', 2]
+    ])
+    // Mushaf banner helpers
+    expect(formatMushafSurahNameAr('سُورَةُ الوَاقِعَةِ')).toBe('سُورَةُ الوَاقِعَةِ')
+    expect(formatMushafSurahNameAr('الوَاقِعَةِ')).toBe('سُورَةُ الوَاقِعَةِ')
+    expect(isMakkiRevelation('Mekki')).toBe(true)
+    expect(isMakkiRevelation('makkah')).toBe(true)
+    expect(isMakkiRevelation('Medeni')).toBe(false)
+  })
+
+  it('renders only one Basmala and deduplicates combined multi-ayah Diyanet translations', async () => {
+    const combinedMeal = 'Kıyamet koptuğunda o hadisenin yalan olmadığı ortaya çıkacaktır.'
+    vi.stubGlobal('api', {
+      ...window.api,
+      listSurahs: vi.fn().mockResolvedValue([
+        { number: 56, name_ar: 'سُورَةُ الوَاقِعَةِ', name_tr: 'Vâkıa', ayah_count: 2, revelation_place: 'Mekki' }
+      ]),
+      getAyahs: vi.fn().mockResolvedValue([
+        {
+          surah: 56,
+          ayah: 1,
+          text_uthmani: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ إِذَا وَقَعَتِ',
+          text_simple: 'بسم الله الرحمن الرحيم إذا وقعت',
+          translation_tr: combinedMeal
+        },
+        {
+          surah: 56,
+          ayah: 2,
+          text_uthmani: 'لَيْسَ لِوَقْعَتِهَا كَاذِبَةٌ',
+          text_simple: 'ليس لوقعتها كاذبة',
+          translation_tr: combinedMeal
+        }
+      ]),
+      getReadingProgress: vi.fn().mockResolvedValue({ surah: 56, ayah: 1 })
+    })
+
+    render(<QuranReader selected={null} onAyahSelect={() => {}} />)
+
+    // Exactly ONE Basmala header (stripped from Ayah 1)
+    expect(await screen.findAllByText(/بِسْمِ/)).toHaveLength(1)
+    // Combined meal text shown ONCE with range badge, continuation note on Ayah 2
+    expect(screen.getAllByText(combinedMeal)).toHaveLength(1)
+    expect(screen.getByText('1–2. âyetler birlikte')).toBeInTheDocument()
+    expect(screen.getByText(/1–2\. âyetler birlikte meal edilmiştir/)).toBeInTheDocument()
   })
 })
