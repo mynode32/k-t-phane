@@ -58,6 +58,7 @@ import {
   getRootSemanticDetails,
   getSurahBookMentions,
   getSurahHadiths,
+  getSahabeLibraryDossier,
   getSurahLexiconAndGrammar,
   isBookmarked,
   isLibraryEmpty,
@@ -303,6 +304,9 @@ app.whenReady().then(() => {
   ipcMain.handle('sure:get-hadiths', (_e, surah: number) => getSurahHadiths(dbs, surah))
   ipcMain.handle('sure:get-lexicon', (_e, surah: number) => getSurahLexiconAndGrammar(dbs, surah))
   ipcMain.handle('sure:get-books', (_e, surah: number) => getSurahBookMentions(dbs, surah))
+  ipcMain.handle('sahabe:get-library-dossier', (_e, termsTr: string[], termsAr: string[]) =>
+    getSahabeLibraryDossier(dbs, termsTr, termsAr)
+  )
   ipcMain.handle('lugat:get-word-info', (_e, surah: number, ayah: number, wordPosition: number) =>
     getWordInfo(dbs, surah, ayah, wordPosition)
   )

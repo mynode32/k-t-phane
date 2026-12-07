@@ -274,6 +274,19 @@ export function createWebApiBase(): KutuphanemApi {
     getSurahHadiths: (surah) => callRpc('getSurahHadiths', [surah]),
     getSurahLexiconAndGrammar: (surah) => callRpc('getSurahLexiconAndGrammar', [surah]),
     getSurahBookMentions: (surah) => callRpc('getSurahBookMentions', [surah]),
+    getSahabeLibraryDossier: (termsTr, termsAr) =>
+      callRpc<Awaited<ReturnType<KutuphanemApi['getSahabeLibraryDossier']>>>(
+        'getSahabeLibraryDossier',
+        [termsTr, termsAr]
+      ).catch(() => ({
+        hadiths: [],
+        hadithTotal: 0,
+        bookSections: [],
+        bookTotal: 0,
+        tafsirs: [],
+        tafsirTotal: 0,
+        asbab: []
+      })),
 
     globalSearch: (query, limit) => callRpc('globalSearch', [query, limit]),
     searchLibraryContext: (question) =>

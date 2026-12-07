@@ -32,6 +32,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -43,6 +44,65 @@ public class KutuphanemDbPlugin extends Plugin {
     private static final String[] DB_NAMES = {
         "catalog", "quran", "tefsir", "hadis", "lugat", "zikir", "kitaplar"
     };
+    private static final byte[] SQLITE_MAGIC = "SQLite format 3\0".getBytes(StandardCharsets.US_ASCII);
+    private static final long MIN_FREE_BUFFER_BYTES = 50L * 1024 * 1024; // 50 MB emniyet payı
+
+    private static boolean hasSqliteHeader(byte[] buf, int len) {
+        if (len < SQLITE_MAGIC.length) return false;
+        for (int i = 0; i < SQLITE_MAGIC.length; i++) {
+            if (buf[i] != SQLITE_MAGIC[i]) return false;
+        }
+        return true;
+    }
+
+    private static String formatSize(long bytes) {
+        double mb = bytes / (1024.0 * 1024.0);
+        if (mb >= 1024.0) {
+            return String.format(Locale.US, "%.2f GB", mb / 1024.0);
+        }
+        return String.format(Locale.US, "%.1f MB", mb);
+    }
+
+    private static boolean isOutOfSpaceError(Throwable t) {
+        while (t != null) {
+            String msg = t.getMessage();
+            if (msg != null) {
+                String low = msg.toLowerCase(Locale.ROOT);
+                if (low.contains("enospc") || low.contains("no space left") || low.contains("disk full")) {
+                    return true;
+                }
+            }
+            t = t.getCause();
+        }
+        return false;
+    }
+
+    private static String resolveAllowedDbName(String rawFileName) throws Exception {
+        if (rawFileName == null || rawFileName.trim().isEmpty()) {
+            throw new Exception("Dosya adı okunamadı.");
+        }
+        String trimmed = rawFileName.trim();
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".zip") || lower.endsWith(".rar") || lower.endsWith(".7z")) {
+            throw new Exception("Seçilen dosya sıkıştırılmış arşiv (" + trimmed + "). Önce arşivden çıkarıp içindeki tefsir.db dosyasını seçin.");
+        }
+        String base;
+        if (lower.endsWith(".db")) {
+            base = lower.substring(0, lower.length() - 3);
+        } else if (lower.endsWith(".sqlite")) {
+            base = lower.substring(0, lower.length() - 7);
+        } else {
+            throw new Exception("Desteklenmeyen dosya türü: " + trimmed + " (beklenen: tefsir.db gibi .db dosyası).");
+        }
+        // Android'in yinelenen indirmelerde eklediği " (1)", "-1", "_tam", "_full", "_mobile" soneklerini temizle
+        String normalized = base.replaceFirst("(?:\\s*\\(\\d+\\)|[-_](?:\\d+|full|tam|lite|mobile))+$", "").trim();
+        for (String n : DB_NAMES) {
+            if (n.equals(normalized)) {
+                return n;
+            }
+        }
+        throw new Exception("Tanınmayan veritabanı adı: " + trimmed + " (beklenen: tefsir.db, hadis.db, quran.db, kitaplar.db, lugat.db, zikir.db veya catalog.db).");
+    }
 
     private final Map<String, SQLiteDatabase> openDbs = new HashMap<>();
     private final Map<String, Object> copyLocks = new HashMap<>();
@@ -222,6 +282,7 @@ public class KutuphanemDbPlugin extends Plugin {
             }
             JSObject result = new JSObject();
             result.put("libraryDir", libDir.getAbsolutePath());
+            result.put("freeSpaceMb", Math.round((libDir.getUsableSpace() / (1024.0 * 1024.0)) * 10.0) / 10.0);
             result.put("files", filesObj);
             call.resolve(result);
         });
@@ -265,51 +326,99 @@ public class KutuphanemDbPlugin extends Plugin {
                 res.put("imported", imported);
                 call.resolve(res);
             } catch (Exception e) {
-                call.reject("Import failed: " + e.getMessage(), e);
+                call.reject(e.getMessage() != null ? e.getMessage() : "Dosya içe aktarılamadı.", e);
             }
         });
     }
 
     private String copyUriToLibrary(Uri uri) throws Exception {
         String fileName = null;
+        long fileSize = -1;
         try (Cursor c = getContext().getContentResolver().query(uri, null, null, null, null)) {
             if (c != null && c.moveToFirst()) {
-                int idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
-                if (idx >= 0) fileName = c.getString(idx);
+                int nameIdx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (nameIdx >= 0) fileName = c.getString(nameIdx);
+                int sizeIdx = c.getColumnIndex(OpenableColumns.SIZE);
+                if (sizeIdx >= 0 && !c.isNull(sizeIdx)) fileSize = c.getLong(sizeIdx);
             }
         }
-        if (fileName == null || !fileName.endsWith(".db")) return null;
-        String baseName = fileName.substring(0, fileName.length() - 3);
-        boolean allowed = false;
-        for (String n : DB_NAMES) {
-            if (n.equals(baseName)) {
-                allowed = true;
-                break;
-            }
-        }
-        if (!allowed) return null;
+        String baseName = resolveAllowedDbName(fileName);
+        String canonicalName = baseName + ".db";
 
-        synchronized (this) {
-            SQLiteDatabase old = openDbs.remove(baseName);
-            if (old != null && old.isOpen()) {
-                old.close();
-            }
-        }
+        synchronized (getLockForDb(baseName)) {
+            File libDir = getLibraryDir();
+            File dest = new File(libDir, canonicalName);
+            File tmp = new File(libDir, canonicalName + ".tmp");
 
-        File dest = new File(getLibraryDir(), fileName);
-        File tmp = new File(getLibraryDir(), fileName + ".tmp");
-        byte[] buf = new byte[1024 * 1024]; // 1 MB stream buffer (safe for 3.19 GB tefsir.db)
-        try (InputStream in = getContext().getContentResolver().openInputStream(uri);
-             OutputStream out = new FileOutputStream(tmp)) {
-            if (in == null) return null;
-            int n;
-            while ((n = in.read(buf)) != -1) {
-                out.write(buf, 0, n);
+            // Önceki yarım kalmış geçici dosyayı temizle ki boş alan hesabı doğru olsun
+            if (tmp.exists()) {
+                tmp.delete();
             }
+
+            long freeBytes = libDir.getUsableSpace();
+            if (fileSize > 0 && freeBytes < fileSize + MIN_FREE_BUFFER_BYTES) {
+                throw new Exception(
+                    "Yetersiz depolama alanı! " + canonicalName + " (" + formatSize(fileSize) + ") için telefonda en az "
+                        + formatSize(fileSize + MIN_FREE_BUFFER_BYTES) + " boş yer gerekli, şu an " + formatSize(freeBytes) + " boş alan var."
+                );
+            }
+
+            byte[] buf = new byte[1024 * 1024]; // 1 MB stream buffer (3.19 GB tefsir.db için güvenli)
+            byte[] header = new byte[SQLITE_MAGIC.length];
+            int headerLen = 0;
+            boolean headerChecked = false;
+            long totalRead = 0;
+
+            try (InputStream in = getContext().getContentResolver().openInputStream(uri);
+                 OutputStream out = new FileOutputStream(tmp)) {
+                if (in == null) {
+                    throw new Exception("Seçilen dosya okunamadı: " + fileName);
+                }
+                int n;
+                while ((n = in.read(buf)) != -1) {
+                    if (!headerChecked) {
+                        int copyLen = Math.min(n, SQLITE_MAGIC.length - headerLen);
+                        System.arraycopy(buf, 0, header, headerLen, copyLen);
+                        headerLen += copyLen;
+                        if (headerLen == SQLITE_MAGIC.length) {
+                            headerChecked = true;
+                            if (!hasSqliteHeader(header, headerLen)) {
+                                throw new Exception("Geçersiz SQLite veritabanı dosyası: " + fileName + " (dosya bozuk veya .zip/.html olabilir).");
+                            }
+                        }
+                    }
+                    out.write(buf, 0, n);
+                    totalRead += n;
+                }
+                out.flush();
+                if (!headerChecked || totalRead < 4096) {
+                    throw new Exception("Seçilen dosya eksik veya geçersiz SQLite veritabanı: " + fileName);
+                }
+            } catch (Exception e) {
+                if (tmp.exists()) tmp.delete();
+                if (isOutOfSpaceError(e)) {
+                    throw new Exception("Depolama alanı doldu! Yarım kalan geçici dosya temizlendi. Telefonda ekstra boş yer açıp tekrar deneyin.", e);
+                }
+                throw e;
+            }
+
+            synchronized (this) {
+                SQLiteDatabase old = openDbs.remove(baseName);
+                if (old != null && old.isOpen()) {
+                    old.close();
+                }
+            }
+
+            if (dest.exists() && !dest.delete()) {
+                if (tmp.exists()) tmp.delete();
+                throw new Exception("Eski " + canonicalName + " dosyası değiştirilemedi.");
+            }
+            if (!tmp.renameTo(dest)) {
+                if (tmp.exists()) tmp.delete();
+                throw new Exception("Kopyalanan " + canonicalName + " dosyası yerine taşınamadı.");
+            }
+            return canonicalName;
         }
-        if (dest.exists()) dest.delete();
-        tmp.renameTo(dest);
-        return fileName;
     }
 
     @PluginMethod
@@ -330,63 +439,99 @@ public class KutuphanemDbPlugin extends Plugin {
         }
         final String urlStr = rawBaseUrl.trim().replaceAll("/+$", "") + "/" + dbName + ".db?t=" + System.currentTimeMillis();
         executor.execute(() -> {
-            File tmp = new File(getLibraryDir(), dbName + ".db.tmp");
-            File dest = new File(getLibraryDir(), dbName + ".db");
-            HttpURLConnection conn = null;
-            try {
-                conn = (HttpURLConnection) new URL(urlStr).openConnection();
-                conn.setUseCaches(false);
-                conn.setConnectTimeout(12000);
-                conn.setReadTimeout(60000);
-                conn.setRequestMethod("GET");
-                int code = conn.getResponseCode();
-                if (code < 200 || code >= 300) {
-                    call.reject("HTTP " + code + " (" + dbName + ".db sunucuda bulunamadı)");
-                    return;
-                }
-                long totalBytes = conn.getContentLengthLong();
-                long received = 0;
-                long lastEmit = 0;
-                byte[] buf = new byte[256 * 1024];
-                try (InputStream in = new BufferedInputStream(conn.getInputStream());
-                     OutputStream out = new FileOutputStream(tmp)) {
-                    int n;
-                    while ((n = in.read(buf)) != -1) {
-                        out.write(buf, 0, n);
-                        received += n;
-                        if (received - lastEmit >= 2 * 1024 * 1024 || (totalBytes > 0 && received == totalBytes)) {
-                            lastEmit = received;
-                            JSObject ev = new JSObject();
-                            ev.put("dbName", dbName);
-                            ev.put("receivedMb", Math.round((received / (1024.0 * 1024.0)) * 10.0) / 10.0);
-                            ev.put("totalMb", totalBytes > 0 ? Math.round((totalBytes / (1024.0 * 1024.0)) * 10.0) / 10.0 : 0);
-                            ev.put("percent", totalBytes > 0 ? (int) Math.min(100, (received * 100L) / totalBytes) : 0);
-                            notifyListeners("dbDownloadProgress", ev);
+            synchronized (getLockForDb(dbName)) {
+                File libDir = getLibraryDir();
+                File tmp = new File(libDir, dbName + ".db.tmp");
+                File dest = new File(libDir, dbName + ".db");
+                if (tmp.exists()) tmp.delete();
+                HttpURLConnection conn = null;
+                try {
+                    conn = (HttpURLConnection) new URL(urlStr).openConnection();
+                    conn.setUseCaches(false);
+                    conn.setConnectTimeout(12000);
+                    conn.setReadTimeout(60000);
+                    conn.setRequestMethod("GET");
+                    int code = conn.getResponseCode();
+                    if (code < 200 || code >= 300) {
+                        call.reject("HTTP " + code + " (" + dbName + ".db sunucuda bulunamadı — yerel PC Wi-Fi adresini kontrol edin)");
+                        return;
+                    }
+                    long totalBytes = conn.getContentLengthLong();
+                    long freeBytes = libDir.getUsableSpace();
+                    if (totalBytes > 0 && freeBytes < totalBytes + MIN_FREE_BUFFER_BYTES) {
+                        call.reject(
+                            "Yetersiz depolama alanı! " + dbName + ".db (" + formatSize(totalBytes) + ") için en az "
+                                + formatSize(totalBytes + MIN_FREE_BUFFER_BYTES) + " boş yer gerekli, telefonda " + formatSize(freeBytes) + " boş alan var."
+                        );
+                        return;
+                    }
+
+                    long received = 0;
+                    long lastEmit = 0;
+                    byte[] buf = new byte[256 * 1024];
+                    byte[] header = new byte[SQLITE_MAGIC.length];
+                    int headerLen = 0;
+                    boolean headerChecked = false;
+
+                    try (InputStream in = new BufferedInputStream(conn.getInputStream());
+                         OutputStream out = new FileOutputStream(tmp)) {
+                        int n;
+                        while ((n = in.read(buf)) != -1) {
+                            if (!headerChecked) {
+                                int copyLen = Math.min(n, SQLITE_MAGIC.length - headerLen);
+                                System.arraycopy(buf, 0, header, headerLen, copyLen);
+                                headerLen += copyLen;
+                                if (headerLen == SQLITE_MAGIC.length) {
+                                    headerChecked = true;
+                                    if (!hasSqliteHeader(header, headerLen)) {
+                                        throw new Exception("Sunucudan geçerli bir SQLite dosyası dönmedi (" + dbName + ".db).");
+                                    }
+                                }
+                            }
+                            out.write(buf, 0, n);
+                            received += n;
+                            if (received - lastEmit >= 2 * 1024 * 1024 || (totalBytes > 0 && received == totalBytes)) {
+                                lastEmit = received;
+                                JSObject ev = new JSObject();
+                                ev.put("dbName", dbName);
+                                ev.put("receivedMb", Math.round((received / (1024.0 * 1024.0)) * 10.0) / 10.0);
+                                ev.put("totalMb", totalBytes > 0 ? Math.round((totalBytes / (1024.0 * 1024.0)) * 10.0) / 10.0 : 0);
+                                ev.put("percent", totalBytes > 0 ? (int) Math.min(100, (received * 100L) / totalBytes) : 0);
+                                notifyListeners("dbDownloadProgress", ev);
+                            }
+                        }
+                        out.flush();
+                        if (!headerChecked || received < 4096) {
+                            throw new Exception("İndirilen " + dbName + ".db eksik veya geçersiz.");
                         }
                     }
-                    out.flush();
-                }
 
-                synchronized (this) {
-                    SQLiteDatabase old = openDbs.remove(dbName);
-                    if (old != null && old.isOpen()) old.close();
-                }
-                if (dest.exists()) dest.delete();
-                if (!tmp.renameTo(dest)) {
-                    call.reject("İndirilen dosya taşınamadı.");
-                    return;
-                }
+                    synchronized (this) {
+                        SQLiteDatabase old = openDbs.remove(dbName);
+                        if (old != null && old.isOpen()) old.close();
+                    }
+                    if (dest.exists()) dest.delete();
+                    if (!tmp.renameTo(dest)) {
+                        if (tmp.exists()) tmp.delete();
+                        call.reject("İndirilen dosya taşınamadı.");
+                        return;
+                    }
 
-                JSObject res = new JSObject();
-                res.put("downloaded", true);
-                res.put("dbName", dbName);
-                res.put("sizeMb", Math.round((dest.length() / (1024.0 * 1024.0)) * 10.0) / 10.0);
-                call.resolve(res);
-            } catch (Exception e) {
-                if (tmp.exists()) tmp.delete();
-                call.reject("Wi-Fi indirme hatası: " + e.getMessage(), e);
-            } finally {
-                if (conn != null) conn.disconnect();
+                    JSObject res = new JSObject();
+                    res.put("downloaded", true);
+                    res.put("dbName", dbName);
+                    res.put("sizeMb", Math.round((dest.length() / (1024.0 * 1024.0)) * 10.0) / 10.0);
+                    call.resolve(res);
+                } catch (Exception e) {
+                    if (tmp.exists()) tmp.delete();
+                    if (isOutOfSpaceError(e)) {
+                        call.reject("Depolama alanı doldu! İndirme iptal edildi ve yarım kalan dosya temizlendi.", e);
+                    } else {
+                        call.reject("Wi-Fi indirme hatası: " + e.getMessage(), e);
+                    }
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
             }
         });
     }

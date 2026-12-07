@@ -35,6 +35,7 @@ import type {
   RecentlyRead,
   RootOccurrence,
   RootSemanticDetails,
+  SahabeLibraryDossier,
   SiraEvent,
   Surah,
   SurahBookMention,
@@ -136,6 +137,8 @@ const api = {
     ipcRenderer.invoke('sure:get-lexicon', surah),
   getSurahBookMentions: (surah: number): Promise<SurahBookMention[]> =>
     ipcRenderer.invoke('sure:get-books', surah),
+  getSahabeLibraryDossier: (termsTr: string[], termsAr: string[]): Promise<SahabeLibraryDossier> =>
+    ipcRenderer.invoke('sahabe:get-library-dossier', termsTr, termsAr),
   getWordInfo: (surah: number, ayah: number, wordPosition: number): Promise<WordInfo> =>
     ipcRenderer.invoke('lugat:get-word-info', surah, ayah, wordPosition),
   searchByRoot: (root: string): Promise<RootOccurrence[]> => ipcRenderer.invoke('lugat:search-by-root', root),

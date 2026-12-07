@@ -19,6 +19,9 @@ import type {
   QuranNavigation,
   RootMeaningExample,
   RootMeaningGroup,
+  SahabeBookMatch,
+  SahabeLibraryDossier,
+  SahabeTafsirMatch,
   SiraEvent,
   Surah,
   SurahAyahWordMorph,
@@ -44,6 +47,7 @@ export interface NativeDbFileStatus {
 
 export interface NativeLibraryStatus {
   libraryDir: string
+  freeSpaceMb?: number
   files: Record<string, NativeDbFileStatus>
 }
 
@@ -1377,6 +1381,78 @@ function createAndroidNativeApi(): KutuphanemApi {
           bookSections: bookSections.length,
           personalBooks: 0
         }
+      }
+    },
+
+    getSahabeLibraryDossier: async (termsTr, termsAr): Promise<SahabeLibraryDossier> => {
+      const cleanTr = termsTr.map((t) => t.trim()).filter((t) => t.length >= 3).slice(0, 3)
+      const cleanAr = termsAr.map((t) => t.trim()).filter((t) => t.length >= 3).slice(0, 2)
+      const likeTerm = cleanTr[0] ? `%${cleanTr[0]}%` : ''
+      const likeAr = cleanAr[0] ? `%${cleanAr[0]}%` : likeTerm
+
+      const [rawHadiths, bookRows, tafsirRows, asbabRows] = await Promise.all([
+        likeTerm
+          ? sqlAll<Omit<Hadith, 'grades'>>(
+              'hadis',
+              `SELECT h.book_id, h.hadith_number, h.section_number, h.text_ar, h.text_tr,
+                      b.title AS book_title, COALESCE(hs.name_tr, hs.name) AS section_name
+               FROM hadiths h
+               LEFT JOIN hadith_books b ON b.id = h.book_id
+               LEFT JOIN hadith_sections hs ON hs.book_id = h.book_id AND hs.section_number = h.section_number
+               WHERE h.text_tr LIKE ? OR h.text_ar LIKE ?
+               ORDER BY CASE WHEN h.text_tr IS NOT NULL AND length(h.text_tr) > 25 THEN 0 ELSE 1 END, h.hadith_number
+               LIMIT 20`,
+              [likeTerm, likeAr]
+            ).catch(() => [])
+          : Promise.resolve([]),
+        likeAr
+          ? sqlAll<SahabeBookMatch>(
+              'kitaplar',
+              `SELECT bs.id AS section_id, bs.book_id, b.title AS book_title, b.author,
+                      bs.title AS section_title, substr(bs.text, 1, 360) AS snippet
+               FROM book_sections bs
+               JOIN books b ON b.id = bs.book_id
+               WHERE bs.title LIKE ? OR bs.text LIKE ?
+               ORDER BY CASE WHEN bs.book_id IN ('sirat-ibn-hisham', 'fusul-ibn-kathir', 'sirat-ibn-ishaq') THEN 0 ELSE 1 END, bs.id
+               LIMIT 16`,
+              [likeAr, likeAr]
+            ).catch(() => [])
+          : Promise.resolve([]),
+        likeTerm
+          ? sqlAll<SahabeTafsirMatch>(
+              'tefsir',
+              `SELECT t.source_id, COALESCE(s.title, t.source_id) AS source_title,
+                      t.surah, t.ayah_from AS ayah, substr(t.text, 1, 340) AS snippet
+               FROM tafsir_entries t
+               LEFT JOIN catalog.sources s ON s.id = t.source_id
+               WHERE t.text LIKE ?
+               ORDER BY t.surah, t.ayah_from
+               LIMIT 12`,
+              [likeTerm]
+            ).catch(() => [])
+          : Promise.resolve([]),
+        likeTerm
+          ? sqlAll<import('../../../main/db/queries').AsbabAlNuzulEntry>(
+              'quran',
+              `SELECT id, surah, ayah_from, ayah_to, source, text_ar, text_tr
+               FROM asbab_al_nuzul
+               WHERE text_tr LIKE ? OR text_ar LIKE ?
+               ORDER BY surah, ayah_from
+               LIMIT 10`,
+              [likeTerm, likeAr]
+            ).catch(() => [])
+          : Promise.resolve([])
+      ])
+
+      const hadiths: Hadith[] = rawHadiths.map((h) => ({ ...h, grades: [] }))
+      return {
+        hadiths,
+        hadithTotal: hadiths.length,
+        bookSections: bookRows,
+        bookTotal: bookRows.length,
+        tafsirs: tafsirRows,
+        tafsirTotal: tafsirRows.length,
+        asbab: asbabRows
       }
     }
   }

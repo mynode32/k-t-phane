@@ -3583,4 +3583,220 @@ export function getSurahBookMentions(dbs: Databases, surah: number): SurahBookMe
   return results
 }
 
+export interface SahabeBookMatch {
+  book_id: string
+  book_title: string
+  author: string | null
+  section_id: number
+  section_title: string
+  snippet: string
+}
+
+export interface SahabeTafsirMatch {
+  source_id: string
+  source_title: string
+  surah: number
+  ayah: number
+  snippet: string
+}
+
+export interface SahabeLibraryDossier {
+  hadiths: Hadith[]
+  hadithTotal: number
+  bookSections: SahabeBookMatch[]
+  bookTotal: number
+  tafsirs: SahabeTafsirMatch[]
+  tafsirTotal: number
+  asbab: AsbabAlNuzulEntry[]
+}
+
+export function getSahabeLibraryDossier(
+  dbs: Databases,
+  termsTr: string[],
+  termsAr: string[]
+): SahabeLibraryDossier {
+  const cleanTr = termsTr.map((t) => t.trim()).filter((t) => t.length >= 3).slice(0, 4)
+  const cleanAr = termsAr.map((t) => t.trim()).filter((t) => t.length >= 3).slice(0, 3)
+
+  const hadiths: Hadith[] = []
+  let hadithTotal = 0
+  const bookSections: SahabeBookMatch[] = []
+  let bookTotal = 0
+  const tafsirs: SahabeTafsirMatch[] = []
+  let tafsirTotal = 0
+  const asbab: AsbabAlNuzulEntry[] = []
+
+  // 1. Hadisler (hadis.db) — önce Türkçe metinlerde, ayrıca toplam sayı
+  try {
+    const clauses: string[] = []
+    const params: string[] = []
+    for (const t of cleanTr) {
+      clauses.push('h.text_tr LIKE ?')
+      params.push(`%${t}%`)
+    }
+    for (const a of cleanAr) {
+      clauses.push('h.text_ar LIKE ?')
+      params.push(`%${a}%`)
+    }
+    if (clauses.length > 0) {
+      const where = clauses.join(' OR ')
+      const cntRow = dbs.hadis
+        .prepare(`SELECT COUNT(*) AS c FROM hadiths h WHERE ${where}`)
+        .get(...params) as { c: number } | undefined
+      hadithTotal = Number(cntRow?.c ?? 0)
+
+      const rows = dbs.hadis
+        .prepare(
+          `SELECT h.book_id, h.hadith_number, h.section_number, h.text_ar, h.text_tr,
+                  h.translation_source, h.translation_kind, h.reference_book, h.reference_hadith,
+                  b.title AS book_title, COALESCE(hs.name_tr, hs.name) AS section_name
+           FROM hadiths h
+           LEFT JOIN hadith_books b ON b.id = h.book_id
+           LEFT JOIN hadith_sections hs ON hs.book_id = h.book_id AND hs.section_number = h.section_number
+           WHERE ${where}
+           ORDER BY CASE WHEN h.text_tr IS NOT NULL AND length(h.text_tr) > 25 THEN 0 ELSE 1 END,
+                    CASE WHEN h.book_id IN ('bukhari', 'muslim') THEN 0 ELSE 1 END,
+                    h.hadith_number
+           LIMIT 24`
+        )
+        .all(...params) as Omit<Hadith, 'grades'>[]
+      for (const r of rows) {
+        hadiths.push({ ...r, grades: [] })
+      }
+    }
+  } catch {
+    // ignore hadis error
+  }
+
+  // 2. Siyer & Fıkıh & Klasik Kitaplar (kitaplar.db) — FTS5 hızlı arama
+  try {
+    const seenSec = new Set<string>()
+    const ftsQueries: string[] = []
+    for (const a of cleanAr) {
+      const q = toFtsMatchQuery(normalizeArabic(a))
+      if (q) ftsQueries.push(q)
+    }
+    for (const t of cleanTr.slice(0, 2)) {
+      const q = toFtsMatchQuery(t)
+      if (q) ftsQueries.push(q)
+    }
+    for (const fq of ftsQueries) {
+      try {
+        if (bookTotal === 0) {
+          const cnt = dbs.kitaplar
+            .prepare('SELECT COUNT(*) AS c FROM book_sections_fts WHERE book_sections_fts MATCH ?')
+            .get(fq) as { c: number } | undefined
+          bookTotal = Number(cnt?.c ?? 0)
+        }
+        const rows = dbs.kitaplar
+          .prepare(
+            `SELECT bs.id AS section_id, bs.book_id, b.title AS book_title, b.author,
+                    bs.title AS section_title, substr(bs.text, 1, 380) AS snippet
+             FROM book_sections_fts f
+             JOIN book_sections bs ON bs.id = f.rowid
+             JOIN books b ON b.id = bs.book_id
+             WHERE book_sections_fts MATCH ?
+             ORDER BY CASE WHEN bs.book_id IN ('sirat-ibn-hisham', 'fusul-ibn-kathir', 'sirat-ibn-ishaq', 'asbab-al-nuzul-wahidi') THEN 0 ELSE 1 END,
+                      bs.id
+             LIMIT 24`
+          )
+          .all(fq) as SahabeBookMatch[]
+        for (const r of rows) {
+          const key = `${r.book_id}:${r.section_id}`
+          if (seenSec.has(key)) continue
+          seenSec.add(key)
+          bookSections.push({
+            ...r,
+            section_title: r.section_title || '(Başlıksız bölüm)',
+            snippet: (r.snippet || '').trim()
+          })
+          if (bookSections.length >= 20) break
+        }
+      } catch {
+        // ignore single FTS query failure
+      }
+      if (bookSections.length >= 20) break
+    }
+  } catch {
+    // ignore kitaplar error
+  }
+
+  // 3. Tefsir Kayıtları (tefsir.db) — FTS5 hızlı arama (Türkçe öncelikli, Arapça tamamlayıcı)
+  try {
+    const seenTafsir = new Set<string>()
+    const ftsQueries: string[] = []
+    for (const t of cleanTr.slice(0, 2)) {
+      const q = toFtsMatchQuery(t)
+      if (q) ftsQueries.push(q)
+    }
+    for (const a of cleanAr.slice(0, 2)) {
+      const q = toFtsMatchQuery(normalizeArabic(a))
+      if (q) ftsQueries.push(q)
+    }
+    for (const fq of ftsQueries) {
+      try {
+        const cnt = dbs.tefsir
+          .prepare('SELECT COUNT(*) AS c FROM tafsir_entries_fts WHERE tafsir_entries_fts MATCH ?')
+          .get(fq) as { c: number } | undefined
+        if ((cnt?.c ?? 0) > tafsirTotal) tafsirTotal = Number(cnt?.c ?? 0)
+
+        const rows = dbs.tefsir
+          .prepare(
+            `SELECT t.source_id, COALESCE(s.title, t.source_id) AS source_title,
+                    t.surah, t.ayah_from AS ayah, substr(t.text, 1, 360) AS snippet
+             FROM tafsir_entries_fts f
+             JOIN tafsir_entries t ON t.source_id = f.source_id AND t.surah = f.surah AND t.ayah_from = f.ayah_from
+             LEFT JOIN catalog.sources s ON s.id = t.source_id
+             WHERE tafsir_entries_fts MATCH ?
+             ORDER BY CASE WHEN s.language = 'tr' THEN 0 ELSE 1 END, t.surah, t.ayah_from
+             LIMIT 16`
+          )
+          .all(fq) as SahabeTafsirMatch[]
+        for (const r of rows) {
+          const key = `${r.source_id}:${r.surah}:${r.ayah}`
+          if (seenTafsir.has(key)) continue
+          seenTafsir.add(key)
+          tafsirs.push({ ...r, snippet: (r.snippet || '').trim() })
+          if (tafsirs.length >= 14) break
+        }
+      } catch {
+        // ignore single tafsir FTS query
+      }
+      if (tafsirs.length >= 14) break
+    }
+  } catch {
+    // ignore tefsir error
+  }
+
+  // 4. Esbâb-ı Nüzûl (quran.db)
+  try {
+    const clauses: string[] = []
+    const params: string[] = []
+    for (const t of cleanTr) {
+      clauses.push('text_tr LIKE ?')
+      params.push(`%${t}%`)
+    }
+    for (const a of cleanAr) {
+      clauses.push('text_ar LIKE ?')
+      params.push(`%${a}%`)
+    }
+    if (clauses.length > 0) {
+      const rows = dbs.quran
+        .prepare(
+          `SELECT id, surah, ayah_from, ayah_to, source, text_ar, text_tr
+           FROM asbab_al_nuzul
+           WHERE ${clauses.join(' OR ')}
+           ORDER BY surah, ayah_from
+           LIMIT 10`
+        )
+        .all(...params) as AsbabAlNuzulEntry[]
+      asbab.push(...rows)
+    }
+  } catch {
+    // ignore asbab error
+  }
+
+  return { hadiths, hadithTotal, bookSections, bookTotal, tafsirs, tafsirTotal, asbab }
+}
+
 

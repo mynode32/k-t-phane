@@ -86,6 +86,7 @@ interface SettingsProps {
   onReadingZoomReset?: () => void
   onReplayLaunchAnimation?: () => void
   onOpenFeedback?: () => void
+  onOpenWhatsNew?: () => void
 }
 
 export function Settings(props: SettingsProps = {}): React.JSX.Element {
@@ -123,6 +124,7 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
   const [testingApi, setTestingApi] = useState(false)
   const [nativeDbStatus, setNativeDbStatus] = useState<NativeLibraryStatus | null>(null)
   const [importingDb, setImportingDb] = useState(false)
+  const [dbActionMsg, setDbActionMsg] = useState<{ kind: 'ok' | 'err' | 'info'; text: string } | null>(null)
   const [otaUrl, setOtaUrlState] = useState(() => getOtaUpdateUrl())
   const [wifiSyncUrl, setWifiSyncUrlState] = useState(() => getWifiSyncUrl())
   const [otaStatus, setOtaStatus] = useState<NativeOtaStatus | null>(null)
@@ -656,35 +658,71 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
       {/* Android Çevrimdışı Veritabanı Yönetimi (APK Modu) */}
       {isAndroidNativeApp() && (
         <section className="home-card p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-stone-900">Android Çevrimdışı Kütüphane Dosyaları</h2>
               <p className="mt-1 text-xs text-stone-500">
-                Kur'an, Hadis, Hanefî Fıkhı, Siyer, Lügat ve Zikir APK içinde hazır gelir. 3,19 GB'lık dev Tefsir külliyatını (tefsir.db) telefonuna atıp aşağıdaki butonla 1 dokunuşta ekleyebilirsin.
+                Kur&apos;an, 5 temel Türkçe Tefsir, Hadis, Hanefî Fıkhı, Siyer, Lügat ve Zikir APK içinde hazır gelir. İstersen 38 tefsirlik tam arşivi (3,19 GB <code>tefsir.db</code>) Wi-Fi&apos;dan indirebilir veya telefondan seçip ekleyebilirsin (ekstra ~3,5 GB boş alan gerekir).
               </p>
             </div>
+            {typeof nativeDbStatus?.freeSpaceMb === 'number' && (
+              <span
+                className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+                  nativeDbStatus.freeSpaceMb < 1024
+                    ? 'border-red-300 bg-red-50 text-red-700'
+                    : nativeDbStatus.freeSpaceMb < 3600
+                      ? 'border-amber-300 bg-amber-50 text-amber-800'
+                      : 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                }`}
+              >
+                Boş alan:{' '}
+                {nativeDbStatus.freeSpaceMb >= 1024
+                  ? `${(nativeDbStatus.freeSpaceMb / 1024).toFixed(2)} GB`
+                  : `${nativeDbStatus.freeSpaceMb.toFixed(0)} MB`}
+              </span>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-[11px] font-medium text-stone-600">
+              Yerel PC Wi-Fi Adresi (3,19 GB tefsir.db indirmek için)
+              <input
+                type="url"
+                value={wifiSyncUrl}
+                onChange={(e) => setWifiSyncUrlState(e.target.value)}
+                onBlur={() => setWifiSyncUrl(wifiSyncUrl)}
+                placeholder="http://192.168.1.100:8765"
+                className="mt-1 w-full rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs text-stone-900"
+              />
+            </label>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 disabled={tefsirDlProgress !== null}
                 onClick={async () => {
-                  const target = otaUrl.trim().replace(/\/+$/, '') || 'http://192.168.1.100:8765'
-                  setOtaUpdateUrl(target)
+                  const target = wifiSyncUrl.trim().replace(/\/+$/, '') || 'http://192.168.1.100:8765'
+                  setWifiSyncUrl(target)
                   setTefsirDlProgress({ receivedMb: 0, totalMb: 3266, percent: 0 })
-                  setMessage(null)
+                  setDbActionMsg({ kind: 'info', text: `${target}/tefsir.db adresinden indiriliyor…` })
                   try {
                     const res = await downloadNativeLibraryDb(target, 'tefsir', (info) => {
                       setTefsirDlProgress({ receivedMb: info.receivedMb, totalMb: info.totalMb, percent: info.percent })
                     })
                     const st = await getNativeLibraryStatus()
                     setNativeDbStatus(st)
-                    setMessage(
+                    setDbActionMsg(
                       res.downloaded
-                        ? `tefsir.db Wi-Fi üzerinden indirildi (${res.sizeMb} MB) — 38 tefsir çevrimdışı hazır!`
-                        : 'İndirme tamamlanamadı.'
+                        ? {
+                            kind: 'ok',
+                            text: `tefsir.db Wi-Fi üzerinden indirildi (${res.sizeMb >= 1024 ? `${(res.sizeMb / 1024).toFixed(2)} GB` : `${res.sizeMb} MB`}) — 38 tefsir çevrimdışı hazır!`
+                          }
+                        : { kind: 'err', text: 'İndirme tamamlanamadı.' }
                     )
                   } catch (err) {
-                    setMessage(`Wi-Fi tefsir.db indirme hatası: ${err instanceof Error ? err.message : String(err)}`)
+                    setDbActionMsg({
+                      kind: 'err',
+                      text: err instanceof Error ? err.message : String(err)
+                    })
                   } finally {
                     setTefsirDlProgress(null)
                   }
@@ -700,17 +738,23 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
                 disabled={importingDb || tefsirDlProgress !== null}
                 onClick={async () => {
                   setImportingDb(true)
+                  setDbActionMsg({ kind: 'info', text: 'Seçilen dosya kopyalanıyor, lütfen bekleyin…' })
                   try {
                     const imported = await importNativeDatabaseFiles()
                     const st = await getNativeLibraryStatus()
                     setNativeDbStatus(st)
-                    setMessage(
+                    setDbActionMsg(
                       imported.length > 0
-                        ? `İçe aktarıldı: ${imported.join(', ')}`
-                        : 'Herhangi bir .db dosyası seçilmedi.'
+                        ? { kind: 'ok', text: `Başarıyla içe aktarıldı: ${imported.join(', ')}` }
+                        : { kind: 'info', text: 'Dosya seçimi iptal edildi.' }
                     )
                   } catch (err) {
-                    setMessage(`İçe aktarma hatası: ${err instanceof Error ? err.message : String(err)}`)
+                    const st = await getNativeLibraryStatus().catch(() => null)
+                    if (st) setNativeDbStatus(st)
+                    setDbActionMsg({
+                      kind: 'err',
+                      text: `İçe aktarma hatası: ${err instanceof Error ? err.message : String(err)}`
+                    })
                   } finally {
                     setImportingDb(false)
                   }
@@ -721,6 +765,21 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
               </button>
             </div>
           </div>
+
+          {dbActionMsg && (
+            <div
+              role="status"
+              className={`rounded-lg border px-3 py-2 text-xs font-medium ${
+                dbActionMsg.kind === 'err'
+                  ? 'border-red-300 bg-red-50 text-red-800'
+                  : dbActionMsg.kind === 'ok'
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                    : 'border-stone-200 bg-stone-50 text-stone-700'
+              }`}
+            >
+              {dbActionMsg.text}
+            </div>
+          )}
 
           {tefsirDlProgress && (
             <div className="space-y-1">
@@ -1262,15 +1321,26 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
               Gördüğünüz bir hatayı veya eklenmesini istediğiniz bir özelliği tek tıkla geliştiriciye iletebilirsiniz.
             </p>
           </div>
-          {props.onOpenFeedback && (
-            <button
-              type="button"
-              onClick={props.onOpenFeedback}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-rubric-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rubric-800 transition cursor-pointer"
-            >
-              Geri Bildirim Gönder
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {props.onOpenWhatsNew && (
+              <button
+                type="button"
+                onClick={props.onOpenWhatsNew}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-stone-50 px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-100 transition cursor-pointer"
+              >
+                Neler Değişti? (v{version.replace(/-android$/i, '') || '0.2.1'})
+              </button>
+            )}
+            {props.onOpenFeedback && (
+              <button
+                type="button"
+                onClick={props.onOpenFeedback}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rubric-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rubric-800 transition cursor-pointer"
+              >
+                Geri Bildirim Gönder
+              </button>
+            )}
+          </div>
         </section>
 
         <section className="home-card hidden md:block p-5">

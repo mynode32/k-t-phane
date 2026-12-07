@@ -19,6 +19,10 @@ import { SurahStudyCenter } from './components/SurahStudyCenter'
 import { MecelleBooklet } from './components/MecelleBooklet'
 import { Settings } from './components/Settings'
 import { FeedbackModal } from './components/FeedbackModal'
+import { SahabeReader } from './components/SahabeReader'
+import { WhatsNewModal } from './components/WhatsNewModal'
+import { markWhatsNewSeen, shouldShowWhatsNew } from './data/releaseNotes'
+import pkg from '../../../package.json'
 import { useArabicZoom } from './useArabicZoom'
 import { useTheme, type Theme } from './useTheme'
 import { detectPlatform } from './platform/libraryClient'
@@ -53,6 +57,7 @@ const QURAN_SUBTABS: SubTabItem[] = [
 
 const ILIMLER_SUBTABS: SubTabItem[] = [
   { id: 'hadis', label: 'Hadis', icon: 'book' },
+  { id: 'sahabe', label: 'Sahabe', icon: 'users' },
   { id: 'hanefi_fikih', label: 'Hanefî Fıkhı', icon: 'scale' },
   { id: 'mecelle', label: 'Mecelle', icon: 'scroll' },
   { id: 'lugat', label: 'Lügat & Kök', icon: 'search' }
@@ -97,6 +102,7 @@ export default function App(): React.JSX.Element {
   const [otaReadyBuildId, setOtaReadyBuildId] = useState<string | null>(null)
   const [desktopUpdateVersion, setDesktopUpdateVersion] = useState<string | null>(null)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false)
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<{
     prompt: () => Promise<void>
   } | null>(null)
@@ -253,6 +259,44 @@ export default function App(): React.JSX.Element {
       .then(setDataDir)
       .catch(() => undefined)
   }, [])
+
+  // Sürüm güncellendiğinde hem PC hem telefonda 1 kez "Neler Değişti?" penceresini göster
+  useEffect(() => {
+    if (libraryEmpty !== false) return
+    if (!shouldShowWhatsNew(pkg.version)) return
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | null = null
+
+    const checkAndOpen = async (): Promise<void> => {
+      try {
+        const dbSeen =
+          typeof window.api?.getSetting === 'function'
+            ? await window.api.getSetting('last_seen_version')
+            : null
+        if (dbSeen === pkg.version) {
+          markWhatsNewSeen(pkg.version)
+          return
+        }
+      } catch {
+        // ignore
+      }
+      if (cancelled) return
+      timer = setTimeout(() => {
+        if (!cancelled) setWhatsNewOpen(true)
+      }, 650)
+    }
+
+    void checkAndOpen()
+    return () => {
+      cancelled = true
+      if (timer) clearTimeout(timer)
+    }
+  }, [libraryEmpty])
+
+  function closeWhatsNew(): void {
+    markWhatsNewSeen(pkg.version)
+    setWhatsNewOpen(false)
+  }
 
   function selectSection(id: string): void {
     if (id !== 'tefsir') setTafsirGoTo(null)
@@ -714,12 +758,16 @@ export default function App(): React.JSX.Element {
         </div>
       )}
 
-      {/* Contextual Sub-Navigation Bar (Kur'an: Kur'an / Tefsir / Sûreni Bul · İlimler: Hadis / Fıkıh / Mecelle / Lügat) */}
+      {/* Contextual Sub-Navigation Bar (Kur'an: Kur'an / Tefsir / Sûreni Bul · İlimler: Hadis / Sahabe / Fıkıh / Mecelle / Lügat) */}
       {!focusMode && activeSubTabs && libraryEmpty === false && (
         <div className="mx-auto w-full max-w-4xl px-3 pt-1.5 pb-0.5">
           <nav
             aria-label={activeTopNav === 'quran_group' ? "Kur'an alt menüsü" : 'İlimler alt menüsü'}
-            className={`grid ${activeSubTabs.length === 3 ? 'grid-cols-3' : 'grid-cols-2'} sm:flex sm:items-center gap-1 rounded-2xl border border-stone-200/80 bg-stone-100/70 p-1 backdrop-blur-md`}
+            className={`${
+              activeSubTabs.length === 3
+                ? 'grid grid-cols-3'
+                : 'flex flex-wrap justify-center'
+            } sm:flex sm:flex-nowrap sm:items-center sm:justify-start gap-1 rounded-2xl border border-stone-200/80 bg-stone-100/70 p-1 backdrop-blur-md`}
           >
             {activeSubTabs.map((tab) => {
               const isCurrent = activeId === tab.id
@@ -779,6 +827,13 @@ export default function App(): React.JSX.Element {
             ) : activeId === 'hadis' ? (
               <section key="hadis" {...bindSectionScroll('hadis')} className="w-full overflow-auto px-5 py-6 sm:px-8">
                 <HadithReader goTo={hadithGoTo} onGoToAyah={goToAyah} />
+              </section>
+            ) : activeId === 'sahabe' ? (
+              <section key="sahabe" {...bindSectionScroll('sahabe')} className="w-full overflow-auto px-5 py-6 sm:px-8">
+                <SahabeReader
+                  onSummarize={summarizeWithAi}
+                  onSearchLibrary={searchFromHome}
+                />
               </section>
             ) : activeId === 'zikir' ? (
               <section key="zikir" {...bindSectionScroll('zikir')} className="w-full overflow-auto px-5 py-6 sm:px-8">
@@ -854,6 +909,7 @@ export default function App(): React.JSX.Element {
                   onReadingZoomOut={readingZoomOut}
                   onReadingZoomReset={resetReadingZoom}
                   onOpenFeedback={() => setFeedbackOpen(true)}
+                  onOpenWhatsNew={() => setWhatsNewOpen(true)}
                 />
               </section>
             ) : activeId === 'arama' ? (
@@ -1051,6 +1107,12 @@ export default function App(): React.JSX.Element {
         onClose={() => setFeedbackOpen(false)}
         activeSection={activeId}
         theme={theme}
+      />
+      <WhatsNewModal
+        open={whatsNewOpen}
+        version={pkg.version}
+        onClose={closeWhatsNew}
+        onNavigateSection={selectSection}
       />
     </div>
   )

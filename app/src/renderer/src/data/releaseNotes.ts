@@ -1,0 +1,113 @@
+export type ReleaseTag = 'Yeni' | 'İyileştirme' | 'Düzeltme'
+
+export interface ReleaseHighlight {
+  tag: ReleaseTag
+  title: string
+  desc: string
+  actionSection?: string
+  actionLabel?: string
+}
+
+export interface ReleaseNoteEntry {
+  version: string
+  date: string
+  headline: string
+  highlights: ReleaseHighlight[]
+}
+
+export const LAST_SEEN_VERSION_KEY = 'kutuphanem:last-seen-version'
+
+export const RELEASE_NOTES: ReleaseNoteEntry[] = [
+  {
+    version: '0.2.1',
+    date: '7 Aralık 2026',
+    headline: 'Yeni Ashâb-ı Kirâm (Sahabe) Bölümü & Güncelleme Özeti',
+    highlights: [
+      {
+        tag: 'Yeni',
+        title: 'Ashâb-ı Kirâm (Sahabe) Bölümü',
+        desc: 'İlimler menüsüne 40 meşhur sahabe için çok kaynaklı derin Türkçe ilmî biyografiler (İbnü’l-Esîr, İbn Hacer, Zehebî, İbn Sa‘d, Kütüb-i Sitte menâkıb), orijinal Arapça Üsdü’l-Gâbe metinleri ve 4 yapay zekâ ilim modu eklendi.',
+        actionSection: 'sahabe',
+        actionLabel: 'Sahabe Bölümünü Aç →'
+      },
+      {
+        tag: 'Yeni',
+        title: 'Güncelleme Sonrası “Neler Değişti?” Özeti',
+        desc: 'Artık hem masaüstünde hem telefonda yeni sürüm geldiğinde hangi özelliklerin ve düzeltmelerin eklendiğini tek bakışta görebilirsin.'
+      },
+      {
+        tag: 'İyileştirme',
+        title: 'Android Tefsir Aktarımı & Depolama Koruması',
+        desc: 'tefsir (1).db gibi dosya adları otomatik tanınıyor, aktarım öncesi cihazdaki boş alan kontrol ediliyor, yarım kalan geçici dosyalar otomatik temizleniyor ve Wi-Fi indirme adresi düzeltildi.'
+      }
+    ]
+  },
+  {
+    version: '0.2.0',
+    date: '6 Aralık 2026',
+    headline: 'Saf Okuma, Hıfz Modu, Âyet Dosyası & Gömülü Mobil Tefsir',
+    highlights: [
+      {
+        tag: 'Yeni',
+        title: 'Saf Kitap Okuma, Hıfz (Ezber) & Paylaşım Kartı',
+        desc: 'Dikkat dağıtmayan tam ekran Mushaf okuma, kelime gizlemeli ücretsiz Hıfz modu, günlük okuma serisi ve tek tıkla PNG paylaşım kartı eklendi.'
+      },
+      {
+        tag: 'Yeni',
+        title: 'Tek Tık Âyet Dosyası (PDF/MD + İSNAD) & 5 Gömülü Türkçe Tefsir',
+        desc: 'Bir âyetin tüm meal, tefsir, kelime-kök tahlili ve İSNAD dipnotları tek dosyada toplanıyor. Android APK artık 5 büyük Türkçe tefsirle (Taberî, İbn Kesîr, Kurtubî, Elmalılı, Celâleyn) çevrimdışı geliyor.'
+      },
+      {
+        tag: 'Yeni',
+        title: 'Kavram Arama & PC ↔ Telefon Senkronizasyonu',
+        desc: 'Aramaya kavram/konu genişletme desteği ve sunucusuz .kutuphanem / Wi-Fi QR senkronizasyonu eklendi.'
+      },
+      {
+        tag: 'Düzeltme',
+        title: 'Çift Besmele, Kelime/Kök Ofseti & Koyu Tema Düzeltmeleri',
+        desc: 'Tüm sûrelerdeki çift Besmele ve 112 sûrenin 1. âyetindeki kelime/kök kayması giderildi; koyu tema okunabilirliği ve PDF yazdırma iyileştirildi.'
+      }
+    ]
+  }
+]
+
+export function normalizeAppVersion(raw: string): string {
+  return raw.trim().replace(/^v/i, '').replace(/-android$/i, '')
+}
+
+export function getReleaseNoteForVersion(rawVersion: string): ReleaseNoteEntry {
+  const clean = normalizeAppVersion(rawVersion)
+  return RELEASE_NOTES.find((r) => r.version === clean) ?? RELEASE_NOTES[0]
+}
+
+export function getLastSeenVersion(): string | null {
+  try {
+    return localStorage.getItem(LAST_SEEN_VERSION_KEY)?.trim() || null
+  } catch {
+    return null
+  }
+}
+
+export function shouldShowWhatsNew(rawVersion: string): boolean {
+  const clean = normalizeAppVersion(rawVersion)
+  if (!clean) return false
+  const seen = getLastSeenVersion()
+  return seen !== clean
+}
+
+export function markWhatsNewSeen(rawVersion: string): void {
+  const clean = normalizeAppVersion(rawVersion)
+  if (!clean) return
+  try {
+    localStorage.setItem(LAST_SEEN_VERSION_KEY, clean)
+  } catch {
+    // ignore storage failures
+  }
+  try {
+    if (typeof window !== 'undefined' && typeof window.api?.setSetting === 'function') {
+      void window.api.setSetting('last_seen_version', clean)
+    }
+  } catch {
+    // ignore
+  }
+}
