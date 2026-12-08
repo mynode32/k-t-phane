@@ -22,6 +22,18 @@ import { AyahHadithMatrix } from './AyahHadithMatrix'
 import { formatIsnadHadith } from '../utils/isnadCitation'
 import { ShareCardModal, type ShareCardData } from './ShareCardModal'
 import { classifyHadithGrade } from '../utils/hadithAnalyzer'
+import {
+  classifySectionGroup,
+  formatHadithSectionTitle,
+  groupHadithSections,
+  HADITH_BOOK_META,
+  HADITH_STUDY_TOPICS,
+  isBookTurkishReady,
+  type HadithGroupId,
+  type HadithStudyTopicMeta
+} from '../data/hadithCatalog'
+
+export { formatHadithSectionTitle }
 
 function InteractiveHadithArabicText({
   text,
@@ -91,113 +103,7 @@ export interface HadithGoTo {
 interface HadithReaderProps {
   goTo?: HadithGoTo | null
   onGoToAyah?: (surah: number, ayah: number) => void
-}
-
-const HADITH_SECTION_TR_MAP: Record<string, string> = {
-  'revelation': "Vahyin Başlangıcı (Kitâbü Bed'i'l-Vahy)",
-  'belief': "İman Kitabı (Kitâbü'l-Îmân)",
-  'faith': "İman Kitabı (Kitâbü'l-Îmân)",
-  'the book of faith': "İman Kitabı (Kitâbü'l-Îmân)",
-  'knowledge': "İlim Kitabı (Kitâbü'l-İlim)",
-  'the book of knowledge': "İlim Kitabı (Kitâbü'l-İlim)",
-  "ablutions (wudu')": "Abdest Kitabı (Kitâbü'l-Vudû)",
-  'purification': "Tahâret Kitabı (Kitâbü't-Tahâre)",
-  'the book of purification': "Tahâret Kitabı (Kitâbü't-Tahâre)",
-  'bathing (ghusl)': "Gusül Kitabı (Kitâbü'l-Gusl)",
-  'menstrual periods': "Hayız Kitabı (Kitâbü'l-Hayz)",
-  'rubbing hands and feet with dust (tayammum)': "Teyemmüm Kitabı (Kitâbü't-Teyemmüm)",
-  'prayers (salat)': "Namaz Kitabı (Kitâbü's-Salât)",
-  'the book of prayers': "Namaz Kitabı (Kitâbü's-Salât)",
-  'prayer': "Namaz Kitabı (Kitâbü's-Salât)",
-  'times of the prayers': "Namaz Vakitleri (Kitâbü Mevâkîti's-Salât)",
-  'call to prayers (adhan)': "Ezan Kitabı (Kitâbü'l-Ezân)",
-  'friday prayer': "Cuma Namazı (Kitâbü'l-Cum'a)",
-  'fear prayer': "Korku Namazı (Kitâbü Salâti'l-Havf)",
-  'the two festivals (eids)': "Bayram Namazları (Kitâbü'l-Îdeyn)",
-  'witr prayer': "Vitir Namazı (Kitâbü'l-Vitr)",
-  'invoking allah for rain (istisqaa)': "Yağmur Duası (Kitâbü'l-İstiskâ)",
-  'eclipses': "Küsûf ve Hüsûf Namazı (Kitâbü'l-Küsûf)",
-  'prostration during recital of qur\'an': "Tilâvet Secdesi (Kitâbü Sücûdi'l-Kur'ân)",
-  'shortening the prayers (at-taqseer)': "Seferî Namaz / Kasr-ı Salât (Kitâbü Taksîri's-Salât)",
-  'prayer at night (tahajjud)': "Teheccüd / Gece Namazı (Kitâbü't-Teheccüd)",
-  "funerals (al-janaa'iz)": "Cenâiz Kitabı (Kitâbü'l-Cenâiz)",
-  'obligatory charity tax (zakat)': "Zekât Kitabı (Kitâbü'z-Zekât)",
-  'zakat': "Zekât Kitabı (Kitâbü'z-Zekât)",
-  'the book of zakat': "Zekât Kitabı (Kitâbü'z-Zekât)",
-  'hajj (pilgrimage)': "Hac Kitabı (Kitâbü'l-Hac)",
-  'the book of pilgrimage': "Hac Kitabı (Kitâbü'l-Hac)",
-  '`umrah (minor pilgrimage)': "Umre Kitabı (Kitâbü'l-Umre)",
-  'fasting': "Oruç Kitabı (Kitâbü's-Savm)",
-  'the book of fasting': "Oruç Kitabı (Kitâbü's-Sıyâm)",
-  'praying at night in ramadan (taraweeh)': "Terâvih Namazı (Kitâbü Salâti't-Terâvîh)",
-  "retiring to a mosque for remembrance of allah (i'tikaf)": "İ'tikâf Kitabı (Kitâbü'l-İ'tikâf)",
-  'sales and trade': "Büyû' / Alışveriş Kitabı (Kitâbü'l-Büyû')",
-  'the book of transactions': "Muâmelât ve Alışveriş Kitabı (Kitâbü'l-Büyû')",
-  'partnership': "Şirket / Ortaklık Kitabı (Kitâbü'ş-Şerike)",
-  'mortgaging': "Rehin Kitabı (Kitâbü'r-Rehn)",
-  'representation, authorization, business by proxy': "Vekâlet Kitabı (Kitâbü'l-Vekâle)",
-  'agriculture': "Ziraat ve Müzâraa Kitabı (Kitâbü'l-Hars ve'l-Müzâraa)",
-  'distribution of water': "Müsâkât ve Su Paylaşımı (Kitâbü'l-Müsâkât)",
-  'loans, payment of loans, freezing of property, bankruptcy': "İstikrâz, Borçlar ve İflas (Kitâbü'l-İstikrâz)",
-  'lost things picked up by someone (luqatah)': "Lukata / Buluntu Eşya (Kitâbü'l-Lukata)",
-  'oppressions': "Mezâlim ve Gasp Kitabı (Kitâbü'l-Mezâlim)",
-  'gifts': "Hibe ve Hediyeler Kitabı (Kitâbü'l-Hibe)",
-  'witnesses': "Şehâdât / Şahitlik Kitabı (Kitâbü'ş-Şehâdât)",
-  'peacemaking': "Sulh Kitabı (Kitâbü's-Sulh)",
-  'conditions': "Şartlar Kitabı (Kitâbü'ş-Şurût)",
-  'wills and testaments (wasaayaa)': "Vasiyetler Kitabı (Kitâbü'l-Vesâyâ)",
-  'fighting for the cause of allah (jihaad)': "Cihad ve Siyer Kitabı (Kitâbü'l-Cihâd ve's-Siyer)",
-  'one-fifth of booty to the cause of allah (khumus)': "Humus ve Ganimetler (Kitâbü Farzi'l-Humus)",
-  'jizyah and stoppage of war': "Cizye ve Mütareke (Kitâbü'l-Cizye)",
-  'beginning of creation': "Yaratılışın Başlangıcı (Kitâbü Bed'i'l-Halk)",
-  'prophets': "Enbiyâ / Peygamberler Tarihi (Kitâbü Ehâdîsi'l-Enbiyâ)",
-  'virtues and merits of the prophet (pbuh) and his companions': "Menâkıb / Peygamberimiz ve Ashâbının Faziletleri",
-  'companions of the prophet': "Fedâilü's-Sahâbe / Sahâbenin Faziletleri",
-  'merits of the helpers in madinah (ansaar)': "Ensâr'ın Menkıbeleri (Menâkıbü'l-Ensâr)",
-  'military expeditions led by the prophet (pbuh) (al-maghaazi)': "Megâzî ve Gazveler Kitabı (Kitâbü'l-Megâzî)",
-  'prophetic commentary on the qur\'an (tafseer of the prophet (pbuh))': "Tefsir Kitabı (Kitâbü't-Tefsîr)",
-  'virtues of the qur\'an': "Kur'ân'ın Faziletleri (Kitâbü Fedâili'l-Kur'ân)",
-  'wedlock, marriage (nikaah)': "Nikâh Kitabı (Kitâbü'n-Nikâh)",
-  'the book of marriage': "Nikâh Kitabı (Kitâbü'n-Nikâh)",
-  'divorce': "Talâk / Boşanma Kitabı (Kitâbü't-Talâk)",
-  'the book of divorce': "Talâk / Boşanma Kitabı (Kitâbü't-Talâk)",
-  'supporting the family': "Nafakalar Kitabı (Kitâbü'n-Nefakât)",
-  'food, meals': "Et'ime / Yiyecekler Kitabı (Kitâbü'l-Et'ime)",
-  'sacrifice on occasion of birth (`aqiqa)': "Akîka Kitabı (Kitâbü'l-Akîka)",
-  'hunting, slaughtering': "Av ve Zebâih Kitabı (Kitâbü'z-Zebâih ve's-Sayd)",
-  'al-adha festival sacrifice (adaahi)': "Kurban Kitabı (Kitâbü'l-Edâhî)",
-  'drinks': "Eşribe / İçecekler Kitabı (Kitâbü'l-Eşribe)",
-  'patients': "Hastalar ve Ziyareti Kitabı (Kitâbü'l-Merdâ)",
-  'medicine': "Tıbb-ı Nebevî Kitabı (Kitâbü't-Tıb)",
-  'dress': "Libâs / Giyim Kuşam Kitabı (Kitâbü'l-Libâs)",
-  'good manners and form (al-adab)': "Edeb ve Ahlâk Kitabı (Kitâbü'l-Edeb)",
-  'asking permission': "İsti'zân ve Selâm Kitabı (Kitâbü'l-İsti'zân)",
-  'invocations': "Dualar ve Zikirler Kitabı (Kitâbü'd-Deavât)",
-  'to make the heart tender (ar-riqaq)': "Rikâk ve Zühd Kitabı (Kitâbü'r-Rikâk)",
-  'divine will (al-qadar)': "Kader Kitabı (Kitâbü'l-Kader)",
-  'oaths and vows': "Yeminler ve Adaklar (Kitâbü'l-Eymân ve'n-Nüzûr)",
-  'expiation for unfulfilled oaths': "Yemin Kefâretleri (Kitâbü Keffârâti'l-Eymân)",
-  "laws of inheritance (al-faraa'id)": "Ferâiz / Miras Hukuku (Kitâbü'l-Ferâiz)",
-  'limits and punishments set by allah (hudood)': "Hudûd ve Cezalar (Kitâbü'l-Hudûd)",
-  'blood money (ad-diyat)': "Diyetler Kitabı (Kitâbü'd-Diyât)",
-  'dealing with apostates': "İrtidad ve Mürtedlerin Hükmü (Kitâbü İstitâbeti'l-Mürteddîn)",
-  'interpretation of dreams': "Rüya Tabirleri Kitabı (Kitâbü't-Ta'bîr)",
-  'afflictions and the end of the world': "Fiten ve Kıyamet Alametleri (Kitâbü'l-Fiten)",
-  'judgments (ahkaam)': "Ahkâm ve Yargı Kitabı (Kitâbü'l-Ahkâm)",
-  'wishes': "Temennî Kitabı (Kitâbü't-Temennî)",
-  'accepting information given by a truthful person': "Haber-i Vâhid (Kitâbü Ahbâri'l-Âhâd)",
-  "holding fast to the qur'an and sunnah": "Kur'ân ve Sünnete Sarılmak (Kitâbü'l-İ'tisâm bi'l-Kitâb ve's-Sünne)",
-  'oneness, uniqueness of allah (tawheed)': "Tevhîd Kitabı (Kitâbü't-Tevhîd)"
-}
-
-export function formatHadithSectionTitle(name?: string | null, nameTr?: string | null): string {
-  if (nameTr && nameTr.trim()) {
-    return nameTr.trim()
-  }
-  const raw = (name ?? '').trim()
-  if (!raw) return ''
-  const lookup = HADITH_SECTION_TR_MAP[raw.toLowerCase()]
-  return lookup ?? raw
+  onSummarize?: (prompt: string) => void
 }
 
 interface SegmentedHadith {
@@ -322,14 +228,17 @@ function parseIsnadChain(
   return nodes
 }
 
-export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): React.JSX.Element {
+export function HadithReader({ goTo, onGoToAyah, onSummarize }: HadithReaderProps = {}): React.JSX.Element {
   const [books, setBooks] = useState<HadithBook[]>([])
-  const [view, setView] = useState<'browse' | 'nawawi' | 'riyad' | 'narrators' | 'flashcard' | 'cross_matrix' | 'search'>('browse')
+  const [view, setView] = useState<'browse' | 'topics' | 'nawawi' | 'flashcard' | 'cross_matrix' | 'search'>('browse')
+  const [nawawiSubTab, setNawawiSubTab] = useState<'forty' | 'riyad'>('forty')
   const [searchBookId, setSearchBookId] = useState('')
   const [bookId, setBookId] = useState<string | null>(null)
   const [sections, setSections] = useState<HadithSection[]>([])
   const [sectionQuery, setSectionQuery] = useState('')
   const [sectionNumber, setSectionNumber] = useState<number | null>(null)
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
+  const [mobileTreeOpen, setMobileTreeOpen] = useState(false)
   const [hadiths, setHadiths] = useState<HadithPage | null>(null)
   const [browsePage, setBrowsePage] = useState(0)
   const [jumpNumber, setJumpNumber] = useState('')
@@ -342,9 +251,21 @@ export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): Reac
   const [searchError, setSearchError] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
   const [separateSanadMatn, setSeparateSanadMatn] = useState(true)
+  const [readDisplayMode, setReadDisplayMode] = useState<'both' | 'tr_only'>('both')
+  const [hideSanad, setHideSanad] = useState(false)
   const [showIsnadTree, setShowIsnadTree] = useState(false)
   const [onlyTurkish, setOnlyTurkish] = useState(false)
   const [onlySahihHasan, setOnlySahihHasan] = useState(false)
+
+  // Thematic Study ("Konulara Göre Çalış") state
+  const [activeTopic, setActiveTopic] = useState<HadithStudyTopicMeta | null>(null)
+  const [topicCategoryFilter, setTopicCategoryFilter] = useState<string>('Tümü')
+  const [topicSearchQuery, setTopicSearchQuery] = useState('')
+  const [topicBookFilter, setTopicBookFilter] = useState('')
+  const [topicCoreHadiths, setTopicCoreHadiths] = useState<Hadith[]>([])
+  const [topicExtraPage, setTopicExtraPage] = useState<HadithPage | null>(null)
+  const [topicPage, setTopicPage] = useState(0)
+  const [topicLoading, setTopicLoading] = useState(false)
 
   // Cross-reference (Tahrîc) & Memorization & Linked Ayahs state
   const [crossRef, setCrossRef] = useState<HadithTakhrij | null>(null)
@@ -514,7 +435,8 @@ export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): Reac
     window.api.getHadithSections(bookId).then((s) => {
       if (!active) return
       setSections(s)
-      setSectionNumber(s.length > 0 ? s[0].section_number : null)
+      const preferredSec = s.find((sec) => sec.section_number >= 1) ?? s[0]
+      setSectionNumber(preferredSec ? preferredSec.section_number : null)
     })
     return () => { active = false }
   }, [bookId])
@@ -569,19 +491,52 @@ export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): Reac
     return () => { active = false }
   }, [view, bookId, sectionNumber, browsePage])
 
-  // Load Nawawi list when switching to nawawi tab
+  // Load Nawawi list & Riyadus Salihin when switching to nawawi tab
   useEffect(() => {
     if (view === 'nawawi' && nawawiList.length === 0 && window.api.listNawawiForty) {
       window.api.listNawawiForty().then(setNawawiList)
     }
-  }, [view, nawawiList.length])
-
-  // Load Riyadus Salihin when switching to riyad tab
-  useEffect(() => {
-    if (view === 'riyad' && riyadList.length === 0 && window.api.listRiyadusSalihin) {
+    if (view === 'nawawi' && nawawiSubTab === 'riyad' && riyadList.length === 0 && window.api.listRiyadusSalihin) {
       window.api.listRiyadusSalihin().then(setRiyadList)
     }
-  }, [view, riyadList.length])
+  }, [view, nawawiSubTab, nawawiList.length, riyadList.length])
+
+  // Load thematic study hadiths (curated core + live Kütüb-i Sitte search)
+  useEffect(() => {
+    if (view !== 'topics' || !activeTopic) {
+      return
+    }
+    let alive = true
+    setTopicLoading(true)
+    const corePromise =
+      typeof window.api.getHadithsForTopic === 'function'
+        ? window.api.getHadithsForTopic(activeTopic.id).catch(() => [])
+        : Promise.resolve([])
+    const searchKw = activeTopic.searchKeywords[0] ?? activeTopic.title
+    const extraPromise =
+      typeof window.api.searchHadithsPage === 'function'
+        ? window.api.searchHadithsPage(searchKw, topicBookFilter || undefined, topicPage).catch(() => null)
+        : Promise.resolve(null)
+
+    Promise.all([corePromise, extraPromise]).then(([core, extra]) => {
+      if (!alive) return
+      setTopicCoreHadiths(Array.isArray(core) ? core : [])
+      setTopicExtraPage(extra)
+      setTopicLoading(false)
+    })
+    return () => {
+      alive = false
+    }
+  }, [view, activeTopic, topicBookFilter, topicPage])
+
+  // Auto-open the umbrella group that owns the currently selected section
+  useEffect(() => {
+    if (sectionNumber === null || sections.length === 0) return
+    const sec = sections.find((s) => s.section_number === sectionNumber)
+    if (!sec) return
+    const gid = classifySectionGroup(sec)
+    setOpenGroups((cur) => (cur[gid] ? cur : { ...cur, [gid]: true }))
+  }, [sectionNumber, sections])
 
   // Load Narrators for isnad tree matching & narrators tab
   useEffect(() => {
@@ -848,75 +803,367 @@ export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): Reac
 
   const currentBook = books.find((b) => b.id === bookId)
   const selectedBook = books.find((b) => b.id === selectedHadith?.book_id)
-  const visibleSections = sections.filter((section) =>
-    `${section.section_number} ${formatHadithSectionTitle(section.name, section.name_tr)}`.toLocaleLowerCase('tr').includes(sectionQuery.toLocaleLowerCase('tr'))
+  const visibleSections = useMemo(
+    () =>
+      sections.filter((section) =>
+        `${section.section_number} ${formatHadithSectionTitle(section.name, section.name_tr)} ${section.name ?? ''}`
+          .toLocaleLowerCase('tr')
+          .includes(sectionQuery.toLocaleLowerCase('tr'))
+      ),
+    [sections, sectionQuery]
   )
+  const groupedSections = useMemo(() => groupHadithSections(visibleSections), [visibleSections])
+  const turkishReadyBooks = useMemo(() => books.filter((b) => isBookTurkishReady(b.id)), [books])
+  const arabicOnlyBooks = useMemo(() => books.filter((b) => !isBookTurkishReady(b.id)), [books])
+
+  const topicCoreKeySet = useMemo(
+    () => new Set(topicCoreHadiths.map((h) => hadithKey(h))),
+    [topicCoreHadiths]
+  )
+
+  const topicCombinedHadiths = useMemo(() => {
+    const out: Hadith[] = []
+    const seen = new Set<string>()
+    const add = (h: Hadith): void => {
+      const k = hadithKey(h)
+      if (seen.has(k)) return
+      if (topicBookFilter && h.book_id !== topicBookFilter) return
+      if (onlyTurkish && !h.text_tr) return
+      if (onlySahihHasan) {
+        const g = classifyHadithGrade(h.book_id, h.text_ar, h.text_tr)
+        if (g.level === 'daif') return
+      }
+      seen.add(k)
+      out.push(h)
+    }
+    if (topicPage === 0) {
+      for (const h of topicCoreHadiths) add(h)
+    }
+    for (const h of topicExtraPage?.items ?? []) add(h)
+    return out
+  }, [topicCoreHadiths, topicExtraPage, topicBookFilter, topicPage, onlyTurkish, onlySahihHasan])
 
   function filterSections(query: string): void {
     setSectionQuery(query)
     setBrowsePage(0)
     const first = sections.find((section) =>
-      `${section.section_number} ${formatHadithSectionTitle(section.name, section.name_tr)}`.toLocaleLowerCase('tr').includes(query.toLocaleLowerCase('tr'))
+      `${section.section_number} ${formatHadithSectionTitle(section.name, section.name_tr)} ${section.name ?? ''}`
+        .toLocaleLowerCase('tr')
+        .includes(query.toLocaleLowerCase('tr'))
     )
-    setSectionNumber(first?.section_number ?? null)
+    if (first) {
+      setSectionNumber(first.section_number)
+    } else if (query.trim()) {
+      setSectionNumber(null)
+    }
     setSelectedHadith(null)
+  }
+
+  function toggleGroup(gid: HadithGroupId): void {
+    setOpenGroups((cur) => ({ ...cur, [gid]: !cur[gid] }))
   }
 
   function selectHadith(hadith: Hadith): void {
     resultScrollTop.current = readerRef.current?.parentElement?.scrollTop ?? 0
     setSelectedHadith(hadith)
     setExpanded(false)
-    window.requestAnimationFrame(() => readerRef.current?.parentElement?.scrollTo({ top: 0, behavior: 'smooth' }))
+    window.requestAnimationFrame(() => readerRef.current?.parentElement?.scrollTo?.({ top: 0, behavior: 'smooth' }))
   }
 
   function returnToResults(): void {
     setSelectedHadith(null)
     setExpanded(false)
-    window.requestAnimationFrame(() => readerRef.current?.parentElement?.scrollTo({ top: resultScrollTop.current }))
+    window.requestAnimationFrame(() => readerRef.current?.parentElement?.scrollTo?.({ top: resultScrollTop.current }))
+  }
+
+  function buildHadithAiPrompt(hadith: Hadith): string {
+    const bookTitle = books.find((b) => b.id === hadith.book_id)?.title ?? hadith.book_title ?? hadith.book_id
+    const secTitle = hadith.section_name ? formatHadithSectionTitle(hadith.section_name) : ''
+    return (
+      `Şu hadîs-i şerîfi klasik şerh geleneği (Fethu'l-Bârî, Nevevî Şerhi, Aynî Umdetü'l-Kârî) ışığında ilim talebesi için derinlemesine şerh et:\n\n` +
+      `Kaynak: ${bookTitle} · Hadis No. ${hadith.hadith_number}${secTitle ? ` (${secTitle})` : ''}\n` +
+      `Arapça Metin: ${hadith.text_ar}\n` +
+      (hadith.text_tr ? `Türkçe Meal: ${hadith.text_tr}\n\n` : '\n') +
+      `Lütfen cevabında:\n` +
+      `1. Hadisin ana mesajını ve bağlamını (vürûd sebebi varsa) açıkla.\n` +
+      `2. Önemli Arapça lafızların ince manalarını izah et.\n` +
+      `3. Bu hadisten çıkan fıkhî ve ahlâkî 3-4 temel dersi madde madde sun.`
+    )
   }
 
   function renderPageControls(data: HadithPage | null, changePage: (page: number) => void): React.JSX.Element | null {
     if (!data || data.total <= data.pageSize) return null
     const pages = Math.ceil(data.total / data.pageSize)
     return (
-      <nav aria-label="Hadis sonuç sayfaları" className="mt-5 flex items-center justify-center gap-3 text-sm text-stone-700">
-        <button type="button" disabled={data.page === 0} onClick={() => changePage(data.page - 1)} className="rounded border border-stone-300 px-3 py-2 text-rubric-700 disabled:opacity-40">← Önceki</button>
-        <span>Sayfa {data.page + 1} / {pages} · {data.total} hadis</span>
-        <button type="button" disabled={data.page >= pages - 1} onClick={() => changePage(data.page + 1)} className="rounded border border-stone-300 px-3 py-2 text-rubric-700 disabled:opacity-40">Sonraki →</button>
+      <nav aria-label="Hadis sonuç sayfaları" className="mt-6 flex items-center justify-center gap-3 text-sm text-stone-700">
+        <button
+          type="button"
+          disabled={data.page === 0}
+          onClick={() => changePage(data.page - 1)}
+          className="rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-rubric-700 hover:border-rubric-600/50 disabled:opacity-40 cursor-pointer"
+        >
+          ← Önceki Sayfa
+        </button>
+        <span className="text-xs font-medium text-stone-500">
+          Sayfa {data.page + 1} / {pages} · {data.total.toLocaleString('tr-TR')} hadis
+        </span>
+        <button
+          type="button"
+          disabled={data.page >= pages - 1}
+          onClick={() => changePage(data.page + 1)}
+          className="rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-rubric-700 hover:border-rubric-600/50 disabled:opacity-40 cursor-pointer"
+        >
+          Sonraki Sayfa →
+        </button>
       </nav>
     )
   }
 
-  function renderResult(hadith: Hadith): React.JSX.Element {
-    const selected = selectedHadith?.book_id === hadith.book_id && selectedHadith.hadith_number === hadith.hadith_number
+  function renderReadingToolbar(
+    title: string,
+    subtitle: string | null,
+    countText?: string,
+    extraControl?: React.ReactNode
+  ): React.JSX.Element {
     return (
-      <li key={hadithKey(hadith)}>
-        <button type="button" onClick={() => selectHadith(hadith)} aria-pressed={selected}
-          className={`w-full rounded-sm border px-4 py-3 text-left hover:border-rubric-600 hover:bg-stone-50 transition-colors ${selected ? 'border-rubric-600 bg-rubric-50' : 'border-stone-300 bg-white'}`}>
-          <div className="flex items-center justify-between gap-2">
-            <span className="block text-xs font-semibold text-rubric-700">{books.find((b) => b.id === hadith.book_id)?.title ?? hadith.book_title ?? hadith.book_id} · Hadis {hadith.hadith_number}</span>
-            {hadith.text_tr ? (
-              <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800 border border-emerald-200">Türkçe</span>
+      <div className="mb-4 rounded-2xl border border-stone-200 bg-stone-50/90 p-3.5 sm:p-4 space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="font-serif text-lg font-semibold text-stone-900 leading-snug">{title}</h2>
+            {subtitle ? <p className="mt-0.5 text-xs text-stone-500">{subtitle}</p> : null}
+          </div>
+          {countText ? (
+            <span className="shrink-0 rounded-full border border-stone-200 bg-white px-3 py-1 text-[11px] font-semibold text-stone-600">
+              {countText}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-stone-200/80 pt-3">
+          {/* Reading view toggles */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="inline-flex rounded-xl border border-stone-200 bg-white p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setReadDisplayMode('both')}
+                aria-pressed={readDisplayMode === 'both'}
+                className={`rounded-lg px-2.5 py-1 font-medium transition cursor-pointer ${
+                  readDisplayMode === 'both' ? 'bg-rubric-700 text-white' : 'text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                Arapça + Türkçe
+              </button>
+              <button
+                type="button"
+                onClick={() => setReadDisplayMode('tr_only')}
+                aria-pressed={readDisplayMode === 'tr_only'}
+                className={`rounded-lg px-2.5 py-1 font-medium transition cursor-pointer ${
+                  readDisplayMode === 'tr_only' ? 'bg-rubric-700 text-white' : 'text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                Sadece Türkçe
+              </button>
+            </div>
+            {readDisplayMode === 'both' ? (
+              <button
+                type="button"
+                onClick={() => setHideSanad((v) => !v)}
+                aria-pressed={hideSanad}
+                className={`rounded-xl border px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                  hideSanad
+                    ? 'border-rubric-600 bg-rubric-50 text-rubric-700 font-semibold'
+                    : 'border-stone-200 bg-white text-stone-600 hover:text-stone-900'
+                }`}
+                title="Uzun râvî zincirini (senedi) gizleyip doğrudan Peygamber Efendimiz’in sözüne odaklan"
+              >
+                {hideSanad ? '✓ Sened Gizli (Sadece Metin)' : 'Senedi Gizle'}
+              </button>
             ) : null}
           </div>
-          {hadith.section_name ? <span className="mt-1 block truncate text-xs text-stone-500">{formatHadithSectionTitle(hadith.section_name)}</span> : null}
-          {hadith.text_ar ? (
-            <span dir="rtl" lang="ar" className="mt-2 block line-clamp-3 text-right font-arabic text-base text-stone-900">
-              {hadith.text_ar}
+
+          {/* Quality & Language Filters */}
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            {extraControl}
+            <label className="inline-flex items-center gap-1.5 font-medium text-stone-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={onlyTurkish}
+                onChange={(e) => setOnlyTurkish(e.target.checked)}
+                className="rounded text-rubric-700"
+              />
+              Yalnızca Türkçe
+            </label>
+            <label className="inline-flex items-center gap-1.5 font-medium text-stone-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={onlySahihHasan}
+                onChange={(e) => setOnlySahihHasan(e.target.checked)}
+                className="rounded text-emerald-700"
+              />
+              Sahîh &amp; Hasen
+            </label>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  function renderResult(hadith: Hadith, isCoreTopic = false): React.JSX.Element {
+    const key = hadithKey(hadith)
+    const bookLabel = books.find((b) => b.id === hadith.book_id)?.title ?? hadith.book_title ?? hadith.book_id
+    const sectionLabel = hadith.section_name ? formatHadithSectionTitle(hadith.section_name) : null
+    const segmented = segmentArabicHadith(hadith.text_ar)
+    const showArabic = readDisplayMode === 'both' && Boolean(hadith.text_ar)
+    const arabicToShow = hideSanad && segmented.sanad ? segmented.matn : hadith.text_ar
+    const gradeInfo =
+      hadith.book_id === 'bukhari' || hadith.book_id === 'muslim'
+        ? { label: '✓ Sahîhayn', cls: 'border-emerald-300/70 bg-emerald-50 text-emerald-800' }
+        : hadith.grades && hadith.grades.length > 0
+          ? { label: hadith.grades[0].grade, cls: 'border-amber-300/70 bg-amber-50 text-amber-900' }
+          : (() => {
+              const g = classifyHadithGrade(hadith.book_id, hadith.text_ar, hadith.text_tr)
+              return { label: g.label, cls: g.badgeClass }
+            })()
+
+    return (
+      <li key={key} className="home-card rounded-2xl border border-stone-200 bg-white p-5 sm:p-6 transition hover:border-rubric-600/40">
+        {/* Card Header */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 pb-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-semibold text-rubric-700">
+              {bookLabel} · Hadis {hadith.hadith_number}
             </span>
-          ) : null}
-          {hadith.text_tr ? (
-            <span dir="ltr" className="mt-1.5 block line-clamp-3 text-sm leading-6 text-stone-700">
+            {sectionLabel ? (
+              <span className="text-stone-500">· {sectionLabel}</span>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {isCoreTopic ? (
+              <span className="rounded-full border border-rubric-600/40 bg-rubric-50 px-2 py-0.5 text-[10px] font-bold text-rubric-700">
+                ★ Temel Hadis
+              </span>
+            ) : null}
+            <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${gradeInfo.cls}`}>
+              {gradeInfo.label}
+            </span>
+          </div>
+        </div>
+
+        {/* Arabic Text (Breathable & Clickable) */}
+        {showArabic ? (
+          <div className="mt-4 rounded-xl border border-stone-200/80 bg-stone-50/70 px-4 py-4 sm:px-6 sm:py-5" dir="rtl" lang="ar">
+            {hideSanad && segmented.sanad ? (
+              <div className="mb-1.5 flex items-center justify-between text-[10px] font-sans text-stone-400" dir="ltr">
+                <span>Sened gizli — doğrudan metin</span>
+              </div>
+            ) : null}
+            <p
+              className="text-right font-arabic leading-[2.15] text-stone-900"
+              style={{ fontSize: 'calc(1.32rem * var(--arabic-scale, 1))' }}
+            >
+              <InteractiveHadithArabicText
+                text={arabicToShow}
+                contextTr={hadith.text_tr}
+                onSelect={handleArabicSelection}
+              />
+            </p>
+          </div>
+        ) : null}
+
+        {/* Full Turkish Translation (No truncation!) */}
+        {hadith.text_tr ? (
+          <div className="mt-4 border-l-2 border-rubric-600/60 pl-4">
+            <p className="whitespace-pre-line text-[15px] sm:text-base leading-[1.85] text-stone-800">
               {hadith.text_tr}
-            </span>
-          ) : null}
-          {hadith.translation_source ? (
-            <span className="mt-1 block text-xs text-stone-500">
-              Kaynak: {hadith.translation_source}
-            </span>
-          ) : null}
-          <span className="mt-2 block text-xs text-rubric-700">Hadisi oku →</span>
-        </button>
+            </p>
+            {hadith.translation_source ? (
+              <p className="mt-1.5 text-[11px] text-stone-500">
+                Kaynak: {hadith.translation_source}
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <div className="mt-4 border-l-2 border-stone-300 pl-4">
+            {aiTranslations[key] !== undefined ? (
+              <p className="whitespace-pre-line text-[15px] leading-[1.8] text-stone-800">
+                {aiTranslations[key] || 'Türkçeye çevriliyor…'}
+              </p>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void translateWithAi(hadith)}
+                disabled={translatingId !== null}
+                className="text-xs font-semibold text-rubric-700 hover:underline disabled:opacity-40 cursor-pointer"
+              >
+                {translatingId === key
+                  ? 'Türkçeye çevriliyor…'
+                  : 'Türkçe tercüme yok — Yapay Zekâ ile hemen çevir →'}
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Clean Action Strip */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-200/70 pt-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {hadith.text_ar ? (
+              <button
+                type="button"
+                onClick={() =>
+                  void handleArabicSelection(
+                    hideSanad && segmented.sanad ? segmented.matn : hadith.text_ar,
+                    hadith.text_tr ? `${hadith.text_ar}|||${hadith.text_tr}` : undefined
+                  )
+                }
+                className="rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-medium text-stone-700 hover:border-rubric-600/40 hover:text-rubric-700 transition cursor-pointer"
+              >
+                Kelime Analizi
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => void copyHadithToClipboard(hadith)}
+              className="rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-medium text-stone-700 hover:border-rubric-600/40 hover:text-rubric-700 transition cursor-pointer"
+            >
+              {copiedHadith === hadith.hadith_number ? '✓ Kopyalandı' : 'Kopyala'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const turkishText = hadith.text_tr?.trim() || aiTranslations[key]?.trim() || ''
+                setShareCardData({
+                  kind: 'hadith',
+                  badge: 'Hadîs-i Şerîf',
+                  reference: `${bookLabel} · Hadis No. ${hadith.hadith_number}`,
+                  arabic: hadith.text_ar,
+                  turkish: turkishText || 'Hadis metni',
+                  filenameSlug: `hadis-${hadith.book_id}-${hadith.hadith_number}`
+                })
+              }}
+              className="rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-medium text-stone-700 hover:border-rubric-600/40 hover:text-rubric-700 transition cursor-pointer"
+            >
+              Kart Paylaş
+            </button>
+            {onSummarize ? (
+              <button
+                type="button"
+                onClick={() => onSummarize(buildHadithAiPrompt(hadith))}
+                className="rounded-lg border border-rubric-600/30 bg-rubric-50 px-2.5 py-1 text-xs font-semibold text-rubric-700 hover:bg-rubric-100 transition cursor-pointer"
+              >
+                AI Şerh Et
+              </button>
+            ) : null}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => selectHadith(hadith)}
+            className="inline-flex items-center gap-1 rounded-lg border border-rubric-600/40 bg-white px-3 py-1 text-xs font-semibold text-rubric-700 hover:bg-rubric-50 transition cursor-pointer"
+          >
+            <span>Derin İncele (Şerh · İsnad · Not)</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
       </li>
     )
   }
@@ -1412,29 +1659,8 @@ export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): Reac
     )
   }
 
-  // --- VIEW: Detail Single Hadith ---
-  if (selectedHadith) {
-    return (
-      <div ref={readerRef} className="reader-screen reader-screen--hadith mx-auto max-w-4xl">
-        <button type="button" onClick={returnToResults}
-          className="reader-back mb-6 inline-flex items-center gap-2 rounded-sm border border-stone-300 bg-stone-50 px-4 py-2 text-sm font-medium text-rubric-700 hover:bg-stone-200">
-          <span aria-hidden="true">←</span>
-          {view === 'search' ? (searchResults ? `Arama sonuçlarına dön (${searchResults.total})` : 'Hadis aramaya dön') : 'Listeye dön'}
-        </button>
-        <header className="reader-heading mb-6">
-          <p className="reader-heading__eyebrow text-xs font-semibold tracking-widest text-rubric-700">HADİS OKUMA</p>
-          <h1 className="mt-1 text-2xl font-semibold text-stone-900">{selectedBook?.title ?? selectedHadith.book_title ?? selectedHadith.book_id}</h1>
-          <p className="mt-2 text-sm text-stone-600">Hadis {selectedHadith.hadith_number}{selectedHadith.section_name ? ` · ${selectedHadith.section_name}` : ''}</p>
-        </header>
-        <section aria-label="Seçilen hadis" className="reader-paper reader-paper--hadith rounded-sm border border-stone-300 bg-stone-50 p-5 sm:p-9">
-          {renderHadithCard(selectedHadith)}
-        </section>
-      </div>
-    )
-  }
-
-  // Filter items in browse tab by Turkish translation and Sahih/Hasan grade
-  const displayedHadiths = hadiths?.items.filter((h) => {
+  // Filter items in browse & search tabs by Turkish translation and Sahih/Hasan grade
+  const displayedHadiths = (hadiths?.items ?? []).filter((h) => {
     if (onlyTurkish && !h.text_tr) return false
     if (onlySahihHasan) {
       const g = classifyHadithGrade(h.book_id, h.text_ar, h.text_tr)
@@ -1443,11 +1669,170 @@ export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): Reac
     return true
   })
 
-  const displayedSearchItems = searchResults?.items.filter((h) => {
+  const displayedSearchItems = (searchResults?.items ?? []).filter((h) => {
+    if (onlyTurkish && !h.text_tr) return false
     if (!onlySahihHasan) return true
     const g = classifyHadithGrade(h.book_id, h.text_ar, h.text_tr)
     return g.level !== 'daif'
   })
+
+  // Active list for Prev/Next stepping in detail view
+  const activeDetailList =
+    view === 'topics'
+      ? topicCombinedHadiths
+      : view === 'search'
+        ? displayedSearchItems
+        : displayedHadiths
+
+  const activeDetailIndex = selectedHadith
+    ? activeDetailList.findIndex(
+        (h) => h.book_id === selectedHadith.book_id && h.hadith_number === selectedHadith.hadith_number
+      )
+    : -1
+
+  function stepDetailHadith(delta: -1 | 1): void {
+    if (!selectedHadith) return
+    if (activeDetailIndex >= 0) {
+      const target = activeDetailList[activeDetailIndex + delta]
+      if (target) {
+        setSelectedHadith(target)
+        setExpanded(false)
+        window.requestAnimationFrame(() => readerRef.current?.parentElement?.scrollTo?.({ top: 0, behavior: 'smooth' }))
+        return
+      }
+    }
+    const nextNo = selectedHadith.hadith_number + delta
+    if (nextNo >= 1 && typeof window.api.getHadithByNumber === 'function') {
+      window.api.getHadithByNumber(selectedHadith.book_id, nextNo).then((h) => {
+        if (h) {
+          setSelectedHadith(h)
+          setExpanded(false)
+          window.requestAnimationFrame(() => readerRef.current?.parentElement?.scrollTo?.({ top: 0, behavior: 'smooth' }))
+        }
+      })
+    }
+  }
+
+  useEffect(() => {
+    if (!selectedHadith) return
+    function onKeyDown(e: KeyboardEvent): void {
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        stepDetailHadith(-1)
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        stepDetailHadith(1)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  })
+
+  // --- VIEW: Detail Single Hadith ---
+  if (selectedHadith) {
+    const canPrev = activeDetailIndex > 0 || (activeDetailIndex === -1 && selectedHadith.hadith_number > 1)
+    const canNext =
+      (activeDetailIndex >= 0 && activeDetailIndex < activeDetailList.length - 1) ||
+      activeDetailIndex === -1
+    const formattedDetailSection = selectedHadith.section_name
+      ? formatHadithSectionTitle(selectedHadith.section_name)
+      : ''
+
+    return (
+      <div ref={readerRef} className="reader-screen reader-screen--hadith mx-auto max-w-5xl">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2.5">
+          <button
+            type="button"
+            onClick={returnToResults}
+            className="reader-back inline-flex items-center gap-2 rounded-xl border border-stone-300 bg-stone-50 px-4 py-2 text-xs sm:text-sm font-semibold text-rubric-700 hover:bg-stone-200 cursor-pointer"
+          >
+            <span aria-hidden="true">←</span>
+            {view === 'search'
+              ? searchResults
+                ? `Arama sonuçlarına dön (${searchResults.total})`
+                : 'Hadis aramaya dön'
+              : view === 'topics' && activeTopic
+                ? `${activeTopic.title} konusuna dön`
+                : 'Listeye dön'}
+          </button>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {onSummarize ? (
+              <button
+                type="button"
+                onClick={() => onSummarize(buildHadithAiPrompt(selectedHadith))}
+                className="rounded-xl border border-rubric-600/40 bg-rubric-50 px-3 py-2 text-xs font-semibold text-rubric-700 hover:bg-rubric-100 cursor-pointer"
+              >
+                AI ile Şerh &amp; Ders Çıkar
+              </button>
+            ) : null}
+            <div className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-stone-50 p-1 text-xs">
+              <button
+                type="button"
+                disabled={!canPrev}
+                onClick={() => stepDetailHadith(-1)}
+                className="rounded-lg px-2.5 py-1.5 font-semibold text-stone-700 hover:bg-white hover:text-rubric-700 disabled:opacity-35 cursor-pointer"
+                title="Önceki Hadis (←)"
+              >
+                ← Önceki
+              </button>
+              {activeDetailIndex >= 0 ? (
+                <span className="px-2 text-[11px] font-medium text-stone-500 tabular-nums">
+                  {activeDetailIndex + 1} / {activeDetailList.length}
+                </span>
+              ) : null}
+              <button
+                type="button"
+                disabled={!canNext}
+                onClick={() => stepDetailHadith(1)}
+                className="rounded-lg px-2.5 py-1.5 font-semibold text-stone-700 hover:bg-white hover:text-rubric-700 disabled:opacity-35 cursor-pointer"
+                title="Sonraki Hadis (→)"
+              >
+                Sonraki →
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <header className="reader-heading mb-5">
+          <p className="reader-heading__eyebrow text-xs font-semibold tracking-widest text-rubric-700">HADİS ÇALIŞMA MASASI</p>
+          <h1 className="mt-1 font-serif text-2xl font-semibold text-stone-900">
+            {selectedBook?.title ?? selectedHadith.book_title ?? selectedHadith.book_id}
+          </h1>
+          <p className="mt-1.5 text-sm text-stone-600">
+            Hadis No. {selectedHadith.hadith_number}
+            {formattedDetailSection ? ` · ${formattedDetailSection}` : ''}
+          </p>
+        </header>
+
+        <section aria-label="Seçilen hadis" className="reader-paper reader-paper--hadith rounded-2xl border border-stone-200 bg-stone-50 p-5 sm:p-9">
+          {renderHadithCard(selectedHadith)}
+        </section>
+
+        <div className="mt-5 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            disabled={!canPrev}
+            onClick={() => stepDetailHadith(-1)}
+            className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-xs font-semibold text-stone-700 hover:border-rubric-600/50 hover:text-rubric-700 disabled:opacity-35 cursor-pointer"
+          >
+            ← Önceki Hadis
+          </button>
+          <button
+            type="button"
+            disabled={!canNext}
+            onClick={() => stepDetailHadith(1)}
+            className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-xs font-semibold text-stone-700 hover:border-rubric-600/50 hover:text-rubric-700 disabled:opacity-35 cursor-pointer"
+          >
+            Sonraki Hadis →
+          </button>
+        </div>
+        {shareCardData && <ShareCardModal data={shareCardData} onClose={() => setShareCardData(null)} />}
+      </div>
+    )
+  }
 
   // Filter Nawawi Forty hadiths
   const filteredNawawi = nawawiList.filter((n) => {
@@ -1467,71 +1852,100 @@ export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): Reac
     return m.status === memorizeFilter
   })
 
+  const topicCategories = ['Tümü', ...Array.from(new Set(HADITH_STUDY_TOPICS.map((t) => t.category)))]
+  const filteredTopics = HADITH_STUDY_TOPICS.filter((t) => {
+    if (topicCategoryFilter !== 'Tümü' && t.category !== topicCategoryFilter) return false
+    if (!topicSearchQuery.trim()) return true
+    const q = topicSearchQuery.toLocaleLowerCase('tr')
+    return (
+      t.title.toLocaleLowerCase('tr').includes(q) ||
+      t.summary.toLocaleLowerCase('tr').includes(q) ||
+      t.category.toLocaleLowerCase('tr').includes(q) ||
+      t.searchKeywords.some((kw) => kw.toLocaleLowerCase('tr').includes(q))
+    )
+  })
+
   const totalHadithCount = books.reduce((sum, item) => sum + (item.total_hadiths ?? 0), 0)
+  const activeSectionObj = sections.find((s) => s.section_number === sectionNumber)
+  const activeSectionTitle = activeSectionObj
+    ? formatHadithSectionTitle(activeSectionObj.name, activeSectionObj.name_tr)
+    : 'Bölümdeki hadisler'
+  const currentBookMeta = bookId ? HADITH_BOOK_META[bookId] : undefined
 
   return (
-    <div ref={readerRef} className="mx-auto max-w-7xl">
-      <header className="mb-6 border-b border-stone-300 pb-5">
-        <p className="text-xs font-semibold tracking-widest text-rubric-700">HADİS KÜTÜPHANESİ</p>
-        <h1 className="mt-1 text-2xl font-semibold text-stone-900">Kütüb-i Sitte, Riyâzü's-Sâlihîn ve Kırk Hadis</h1>
-        <p className="mt-2 text-sm text-stone-600">
-          {totalHadithCount > 0 ? `${totalHadithCount.toLocaleString('tr-TR')} hadis` : 'Kütüb-i Sitte hadis mecmuası'}, İmam Nevevî'nin 42 Hadisi, Riyâzü's-Sâlihîn ve kelime kelime hadis tahlili.
-        </p>
+    <div ref={readerRef} className="mx-auto max-w-[1440px]">
+      <header className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-stone-200 pb-4">
+        <div>
+          <p className="text-xs font-semibold tracking-widest text-rubric-700">HADİS KÜTÜPHANESİ</p>
+          <h1 className="mt-1 font-serif text-2xl font-semibold text-stone-900">
+            Kütüb-i Sitte, Konulara Göre Çalışma ve Kırk Hadis
+          </h1>
+          <p className="mt-1 text-sm text-stone-500">
+            {totalHadithCount > 0 ? `${totalHadithCount.toLocaleString('tr-TR')} hadis` : 'Kütüb-i Sitte hadis mecmuası'} · 10 ana çatı altında gruplu Türkçe bablar, 22 çalışma konusu ve akıcı okuma.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setView(view === 'flashcard' ? 'browse' : 'flashcard')
+            setSelectedHadith(null)
+          }}
+          className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+            view === 'flashcard'
+              ? 'border-rubric-700 bg-rubric-700 text-white'
+              : 'border-stone-200 bg-stone-50 text-stone-700 hover:border-rubric-600/40 hover:text-rubric-700'
+          }`}
+        >
+          {view === 'flashcard' ? '← Hadis Okumaya Dön' : 'Ezber & Tekrar Defterim'}
+        </button>
       </header>
 
-      {/* Main Mode Tabs - Symmetrical 2-col grid on mobile, sleek pill row on desktop */}
-      <div className="mb-6 grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5 rounded-2xl border border-stone-200/90 dark:border-stone-800 bg-stone-100/80 dark:bg-stone-900/70 p-1.5 shadow-2xs backdrop-blur-xs" role="tablist" aria-label="Hadis gezinme">
+      {/* Main Mode Tabs — Clean 5-tab layout */}
+      <div
+        className="mb-6 grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5 rounded-2xl border border-stone-200/90 bg-stone-100/80 p-1.5 shadow-2xs backdrop-blur-xs"
+        role="tablist"
+        aria-label="Hadis gezinme"
+      >
         <button
           type="button"
           role="tab"
           aria-selected={view === 'browse'}
           onClick={() => { setView('browse'); setSelectedHadith(null) }}
-          className={`flex min-h-[42px] items-center justify-center text-center leading-tight rounded-xl px-3 py-1.5 text-xs sm:min-h-0 sm:text-sm font-semibold transition ${
-            view === 'browse' ? 'bg-rubric-700 text-white shadow-xs' : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 hover:bg-white/70 dark:hover:bg-stone-800'
+          className={`flex min-h-[40px] items-center justify-center text-center leading-tight rounded-xl px-3.5 py-1.5 text-xs sm:min-h-0 sm:text-sm font-semibold transition cursor-pointer ${
+            view === 'browse' ? 'bg-rubric-700 text-white shadow-xs' : 'text-stone-600 hover:text-stone-900 hover:bg-white/70'
           }`}
         >
-          Kitapta Gezin
+          Kitap &amp; Bablar
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'topics'}
+          onClick={() => { setView('topics'); setSelectedHadith(null) }}
+          className={`flex min-h-[40px] items-center justify-center text-center leading-tight rounded-xl px-3.5 py-1.5 text-xs sm:min-h-0 sm:text-sm font-semibold transition cursor-pointer ${
+            view === 'topics' ? 'bg-rubric-700 text-white shadow-xs' : 'text-stone-600 hover:text-stone-900 hover:bg-white/70'
+          }`}
+        >
+          Konulara Göre Çalış
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={view === 'nawawi'}
           onClick={() => { setView('nawawi'); setSelectedHadith(null) }}
-          className={`flex min-h-[42px] items-center justify-center text-center leading-tight rounded-xl px-3 py-1.5 text-xs sm:min-h-0 sm:text-sm font-semibold transition ${
-            view === 'nawawi' ? 'bg-rubric-700 text-white shadow-xs' : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 hover:bg-white/70 dark:hover:bg-stone-800'
+          className={`flex min-h-[40px] items-center justify-center text-center leading-tight rounded-xl px-3.5 py-1.5 text-xs sm:min-h-0 sm:text-sm font-semibold transition cursor-pointer ${
+            view === 'nawawi' ? 'bg-rubric-700 text-white shadow-xs' : 'text-stone-600 hover:text-stone-900 hover:bg-white/70'
           }`}
         >
-          İmam Nevevî'nin Kırk Hadis'i
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === 'riyad'}
-          onClick={() => { setView('riyad'); setSelectedHadith(null) }}
-          className={`flex min-h-[42px] items-center justify-center text-center leading-tight rounded-xl px-3 py-1.5 text-xs sm:min-h-0 sm:text-sm font-semibold transition ${
-            view === 'riyad' ? 'bg-rubric-700 text-white shadow-xs' : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 hover:bg-white/70 dark:hover:bg-stone-800'
-          }`}
-        >
-          Riyâzü's-Sâlihîn
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === 'flashcard'}
-          onClick={() => { setView('flashcard'); setSelectedHadith(null) }}
-          className={`flex min-h-[42px] items-center justify-center text-center leading-tight rounded-xl px-3 py-1.5 text-xs sm:min-h-0 sm:text-sm font-semibold transition ${
-            view === 'flashcard' ? 'bg-rubric-700 text-white shadow-xs' : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 hover:bg-white/70 dark:hover:bg-stone-800'
-          }`}
-        >
-          Günün Hadisi & Ezber
+          İmam Nevevî&apos;nin Kırk Hadis&apos;i
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={view === 'cross_matrix'}
           onClick={() => { setView('cross_matrix'); setSelectedHadith(null) }}
-          className={`flex min-h-[42px] items-center justify-center text-center leading-tight rounded-xl px-3 py-1.5 text-xs sm:min-h-0 sm:text-sm font-semibold transition ${
-            view === 'cross_matrix' ? 'bg-rubric-700 text-white shadow-xs' : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 hover:bg-white/70 dark:hover:bg-stone-800'
+          className={`flex min-h-[40px] items-center justify-center text-center leading-tight rounded-xl px-3.5 py-1.5 text-xs sm:min-h-0 sm:text-sm font-semibold transition cursor-pointer ${
+            view === 'cross_matrix' ? 'bg-rubric-700 text-white shadow-xs' : 'text-stone-600 hover:text-stone-900 hover:bg-white/70'
           }`}
         >
           Âyet ↔ Hadis Çapraz Matrisi
@@ -1541,8 +1955,8 @@ export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): Reac
           role="tab"
           aria-selected={view === 'search'}
           onClick={() => { setView('search'); setSelectedHadith(null) }}
-          className={`flex min-h-[42px] items-center justify-center text-center leading-tight rounded-xl px-3 py-1.5 text-xs sm:min-h-0 sm:text-sm font-semibold transition ${
-            view === 'search' ? 'bg-rubric-700 text-white shadow-xs' : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 hover:bg-white/70 dark:hover:bg-stone-800'
+          className={`flex min-h-[40px] items-center justify-center text-center leading-tight rounded-xl px-3.5 py-1.5 text-xs sm:min-h-0 sm:text-sm font-semibold transition cursor-pointer ${
+            view === 'search' ? 'bg-rubric-700 text-white shadow-xs' : 'text-stone-600 hover:text-stone-900 hover:bg-white/70'
           }`}
         >
           Hadis Ara
@@ -1569,19 +1983,178 @@ export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): Reac
         </div>
       )}
 
-      {/* --- TAB 1: SEARCH --- */}
+      {/* --- TAB: KONULARA GÖRE ÇALIŞ --- */}
+      {view === 'topics' && (
+        <div role="tabpanel" className="mb-8">
+          {!activeTopic ? (
+            <div className="space-y-5">
+              <div className="rounded-2xl border border-stone-200 bg-stone-50/90 p-4 sm:p-5 space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-serif text-lg font-semibold text-stone-900">
+                      Konulara Göre Hadis Çalışması
+                    </h2>
+                    <p className="mt-0.5 text-xs text-stone-500">
+                      Kitap ve bablar arasında kaybolmadan doğrudan bir konu seç; Kütüb-i Sitte’deki en sahih rivayetleri akıcı biçimde oku.
+                    </p>
+                  </div>
+                  <input
+                    type="search"
+                    value={topicSearchQuery}
+                    onChange={(e) => setTopicSearchQuery(e.target.value)}
+                    placeholder="Konu ara (namaz, sabır, ahlak, ticaret…)"
+                    className="w-full sm:w-72 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs text-stone-900 outline-none focus:border-rubric-600"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {topicCategories.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setTopicCategoryFilter(cat)}
+                      className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                        topicCategoryFilter === cat
+                          ? 'bg-rubric-700 text-white'
+                          : 'border border-stone-200 bg-white text-stone-600 hover:text-stone-900'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {filteredTopics.map((topic) => (
+                  <button
+                    key={topic.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTopic(topic)
+                      setTopicBookFilter('')
+                      setTopicPage(0)
+                    }}
+                    className="home-card group flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-4 sm:p-5 text-left transition hover:border-rubric-600/50 cursor-pointer"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="rounded-full border border-rubric-600/30 bg-rubric-50 px-2.5 py-0.5 text-[10px] font-bold text-rubric-700">
+                          {topic.category}
+                        </span>
+                        <span className="text-xs text-stone-400 group-hover:text-rubric-700 transition">→</span>
+                      </div>
+                      <h3 className="mt-2.5 font-serif text-base font-semibold text-stone-900 group-hover:text-rubric-700 transition">
+                        {topic.title}
+                      </h3>
+                      <p className="mt-1.5 text-xs leading-relaxed text-stone-500">
+                        {topic.summary}
+                      </p>
+                    </div>
+                    <p className="mt-3 pt-2.5 border-t border-stone-200/70 text-[11px] font-semibold text-rubric-700">
+                      Konu hadislerini çalış →
+                    </p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTopic(null)
+                    setTopicCoreHadiths([])
+                    setTopicExtraPage(null)
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-xs font-semibold text-rubric-700 hover:bg-stone-100 cursor-pointer"
+                >
+                  ← Tüm Konulara Dön
+                </button>
+                <span className="rounded-full border border-rubric-600/30 bg-rubric-50 px-3 py-1 text-xs font-semibold text-rubric-700">
+                  {activeTopic.category}
+                </span>
+              </div>
+
+              {renderReadingToolbar(
+                activeTopic.title,
+                activeTopic.summary,
+                topicLoading
+                  ? 'Yükleniyor…'
+                  : `${topicCombinedHadiths.length} hadis listelendi`,
+                <select
+                  aria-label="Konu kitap filtresi"
+                  value={topicBookFilter}
+                  onChange={(e) => {
+                    setTopicBookFilter(e.target.value)
+                    setTopicPage(0)
+                  }}
+                  className="rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-700"
+                >
+                  <option value="">Tüm Kütüb-i Sitte</option>
+                  {turkishReadyBooks.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {topicLoading ? (
+                <div className="rounded-2xl border border-stone-200 bg-stone-50 p-8 text-center text-sm text-stone-500">
+                  Konuya ait sahîh hadisler derleniyor…
+                </div>
+              ) : topicCombinedHadiths.length === 0 ? (
+                <div className="rounded-2xl border border-stone-200 bg-stone-50 p-8 text-center text-sm text-stone-500">
+                  Bu filtrede eşleşen hadis bulunamadı. Kitap veya dil filtresini gevşetebilirsin.
+                </div>
+              ) : (
+                <ul className="space-y-4">
+                  {topicCombinedHadiths.map((h) => renderResult(h, topicCoreKeySet.has(hadithKey(h))))}
+                </ul>
+              )}
+
+              {renderPageControls(topicExtraPage, setTopicPage)}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* --- TAB: SEARCH --- */}
       {view === 'search' && (
-        <div role="tabpanel" className="mb-6 rounded-sm border border-stone-300 bg-stone-50 p-4 sm:p-5">
-          <label htmlFor="hadith-search" className="block text-xs font-semibold uppercase tracking-wide text-stone-600">Hadis metninde ara</label>
+        <div role="tabpanel" className="mb-6 rounded-2xl border border-stone-200 bg-stone-50/90 p-4 sm:p-5">
+          <label htmlFor="hadith-search" className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
+            Hadis metninde ara
+          </label>
           <div className="mt-2 flex gap-2">
-            <input id="hadith-search" type="search" autoFocus value={searchQuery} onChange={(e) => { setSearchPage(0); setSearchQuery(e.target.value) }}
-              placeholder="Bir kelime veya ifade yaz…" className="min-w-0 flex-1 rounded-sm border border-stone-300 bg-white px-4 py-3 text-base outline-none focus:border-rubric-600" />
-            {searchQuery ? <button type="button" onClick={() => { setSearchPage(0); setSearchQuery('') }} className="rounded-sm border border-stone-300 px-3 text-sm text-stone-600 hover:bg-stone-200">Temizle</button> : null}
+            <input
+              id="hadith-search"
+              type="search"
+              autoFocus
+              value={searchQuery}
+              onChange={(e) => { setSearchPage(0); setSearchQuery(e.target.value) }}
+              placeholder="Bir kelime veya ifade yaz (ör. niyet, merhamet, sabır, abdest…)"
+              className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm sm:text-base outline-none focus:border-rubric-600"
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                onClick={() => { setSearchPage(0); setSearchQuery('') }}
+                className="rounded-xl border border-stone-300 bg-white px-3.5 text-xs font-semibold text-stone-600 hover:bg-stone-100 cursor-pointer"
+              >
+                Temizle
+              </button>
+            ) : null}
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-4">
-            <label className="block text-xs font-semibold text-stone-600">Arama kapsamı
-              <select aria-label="Arama kapsamı" value={searchBookId} onChange={(e) => { setSearchPage(0); setSearchBookId(e.target.value) }}
-                className="mt-1 block w-full max-w-md rounded-sm border border-stone-300 bg-white px-3 py-2 text-sm font-normal">
+            <label className="block text-xs font-semibold text-stone-600">
+              Arama kapsamı
+              <select
+                aria-label="Arama kapsamı"
+                value={searchBookId}
+                onChange={(e) => { setSearchPage(0); setSearchBookId(e.target.value) }}
+                className="mt-1 block w-full max-w-md rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs sm:text-sm font-normal"
+              >
                 <option value="">Tüm hadis kitapları</option>
                 {books.map((book) => <option key={book.id} value={book.id}>{book.title}</option>)}
               </select>
@@ -1599,69 +2172,249 @@ export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): Reac
         </div>
       )}
 
-      {/* --- TAB 2: BROWSE --- */}
+      {/* --- TAB: KİTAP & BABLAR (2-Column Studio with 10 Umbrellas + Fluid Stream) --- */}
       {view === 'browse' && (
-        <div role="tabpanel" className="mb-6 rounded-sm border border-stone-300 bg-stone-50 p-4 sm:p-5">
-          <div className="grid gap-4 lg:grid-cols-2">
-            <label className="block min-w-0 text-xs font-semibold text-stone-600">Hadis kitabı
-              <select aria-label="Hadis kitabı seç" value={bookId ?? ''} onChange={(e) => { setBookId(e.target.value); setBrowsePage(0); setSectionQuery(''); setSelectedHadith(null) }}
-                className="mt-1 h-10 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-normal">
-                {books.map((book) => <option key={book.id} value={book.id}>{book.title}</option>)}
-              </select>
-              {currentBook?.author ? <span className="mt-1 block font-normal text-stone-500">{currentBook.author}</span> : null}
-            </label>
-            <div className="flex items-end gap-2">
-              <label className="min-w-0 flex-1 text-xs font-semibold text-stone-600">Hadis numarasıyla git
-                <input type="number" min="1" placeholder="Hadis no" value={jumpNumber} onChange={(e) => setJumpNumber(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') handleJump() }}
-                  className="mt-1 block h-10 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-normal" />
-              </label>
-              <button type="button" onClick={handleJump} className="h-10 rounded-lg border border-stone-300 px-4 text-sm font-medium text-rubric-700 hover:bg-stone-200">Git</button>
+        <div role="tabpanel" className="mb-8 flex flex-col lg:flex-row lg:items-start gap-6">
+          {/* Left Sticky Sidebar: Book Selector + Jump + 10-Umbrella Accordion Tree */}
+          <aside
+            aria-label="Kitap ve bab fihristi"
+            className="w-full lg:w-[330px] shrink-0 lg:sticky lg:top-4 space-y-3"
+          >
+            <div className="rounded-2xl border border-stone-200 bg-stone-50/90 p-4 space-y-3.5">
+              {/* Book selector grouped by Turkish readiness */}
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-500">
+                  Hadis Kitabı
+                  <select
+                    aria-label="Hadis kitabı seç"
+                    value={bookId ?? ''}
+                    onChange={(e) => {
+                      setBookId(e.target.value)
+                      setBrowsePage(0)
+                      setSectionQuery('')
+                      setSelectedHadith(null)
+                    }}
+                    className="mt-1.5 h-10 w-full rounded-xl border border-stone-300 bg-white px-3 text-sm font-medium text-stone-900"
+                  >
+                    {turkishReadyBooks.length > 0 && arabicOnlyBooks.length > 0 ? (
+                      <>
+                        <optgroup label="Türkçe Hazır (Kütüb-i Sitte & Muvattâ)">
+                          {turkishReadyBooks.map((book) => (
+                            <option key={book.id} value={book.id}>
+                              {book.title}
+                            </option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="Arapça Külliyat (Yapay Zekâ Çevirili)">
+                          {arabicOnlyBooks.map((book) => (
+                            <option key={book.id} value={book.id}>
+                              {book.title} (Arapça)
+                            </option>
+                          ))}
+                        </optgroup>
+                      </>
+                    ) : (
+                      books.map((book) => (
+                        <option key={book.id} value={book.id}>
+                          {book.title}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </label>
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+                  {currentBook?.author ? <span className="text-stone-500 truncate">{currentBook.author}</span> : <span />}
+                  {currentBookMeta ? (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        currentBookMeta.hasTurkish
+                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                          : 'bg-amber-50 text-amber-900 border border-amber-200'
+                      }`}
+                    >
+                      {currentBookMeta.turkishCoverageLabel}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+
+              {/* Jump by Hadith Number */}
+              <div className="flex items-end gap-2">
+                <label className="min-w-0 flex-1 text-[11px] font-bold uppercase tracking-wider text-stone-500">
+                  Hadis no ile git
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="Hadis no"
+                    value={jumpNumber}
+                    onChange={(e) => setJumpNumber(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') handleJump() }}
+                    className="mt-1 block h-9 w-full rounded-xl border border-stone-300 bg-white px-3 text-xs font-normal text-stone-900"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={handleJump}
+                  className="h-9 rounded-xl border border-stone-300 bg-white px-3.5 text-xs font-semibold text-rubric-700 hover:bg-stone-100 cursor-pointer"
+                >
+                  Git
+                </button>
+              </div>
+              {jumpError ? <p role="status" className="text-xs text-red-700">{jumpError}</p> : null}
+
+              {/* Bab search + mobile toggle */}
+              <div className="border-t border-stone-200/80 pt-3">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
+                    Konu Çatıları &amp; Bablar ({sections.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setMobileTreeOpen((v) => !v)}
+                    className="lg:hidden rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rubric-700 cursor-pointer"
+                  >
+                    {mobileTreeOpen ? 'Listeyi Gizle' : 'Babları Seç ▾'}
+                  </button>
+                </div>
+                <input
+                  type="search"
+                  aria-label="Bölüm bul"
+                  value={sectionQuery}
+                  onChange={(e) => filterSections(e.target.value)}
+                  placeholder="Bab ara (namaz, iman, ahlak, ticaret…)"
+                  className="block h-9 w-full rounded-xl border border-stone-300 bg-white px-3 text-xs text-stone-900 outline-none focus:border-rubric-600"
+                />
+              </div>
+
+              {/* 10 Classical Umbrella Accordion Tree */}
+              <div
+                className={`${mobileTreeOpen || sectionQuery.trim() ? 'block' : 'hidden'} lg:block max-h-[58vh] overflow-y-auto pr-1 space-y-1.5`}
+              >
+                {groupedSections.length === 0 ? (
+                  <p className="py-3 text-xs text-stone-500">
+                    {sections.length === 0 ? 'Bu kitapta bölüm bulunamadı.' : 'Eşleşen bab bulunamadı.'}
+                  </p>
+                ) : (
+                  groupedSections.map(({ group, sections: groupSecs }) => {
+                    const isSearching = sectionQuery.trim().length > 0
+                    const hasActive = groupSecs.some((s) => s.section_number === sectionNumber)
+                    const isOpen = isSearching || Boolean(openGroups[group.id]) || hasActive
+                    return (
+                      <div key={group.id} className="rounded-xl border border-stone-200/90 bg-white overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => toggleGroup(group.id)}
+                          aria-expanded={isOpen}
+                          className={`flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition cursor-pointer ${
+                            hasActive ? 'bg-rubric-50/70 text-rubric-800' : 'hover:bg-stone-50 text-stone-800'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <span className="block truncate text-xs font-bold">{group.title}</span>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-500">
+                              {groupSecs.length}
+                            </span>
+                            <span className="text-[10px] text-stone-400" aria-hidden="true">
+                              {isOpen ? '▾' : '▸'}
+                            </span>
+                          </div>
+                        </button>
+                        {isOpen ? (
+                          <ul className="border-t border-stone-100 divide-y divide-stone-100/80 py-1">
+                            {groupSecs.map((sec) => {
+                              const isCurrent = sec.section_number === sectionNumber
+                              const trTitle = formatHadithSectionTitle(sec.name, sec.name_tr)
+                              return (
+                                <li key={sec.section_number}>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSectionNumber(sec.section_number)
+                                      setBrowsePage(0)
+                                      setSelectedHadith(null)
+                                      setMobileTreeOpen(false)
+                                    }}
+                                    aria-current={isCurrent ? 'true' : undefined}
+                                    className={`flex w-full items-start gap-2 px-3 py-2 text-left text-xs transition cursor-pointer ${
+                                      isCurrent
+                                        ? 'bg-rubric-700 text-white font-semibold'
+                                        : 'text-stone-700 hover:bg-stone-50 hover:text-rubric-700'
+                                    }`}
+                                  >
+                                    <span className={`shrink-0 font-mono text-[10px] mt-0.5 ${isCurrent ? 'text-white/80' : 'text-stone-400'}`}>
+                                      {sec.section_number}.
+                                    </span>
+                                    <span className="leading-snug">{trTitle}</span>
+                                  </button>
+                                </li>
+                              )
+                            })}
+                          </ul>
+                        ) : null}
+                      </div>
+                    )
+                  })
+                )}
+              </div>
             </div>
-            <label className="block min-w-0 text-xs font-semibold text-stone-600">Bölüm bul
-              <input type="search" value={sectionQuery} onChange={(e) => filterSections(e.target.value)} placeholder="Bölüm adı veya numarası…"
-                className="mt-1 block h-10 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-normal" />
-            </label>
-            <label className="block min-w-0 text-xs font-semibold text-stone-600">Bölüm seç
-              <select aria-label="Bölüm seç" value={sectionNumber ?? ''} onChange={(e) => { setSectionNumber(Number(e.target.value)); setBrowsePage(0); setSelectedHadith(null) }}
-                className="mt-1 h-10 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-normal">
-                {visibleSections.map((section) => (
-                  <option key={section.section_number} value={section.section_number}>
-                    {section.section_number}. {formatHadithSectionTitle(section.name, section.name_tr) || 'Giriş / Genel'}
-                  </option>
-                ))}
-              </select>
-              {sectionQuery && visibleSections.length === 0 ? <span className="mt-1 block font-normal text-stone-500">Eşleşen bölüm yok.</span> : null}
-            </label>
-          </div>
-          {/* Offline Turkish & Sahih/Hasan filter toggles */}
-          <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-stone-200 pt-3">
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-stone-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={onlyTurkish}
-                onChange={(e) => setOnlyTurkish(e.target.checked)}
-                className="rounded text-rubric-700"
-              />
-              Yalnızca Türkçe tercümesi hazır olan hadisleri listele (Çevrimdışı hazır meal)
-            </label>
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-stone-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={onlySahihHasan}
-                onChange={(e) => setOnlySahihHasan(e.target.checked)}
-                className="rounded text-emerald-700"
-              />
-              Sadece Sahîh &amp; Hasen
-            </label>
-          </div>
+          </aside>
+
+          {/* Right Wide Reading Area */}
+          <section aria-label="Bölümdeki hadisler" className="min-w-0 flex-1">
+            {renderReadingToolbar(
+              activeSectionTitle,
+              currentBook ? `${currentBook.title}${sectionNumber !== null ? ` · Bab ${sectionNumber}` : ''}` : null,
+              hadiths ? `${hadiths.total.toLocaleString('tr-TR')} hadis` : undefined
+            )}
+
+            {displayedHadiths.length === 0 ? (
+              <div className="rounded-2xl border border-stone-200 bg-stone-50 p-8 text-center text-sm text-stone-500">
+                {sections.length === 0
+                  ? 'Bu kitapta bölüm bulunamadı.'
+                  : onlyTurkish
+                    ? 'Bu babda hazır Türkçe tercümeli hadis yok. “Yalnızca Türkçe” filtresini kaldırarak Arapça metni ve yapay zekâ çevirisini görebilirsin.'
+                    : 'Bu bölümde gösterilecek hadis bulunamadı.'}
+              </div>
+            ) : (
+              <ul className="space-y-4">
+                {displayedHadiths.map((h) => renderResult(h))}
+              </ul>
+            )}
+
+            {renderPageControls(hadiths, setBrowsePage)}
+          </section>
         </div>
       )}
 
-      {/* --- TAB 4: NAWAWI FORTY (İmam Nevevî'nin Kırk Hadis'i) --- */}
+      {/* --- TAB 4: NAWAWI FORTY & RIYADUS-SALIHIN (İmam Nevevî Seçkileri) --- */}
       {view === 'nawawi' && (
-        <div role="tabpanel" className="mb-6">
-          {!selectedNawawi ? (
+        <div role="tabpanel" className="mb-6 space-y-4">
+          <div className="inline-flex rounded-xl border border-stone-200 bg-stone-50 p-1 text-xs">
+            <button
+              type="button"
+              onClick={() => { setNawawiSubTab('forty'); setSelectedNawawi(null) }}
+              aria-pressed={nawawiSubTab === 'forty'}
+              className={`rounded-lg px-3.5 py-1.5 font-semibold transition cursor-pointer ${
+                nawawiSubTab === 'forty' ? 'bg-rubric-700 text-white' : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              Kırk Hadis (el-Erba‘în · 42 Hadis)
+            </button>
+            <button
+              type="button"
+              onClick={() => { setNawawiSubTab('riyad'); setSelectedNawawi(null) }}
+              aria-pressed={nawawiSubTab === 'riyad'}
+              className={`rounded-lg px-3.5 py-1.5 font-semibold transition cursor-pointer ${
+                nawawiSubTab === 'riyad' ? 'bg-rubric-700 text-white' : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              Riyâzü&apos;s-Sâlihîn Seçkisi
+            </button>
+          </div>
+
+          {nawawiSubTab === 'forty' ? (!selectedNawawi ? (
             <div>
               <div className="mb-4 rounded bg-stone-100 p-4 border border-stone-200">
                 <h2 className="text-base font-bold text-stone-900">İmam Nevevî'nin Kırk Hadis'i (el-Erba'în en-Neveviyye)</h2>
@@ -1770,13 +2523,11 @@ export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): Reac
                 ) : null}
               </div>
             </div>
-          )}
-        </div>
-      )}
+          )) : null}
 
-      {/* --- TAB: RIYADUS-SALIHIN (İmam Nevevî Seçkisi) --- */}
-      {view === 'riyad' && (
-        <div role="tabpanel" className="mb-6 space-y-4">
+          {/* --- SUB-TAB: RIYADUS-SALIHIN (İmam Nevevî Seçkisi) --- */}
+          {nawawiSubTab === 'riyad' && (
+            <div className="space-y-4">
           <div className="rounded-sm border border-emerald-300 bg-emerald-50/40 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-200 pb-3">
               <div>
@@ -1877,6 +2628,8 @@ export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): Reac
                 ))}
             </div>
           </div>
+          </div>
+          )}
         </div>
       )}
 
@@ -2060,34 +2813,28 @@ export function HadithReader({ goTo, onGoToAyah }: HadithReaderProps = {}): Reac
         </div>
       )}
 
-      {jumpError ? <p role="status" className="mb-4 text-sm text-red-700">{jumpError}</p> : null}
       {searchError && view === 'search' ? <p role="status" className="mb-4 text-sm text-red-700">Arama yapılamadı: {searchError}</p> : null}
 
-      {/* Results for Browse & Search */}
-      {(view === 'search' || view === 'browse') && (
+      {/* Results for Search */}
+      {view === 'search' && (
         <div className="max-w-5xl">
-          <section aria-label={view === 'search' ? 'Arama sonuçları' : 'Bölümdeki hadisler'}>
-            {view === 'search' ? (
-              <>
-                <h2 className="mb-3 text-sm font-semibold text-stone-800">{searching ? 'Aranıyor…' : searchResults ? `${searchResults.total} sonuç` : 'Tüm kitaplarda arama'}</h2>
-                {searchResults === null && !searching ? <p className="rounded-sm border border-stone-300 bg-white p-4 text-sm leading-6 text-stone-600">Arama kutusuna Arapça veya Türkçe bir kelime yaz. Bir kitaba göre daraltmak istersen arama kapsamını seç.</p> : null}
-                {searchResults?.total === 0 ? <p className="text-sm text-stone-600">Eşleşen hadis bulunamadı. Başka bir kelime deneyebilir veya arama kapsamını genişletebilirsin.</p> : null}
-                <ul className="grid gap-3 md:grid-cols-2">{displayedSearchItems?.map(renderResult)}</ul>
-                {renderPageControls(searchResults, setSearchPage)}
-              </>
-            ) : (
-              <>
-                <h2 className="mb-3 text-sm font-semibold text-stone-800">
-                  {(() => {
-                    const sec = sections.find((section) => section.section_number === sectionNumber)
-                    return sec ? formatHadithSectionTitle(sec.name, sec.name_tr) : 'Bölümdeki hadisler'
-                  })()}
-                </h2>
-                <ul className="grid gap-3 md:grid-cols-2">{displayedHadiths?.map(renderResult)}</ul>
-                {renderPageControls(hadiths, setBrowsePage)}
-                {sections.length === 0 ? <p className="text-sm text-stone-600">Bu kitapta bölüm bulunamadı.</p> : null}
-              </>
+          <section aria-label="Arama sonuçları">
+            {renderReadingToolbar(
+              searching ? 'Aranıyor…' : searchResults ? `Arama Sonuçları (${searchResults.total.toLocaleString('tr-TR')})` : 'Tüm Kitaplarda Arama',
+              searchQuery ? `“${searchQuery}” için eşleşen hadisler` : 'Arama kutusuna Arapça veya Türkçe bir kelime yaz.'
             )}
+            {searchResults === null && !searching ? (
+              <p className="rounded-2xl border border-stone-200 bg-stone-50 p-5 text-sm leading-6 text-stone-600">
+                Arama kutusuna Arapça veya Türkçe bir kelime yaz. Bir kitaba göre daraltmak istersen arama kapsamını seç.
+              </p>
+            ) : null}
+            {searchResults?.total === 0 ? (
+              <p className="rounded-2xl border border-stone-200 bg-stone-50 p-5 text-sm text-stone-600">
+                Eşleşen hadis bulunamadı. Başka bir kelime deneyebilir veya arama kapsamını genişletebilirsin.
+              </p>
+            ) : null}
+            <ul className="space-y-4">{displayedSearchItems.map((h) => renderResult(h))}</ul>
+            {renderPageControls(searchResults, setSearchPage)}
           </section>
         </div>
       )}

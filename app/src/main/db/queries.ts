@@ -732,7 +732,11 @@ export function getDailyHadith(dbs: Databases, dateSeed?: string): Hadith | null
   const seed = dateSeed ?? new Date().toISOString().slice(0, 10)
   let hash = 0
   for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) & 0xfffffff
-  const coreNumbers = [1, 8, 13, 16, 50, 6018, 6029, 6116, 6407, 6502]
+  const coreNumbers = [
+    1, 8, 9, 10, 11, 13, 15, 16, 50, 69, 71, 75, 120, 1417, 1957,
+    2989, 5027, 5971, 5985, 6011, 6012, 6018, 6029, 6035, 6064,
+    6116, 6405, 6407, 6464, 6474, 6496, 6502, 7316, 7405, 7507
+  ]
   const targetNum = coreNumbers[Math.abs(hash) % coreNumbers.length]
   return getHadithByNumber(dbs, 'bukhari', targetNum)
 }

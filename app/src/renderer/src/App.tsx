@@ -89,6 +89,7 @@ export default function App(): React.JSX.Element {
   const [hadithGoTo, setHadithGoTo] = useState<HadithGoTo | null>(null)
   const [tafsirGoTo, setTafsirGoTo] = useState<TafsirGoTo | null>(null)
   const [bookGoTo, setBookGoTo] = useState<BookGoTo | null>(null)
+  const [mecelleArticleNo, setMecelleArticleNo] = useState<number | null>(null)
   const [rootQuery, setRootQuery] = useState<string | null>(null)
   const [aiPrompt, setAiPrompt] = useState<string | null>(null)
   const [preferCloudForAi, setPreferCloudForAi] = useState(true)
@@ -811,6 +812,10 @@ export default function App(): React.JSX.Element {
                   onOpenBook={openBook}
                   onOpenAyah={goToAyah}
                   onOpenHadith={goToHadith}
+                  onOpenMecelle={(articleNo) => {
+                    setMecelleArticleNo(articleNo)
+                    setActiveId('mecelle')
+                  }}
                   onSearch={searchFromHome}
                 />
               </section>
@@ -826,7 +831,7 @@ export default function App(): React.JSX.Element {
               </section>
             ) : activeId === 'hadis' ? (
               <section key="hadis" {...bindSectionScroll('hadis')} className="w-full overflow-auto px-5 py-6 sm:px-8">
-                <HadithReader goTo={hadithGoTo} onGoToAyah={goToAyah} />
+                <HadithReader goTo={hadithGoTo} onGoToAyah={goToAyah} onSummarize={summarizeWithAi} />
               </section>
             ) : activeId === 'sahabe' ? (
               <section key="sahabe" {...bindSectionScroll('sahabe')} className="w-full overflow-auto px-5 py-6 sm:px-8">
@@ -869,7 +874,7 @@ export default function App(): React.JSX.Element {
               </section>
             ) : activeId === 'mecelle' ? (
               <section key="mecelle" {...bindSectionScroll('mecelle')} className="w-full overflow-auto px-5 py-6 sm:px-8">
-                <MecelleBooklet onSummarize={summarizeWithAi} />
+                <MecelleBooklet initialArticleNo={mecelleArticleNo} onSummarize={summarizeWithAi} />
               </section>
             ) : activeId === 'lugat' ? (
               <section key="lugat" {...bindSectionScroll('lugat')} className="w-full overflow-auto px-5 py-6 sm:px-8">

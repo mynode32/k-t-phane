@@ -19,6 +19,27 @@ export const LAST_SEEN_VERSION_KEY = 'kutuphanem:last-seen-version'
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '0.2.2',
+    date: '8 Aralık 2026',
+    headline: 'Yeni Hadis Çalışma Masası & 366 Günlük Hikmet Havuzu',
+    highlights: [
+      {
+        tag: 'Yeni',
+        title: 'Hadis: 10 Ana Çatı, %100 Türkçe Bablar & Konulara Göre Çalış',
+        desc: 'Kütüb-i Sitte ve Muvattâ’daki tüm bab başlıkları (401 bölüm) eksiksiz Türkçeleştirilip 10 klasik ana çatı altında toplandı. 22 çalışma konusu, kitap gibi akıcı okuma, “Sadece Türkçe” ve “Senedi Gizle” modları ile Önceki/Sonraki hadis geçişi eklendi.',
+        actionSection: 'hadis',
+        actionLabel: 'Yeni Hadis Bölümünü Aç →'
+      },
+      {
+        tag: 'Yeni',
+        title: 'Her Gün Farklı Âyet, Sahîh Hadis ve Mecelle Kâidesi',
+        desc: 'Ana sayfadaki “Günün Hikmeti” kartı artık 4 sabit örnek yerine 366 günlük doğrulanmış Âyet, 366 sahîh Hadis ve 100 Mecelle Kâidesi havuzundan her gün gece yarısı otomatik yenileniyor; ilgili Mecelle maddesine tek tıkla gidilebiliyor.',
+        actionSection: 'home',
+        actionLabel: 'Bugün Ekranına Bak →'
+      }
+    ]
+  },
+  {
     version: '0.2.1',
     date: '7 Aralık 2026',
     headline: 'Yeni Ashâb-ı Kirâm (Sahabe) Bölümü & Güncelleme Özeti',

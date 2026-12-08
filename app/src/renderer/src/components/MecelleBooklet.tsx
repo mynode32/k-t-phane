@@ -13,6 +13,7 @@ import { recordStudyActivity } from '../utils/studyStats'
 
 interface MecelleBookletProps {
   onSummarize?: (prompt: string) => void
+  initialArticleNo?: number | null
 }
 
 type MecelleProgressMap = Record<number, 'memorized' | 'review'>
@@ -54,15 +55,27 @@ function buildMecelleAiPrompt(a: MecelleArticle): string {
   )
 }
 
-export function MecelleBooklet({ onSummarize }: MecelleBookletProps): React.JSX.Element {
+export function MecelleBooklet({ onSummarize, initialArticleNo }: MecelleBookletProps): React.JSX.Element {
   const [mode, setMode] = useState<'booklet' | 'flashcard' | 'grid'>('booklet')
-  const [selectedNo, setSelectedNo] = useState<number>(2) // Start at Madde 2 (first küllî kâide) or user choice
+  const [selectedNo, setSelectedNo] = useState<number>(() =>
+    initialArticleNo && initialArticleNo >= 1 && initialArticleNo <= MECELLE_100_ARTICLES.length
+      ? initialArticleNo
+      : 2
+  )
   const [categoryFilter, setCategoryFilter] = useState<'all' | MecelleCategoryId>('all')
   const [search, setSearch] = useState('')
   const [progress, setProgress] = useState<MecelleProgressMap>(() => loadMecelleProgress())
   const [revealed, setRevealed] = useState(false)
   const [onlyUnmemorized, setOnlyUnmemorized] = useState(false)
   const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    if (initialArticleNo && initialArticleNo >= 1 && initialArticleNo <= MECELLE_100_ARTICLES.length) {
+      setSelectedNo(initialArticleNo)
+      setMode('booklet')
+      setCategoryFilter('all')
+    }
+  }, [initialArticleNo])
 
   // Hydrate persisted progress from user.db if available
   useEffect(() => {

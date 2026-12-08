@@ -1,14 +1,22 @@
-import { useEffect, useState } from 'react'
-import type { RecentlyRead } from '../../../main/db/queries'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Ayah, Hadith, RecentlyRead } from '../../../main/db/queries'
 import { NavIcon } from './Sidebar'
 import { StudyStatsDashboard } from './StudyStatsDashboard'
 import { ShareCardModal, type ShareCardData } from './ShareCardModal'
+import {
+  DAILY_WISDOM_FALLBACK,
+  getDailyAyahRef,
+  getDailyHadithRef,
+  getDailyMecelleArticle,
+  getLocalDayNumber
+} from '../data/dailyWisdom'
 
 interface HomeProps {
   onSelect: (id: string) => void
   onOpenBook: (bookId: string, sectionId?: number) => void
   onOpenAyah: (surah: number, ayah: number) => void
   onOpenHadith: (bookId: string, hadithNumber: number) => void
+  onOpenMecelle?: (articleNo: number) => void
   onSearch: (query: string) => void
   onReplayLaunchAnimation?: () => void
 }
@@ -24,100 +32,21 @@ const QUICK_SHELVES = [
   { label: 'Çalışma Masası', id: 'favoriler', icon: 'bookmark' }
 ]
 
-const DAILY_WISDOM_POOL = [
-  {
-    ayah: {
-      ref: 'Tâhâ · 20:114',
-      surah: 20,
-      ayahNo: 114,
-      ar: 'وَقُل رَّبِّ زِدْنِي عِلْمًا',
-      tr: 'De ki: Rabbim! İlmimi artır.'
-    },
-    hadith: {
-      ref: 'Sahîh-i Buhârî · No. 71',
-      bookId: 'bukhari',
-      hadithNo: 71,
-      ar: 'مَنْ سَلَكَ طَرِيقًا يَلْتَمِسُ فِيهِ عِلْمًا سَهَّلَ اللَّهُ لَهُ بِهِ طَرِيقًا إِلَى الْجَنَّةِ',
-      tr: 'Kim ilim tahsil etmek için bir yola girerse, Allah ona cennete giden yolu kolaylaştırır.'
-    },
-    kaide: {
-      ref: 'Mecelle · Madde 20',
-      sectionId: 1,
-      ar: 'الضَّرَرُ يُزَالُ',
-      tr: 'Zarar izâle olunur (giderilir).',
-      note: 'İslâm hukukunun temel kaidelerindendir; zarar vermek yasak, doğan zarar ise giderilir.'
-    }
-  },
-  {
-    ayah: {
-      ref: 'Zümer · 39:9',
-      surah: 39,
-      ayahNo: 9,
-      ar: 'قُلْ هَلْ يَسْتَوِي الَّذِينَ يَعْلَمُونَ وَالَّذِينَ لَا يَعْلَمُونَ ۗ إِنَّمَا يَتَذَكَّرُ أُولُو الْأَلْبَابِ',
-      tr: 'De ki: Hiç bilenlerle bilmeyenler bir olur mu? Doğrusu ancak akıl ve basiret sahipleri öğüt alır.'
-    },
-    hadith: {
-      ref: 'Sahîh-i Buhârî · No. 1',
-      bookId: 'bukhari',
-      hadithNo: 1,
-      ar: 'إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى',
-      tr: 'Ameller ancak niyetlere göredir ve herkese ancak niyet ettiği şey vardır.'
-    },
-    kaide: {
-      ref: 'Mecelle · Madde 2',
-      sectionId: 1,
-      ar: 'الأُمُورُ بِمَقَاصِدِهَا',
-      tr: 'Bir işten maksat ne ise hüküm ona göredir.',
-      note: 'İbadet ve muamelâtta fiillerin hükmü mükellefin niyet ve maksadına göre şekillenir.'
-    }
-  },
-  {
-    ayah: {
-      ref: 'Bakara · 2:286',
-      surah: 2,
-      ayahNo: 286,
-      ar: 'لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا',
-      tr: 'Allah hiçbir kimseye gücünün yettiğinden başkasını yüklemez.'
-    },
-    hadith: {
-      ref: 'Sahîh-i Buhârî · No. 69',
-      bookId: 'bukhari',
-      hadithNo: 69,
-      ar: 'يَسِّرُوا وَلَا تُعَسِّرُوا، وَبَشِّرُوا وَلَا تُنَفِّرُوا',
-      tr: 'Kolaylaştırınız, zorlaştırmayınız; müjdeleyiniz, nefret ettirmeyiniz.'
-    },
-    kaide: {
-      ref: 'Mecelle · Madde 17',
-      sectionId: 1,
-      ar: 'المَشَقَّةُ تَجْلِبُ التَّيْسِيرَ',
-      tr: 'Meşakkat teysîri celbeder (Zorluk kolaylığı getirir).',
-      note: 'Sefer, hastalık ve zaruret gibi darlık hâllerinde şerî kolaylıklar devreye girer.'
-    }
-  },
-  {
-    ayah: {
-      ref: 'Asr · 103:1–3',
-      surah: 103,
-      ayahNo: 1,
-      ar: 'وَالْعَصْرِ ۝ إِنَّ الْإِنسَانَ لَفِي خُسْرٍ ۝ إِلَّا الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ وَتَوَاصَوْا بِالْحَقِّ وَتَوَاصَوْا بِالصَّبْرِ',
-      tr: 'Asra yemin olsun ki insan muhakkak ziyandadır; ancak iman edenler, salih amel işleyenler, birbirlerine hakkı ve sabrı tavsiye edenler müstesna.'
-    },
-    hadith: {
-      ref: 'Sahîh-i Müslim · No. 55',
-      bookId: 'muslim',
-      hadithNo: 55,
-      ar: 'الدِّينُ النَّصِيحَةُ',
-      tr: 'Din samimiyettir.'
-    },
-    kaide: {
-      ref: 'Mecelle · Madde 4',
-      sectionId: 1,
-      ar: 'اليَقِينُ لَا يَزُولُ بِالشَّكِّ',
-      tr: 'Şek ile yakîn zâil olmaz (Kesin bilgi şüpheyle ortadan kalkmaz).',
-      note: 'Abdestli olduğunu kesin bilen kimse sonradan şüpheye düşse abdestli sayılır.'
-    }
-  }
-]
+interface ResolvedDailyAyah {
+  ref: string
+  surah: number
+  ayahNo: number
+  ar: string
+  tr: string
+}
+
+interface ResolvedDailyHadith {
+  ref: string
+  bookId: string
+  hadithNo: number
+  ar: string
+  tr: string
+}
 
 function formatRecentPosition(item: RecentlyRead): string {
   if (item.book_id === 'quran') {
@@ -133,15 +62,22 @@ function formatRecentPosition(item: RecentlyRead): string {
   return 'Son okunan yer'
 }
 
-export function Home({ onSelect, onOpenBook, onOpenAyah, onOpenHadith, onSearch }: HomeProps): React.JSX.Element {
+export function Home({ onSelect, onOpenBook, onOpenAyah, onOpenHadith, onOpenMecelle, onSearch }: HomeProps): React.JSX.Element {
   const [recent, setRecent] = useState<RecentlyRead[]>([])
   const [query, setQuery] = useState('')
   const [wisdomTab, setWisdomTab] = useState<'ayah' | 'hadith' | 'kaide'>('ayah')
-  const [wisdomIndex, setWisdomIndex] = useState<number>(() => {
-    const dayOfYear = Math.floor(Date.now() / 86_400_000)
-    return dayOfYear % DAILY_WISDOM_POOL.length
-  })
+  const [dayNumber] = useState<number>(() => getLocalDayNumber())
+  const [wisdomOffset, setWisdomOffset] = useState<number>(0)
+  const [dailyAyah, setDailyAyah] = useState<ResolvedDailyAyah | null>(null)
+  const [dailyHadith, setDailyHadith] = useState<ResolvedDailyHadith | null>(null)
   const [shareCard, setShareCard] = useState<ShareCardData | null>(null)
+
+  const surahCacheRef = useRef<Map<number, Ayah[]>>(new Map())
+  const hadithCacheRef = useRef<Map<string, Hadith | null>>(new Map())
+
+  const ayahRef = useMemo(() => getDailyAyahRef(dayNumber, wisdomOffset), [dayNumber, wisdomOffset])
+  const hadithRef = useMemo(() => getDailyHadithRef(dayNumber, wisdomOffset), [dayNumber, wisdomOffset])
+  const currentKaide = useMemo(() => getDailyMecelleArticle(dayNumber, wisdomOffset), [dayNumber, wisdomOffset])
 
   useEffect(() => {
     let alive = true
@@ -159,6 +95,76 @@ export function Home({ onSelect, onOpenBook, onOpenAyah, onOpenHadith, onSearch 
     }
   }, [])
 
+  // Load live daily Ayah from quran.db (366 unique daily verses)
+  useEffect(() => {
+    let alive = true
+    const applyFromList = (list: Ayah[]): boolean => {
+      const match = list.find((a) => a.ayah === ayahRef.ayah)
+      if (!match || !match.text_uthmani?.trim()) return false
+      const tr = (match.translation_tr ?? '').trim()
+      if (!tr) return false
+      setDailyAyah({
+        ref: ayahRef.ref,
+        surah: ayahRef.surah,
+        ayahNo: ayahRef.ayah,
+        ar: match.text_uthmani.trim(),
+        tr
+      })
+      return true
+    }
+
+    const cached = surahCacheRef.current.get(ayahRef.surah)
+    if (cached && applyFromList(cached)) return
+
+    if (typeof window.api?.getAyahs !== 'function') return
+    Promise.resolve(window.api.getAyahs(ayahRef.surah))
+      .then((list) => {
+        if (!alive || !Array.isArray(list)) return
+        surahCacheRef.current.set(ayahRef.surah, list)
+        applyFromList(list)
+      })
+      .catch(() => undefined)
+
+    return () => {
+      alive = false
+    }
+  }, [ayahRef])
+
+  // Load live daily Sahîh Hadith from hadis.db (366 unique daily hadiths)
+  useEffect(() => {
+    let alive = true
+    const key = `${hadithRef.bookId}:${hadithRef.hadithNumber}`
+    const applyHadith = (h: Hadith | null): boolean => {
+      if (!h || !h.text_ar?.trim() || !h.text_tr?.trim()) return false
+      setDailyHadith({
+        ref: `${h.book_title || hadithRef.bookLabel} · No. ${h.hadith_number}`,
+        bookId: h.book_id,
+        hadithNo: h.hadith_number,
+        ar: h.text_ar.trim(),
+        tr: h.text_tr.trim()
+      })
+      return true
+    }
+
+    if (hadithCacheRef.current.has(key)) {
+      applyHadith(hadithCacheRef.current.get(key) ?? null)
+      return
+    }
+
+    if (typeof window.api?.getHadithByNumber !== 'function') return
+    Promise.resolve(window.api.getHadithByNumber(hadithRef.bookId, hadithRef.hadithNumber))
+      .then((h) => {
+        if (!alive) return
+        hadithCacheRef.current.set(key, h ?? null)
+        applyHadith(h ?? null)
+      })
+      .catch(() => undefined)
+
+    return () => {
+      alive = false
+    }
+  }, [hadithRef])
+
   function openRecent(item: RecentlyRead): void {
     if (item.book_id === 'quran') {
       try {
@@ -174,7 +180,11 @@ export function Home({ onSelect, onOpenBook, onOpenAyah, onOpenHadith, onSearch 
     }
   }
 
-  const currentWisdom = DAILY_WISDOM_POOL[wisdomIndex % DAILY_WISDOM_POOL.length]
+  const activeAyah = dailyAyah ?? DAILY_WISDOM_FALLBACK.ayah
+  const activeHadith = dailyHadith ?? DAILY_WISDOM_FALLBACK.hadith
+  const kaideRef = `Mecelle · Madde ${currentKaide.no}`
+  const ayahArSize = activeAyah.ar.length > 150 ? 'text-2xl sm:text-3xl leading-[2.05]' : 'text-3xl sm:text-4xl leading-[2.15]'
+  const hadithArSize = activeHadith.ar.length > 180 ? 'text-xl sm:text-2xl leading-[2.0]' : 'text-2xl sm:text-3xl leading-[2.15]'
 
   return (
     <div className="mx-auto max-w-7xl px-5 pt-6 pb-16 sm:px-8 space-y-6">
@@ -235,31 +245,31 @@ export function Home({ onSelect, onOpenBook, onOpenAyah, onOpenHadith, onSearch 
                 </div>
                 <span className="obsidian-pill">
                   {wisdomTab === 'ayah'
-                    ? currentWisdom.ayah.ref
+                    ? activeAyah.ref
                     : wisdomTab === 'hadith'
-                      ? currentWisdom.hadith.ref
-                      : currentWisdom.kaide.ref}
+                      ? activeHadith.ref
+                      : kaideRef}
                 </span>
               </div>
 
               {wisdomTab === 'ayah' && (
                 <div className="mt-7">
-                  <p dir="rtl" lang="ar" className="font-arabic text-3xl sm:text-4xl leading-[2.15] text-right text-stone-900">
-                    {currentWisdom.ayah.ar}
+                  <p dir="rtl" lang="ar" className={`font-arabic ${ayahArSize} text-right text-stone-900`}>
+                    {activeAyah.ar}
                   </p>
-                  <p className="mt-4 text-sm sm:text-base leading-relaxed text-stone-600 max-w-xl">
-                    “{currentWisdom.ayah.tr}”
+                  <p className="mt-4 text-sm sm:text-base leading-relaxed text-stone-600 max-w-2xl">
+                    “{activeAyah.tr}”
                   </p>
                 </div>
               )}
 
               {wisdomTab === 'hadith' && (
                 <div className="mt-7">
-                  <p dir="rtl" lang="ar" className="font-arabic text-2xl sm:text-3xl leading-[2.15] text-right text-stone-900">
-                    {currentWisdom.hadith.ar}
+                  <p dir="rtl" lang="ar" className={`font-arabic ${hadithArSize} text-right text-stone-900`}>
+                    {activeHadith.ar}
                   </p>
-                  <p className="mt-4 text-sm sm:text-base leading-relaxed text-stone-600 max-w-xl">
-                    “{currentWisdom.hadith.tr}”
+                  <p className="mt-4 text-sm sm:text-base leading-relaxed text-stone-600 max-w-2xl">
+                    “{activeHadith.tr}”
                   </p>
                 </div>
               )}
@@ -267,13 +277,13 @@ export function Home({ onSelect, onOpenBook, onOpenAyah, onOpenHadith, onSearch 
               {wisdomTab === 'kaide' && (
                 <div className="mt-7">
                   <p dir="rtl" lang="ar" className="font-arabic text-3xl sm:text-4xl leading-[2.15] text-right text-stone-900">
-                    {currentWisdom.kaide.ar}
+                    {currentKaide.arabic}
                   </p>
-                  <p className="mt-4 text-sm sm:text-base font-medium leading-relaxed text-stone-800 max-w-xl">
-                    “{currentWisdom.kaide.tr}”
+                  <p className="mt-4 text-sm sm:text-base font-medium leading-relaxed text-stone-800 max-w-2xl">
+                    “{currentKaide.turkish}”
                   </p>
-                  <p className="mt-1.5 text-xs leading-relaxed text-stone-500 max-w-xl">
-                    {currentWisdom.kaide.note}
+                  <p className="mt-1.5 text-xs leading-relaxed text-stone-500 max-w-2xl">
+                    {currentKaide.commentary}
                   </p>
                 </div>
               )}
@@ -283,11 +293,20 @@ export function Home({ onSelect, onOpenBook, onOpenAyah, onOpenHadith, onSearch 
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => setWisdomIndex((i) => (i + 1) % DAILY_WISDOM_POOL.length)}
+                  onClick={() => setWisdomOffset((o) => o + 1)}
                   className="text-xs font-medium text-stone-500 hover:text-stone-900 transition cursor-pointer"
                 >
                   Başka hikmet göster →
                 </button>
+                {wisdomOffset > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setWisdomOffset(0)}
+                    className="text-xs font-medium text-rubric-700 hover:underline transition cursor-pointer"
+                  >
+                    Bugüne dön
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -295,28 +314,28 @@ export function Home({ onSelect, onOpenBook, onOpenAyah, onOpenHadith, onSearch 
                       setShareCard({
                         kind: 'ayah',
                         badge: "Kur'an-ı Kerim",
-                        reference: currentWisdom.ayah.ref,
-                        arabic: currentWisdom.ayah.ar,
-                        turkish: currentWisdom.ayah.tr,
-                        filenameSlug: `ayet-${currentWisdom.ayah.surah}-${currentWisdom.ayah.ayahNo}`
+                        reference: activeAyah.ref,
+                        arabic: activeAyah.ar,
+                        turkish: activeAyah.tr,
+                        filenameSlug: `ayet-${activeAyah.surah}-${activeAyah.ayahNo}`
                       })
                     } else if (wisdomTab === 'hadith') {
                       setShareCard({
                         kind: 'hadith',
                         badge: 'Hadîs-i Şerîf',
-                        reference: currentWisdom.hadith.ref,
-                        arabic: currentWisdom.hadith.ar,
-                        turkish: currentWisdom.hadith.tr,
-                        filenameSlug: `hadis-${currentWisdom.hadith.bookId}-${currentWisdom.hadith.hadithNo}`
+                        reference: activeHadith.ref,
+                        arabic: activeHadith.ar,
+                        turkish: activeHadith.tr,
+                        filenameSlug: `hadis-${activeHadith.bookId}-${activeHadith.hadithNo}`
                       })
                     } else {
                       setShareCard({
                         kind: 'hadith',
                         badge: 'Fıkıh Kâidesi',
-                        reference: currentWisdom.kaide.ref,
-                        arabic: currentWisdom.kaide.ar,
-                        turkish: currentWisdom.kaide.tr,
-                        filenameSlug: `mecelle-kaide`
+                        reference: kaideRef,
+                        arabic: currentKaide.arabic,
+                        turkish: currentKaide.turkish,
+                        filenameSlug: `mecelle-madde-${currentKaide.no}`
                       })
                     }
                   }}
@@ -329,7 +348,7 @@ export function Home({ onSelect, onOpenBook, onOpenAyah, onOpenHadith, onSearch 
               {wisdomTab === 'ayah' ? (
                 <button
                   type="button"
-                  onClick={() => onOpenAyah(currentWisdom.ayah.surah, currentWisdom.ayah.ayahNo)}
+                  onClick={() => onOpenAyah(activeAyah.surah, activeAyah.ayahNo)}
                   className="island-cta"
                 >
                   <span>Âyeti ve Tefsiri Oku</span>
@@ -338,7 +357,7 @@ export function Home({ onSelect, onOpenBook, onOpenAyah, onOpenHadith, onSearch 
               ) : wisdomTab === 'hadith' ? (
                 <button
                   type="button"
-                  onClick={() => onOpenHadith(currentWisdom.hadith.bookId, currentWisdom.hadith.hadithNo)}
+                  onClick={() => onOpenHadith(activeHadith.bookId, activeHadith.hadithNo)}
                   className="island-cta"
                 >
                   <span>Hadise Git</span>
@@ -347,10 +366,13 @@ export function Home({ onSelect, onOpenBook, onOpenAyah, onOpenHadith, onSearch 
               ) : (
                 <button
                   type="button"
-                  onClick={() => onSelect('mecelle')}
+                  onClick={() => {
+                    if (onOpenMecelle) onOpenMecelle(currentKaide.no)
+                    else onSelect('mecelle')
+                  }}
                   className="island-cta"
                 >
-                  <span>Mecelle 100 Kâideye Git</span>
+                  <span>Madde {currentKaide.no} · Şerhini Oku</span>
                   <span className="island-cta__orb" aria-hidden="true">↗</span>
                 </button>
               )}
