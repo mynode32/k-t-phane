@@ -282,6 +282,14 @@ export function AiAssistant({
   const [error, setError] = useState<string | null>(null)
   const [unavailable, setUnavailable] = useState(false)
   const [cloudSettings, setCloudSettings] = useState<CloudSettings>(EMPTY_CLOUD_SETTINGS)
+  const [evrenTermsPrompt, setEvrenTermsPrompt] = useState<{
+    version: number
+    text: string
+    loading: boolean
+    accepting: boolean
+    error: string | null
+    retryPrompt: string
+  } | null>(null)
   const [cloudSettingsOpen, setCloudSettingsOpen] = useState(false)
   const [cloudSettingsSaved, setCloudSettingsSaved] = useState(false)
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null)
@@ -801,11 +809,54 @@ export function AiAssistant({
     } catch (e) {
       if (!stopRequestedRef.current) {
         const errorText = e instanceof Error ? e.message : String(e)
+        const isTermsRequired = /EVREN_TERMS_REQUIRED|kullan[ıi]m\s*[şs]art|\/v1\/terms/i.test(errorText)
+
+        if (isTermsRequired && effectiveUsingCloud) {
+          const verMatch = errorText.match(/"version"\s*:\s*(\d+)|v(\d+)/i)
+          const ver = Number(verMatch?.[1] ?? verMatch?.[2] ?? 1) || 1
+          const base = effectiveCloud.baseUrl || DEFAULT_EVREN_BASE_URL
+          const key = effectiveCloud.apiKey
+          setEvrenTermsPrompt({
+            version: ver,
+            text: '',
+            loading: true,
+            accepting: false,
+            error: null,
+            retryPrompt: text
+          })
+          if (typeof window.api?.getEvrenTermsText === 'function') {
+            window.api
+              .getEvrenTermsText(base, key)
+              .then((res) => {
+                setEvrenTermsPrompt((cur) =>
+                  cur ? { ...cur, version: res.version || ver, text: res.text, loading: false } : null
+                )
+              })
+              .catch((err) => {
+                setEvrenTermsPrompt((cur) =>
+                  cur
+                    ? {
+                        ...cur,
+                        loading: false,
+                        text: `Evren API kullanım şartları (v${ver}) onaylanması gerekiyor. (${err instanceof Error ? err.message : String(err)})`
+                      }
+                    : null
+                )
+              })
+          } else {
+            setEvrenTermsPrompt((cur) =>
+              cur ? { ...cur, loading: false, text: `Evren API kullanım şartları (v${ver}) onaylanması gerekiyor.` } : null
+            )
+          }
+        }
+
         const friendlyFallback = directMealMarkdown
           ? `${directMealMarkdown}\n\n> *Not: Yapay zekâ modeli yanıt verirken bir sorun oluştu (${errorText}). Sûrenin kütüphanedeki tam Türkçe meali yukarıda sunulmuştur.*`
-          : effectiveUsingCloud
-            ? `> **Evren API yanıt veremedi:** ${errorText}\n\nLütfen Ayarlar → Yapay Zekâ bölümünden Evren API anahtarınızı (evren_llm_...) kontrol edip **Kaydet**'e basın.`
-            : `> **Cevap verilemedi:** Yapay zekâ servisine bağlanılamadı veya model yanıt vermede takıldı.\n\n*Ayrıntı: ${errorText}*\n\nLütfen yerel modelin (Ollama) çalıştığından emin olunuz veya kütüphanedeki kaynaklardan doğrudan araştırma yapınız.`
+          : isTermsRequired
+            ? `> **Evren API kullanım şartları onayı gerekiyor:** Aşağıdaki kutudan kullanım şartlarını okuyup **“Okudum, Kullanım Şartlarını Onayla”** butonuna tıkladığınızda sorunuz otomatik olarak tekrar gönderilecektir.`
+            : effectiveUsingCloud
+              ? `> **Evren API yanıt veremedi:** ${errorText}\n\nLütfen Ayarlar → Yapay Zekâ bölümünden Evren API anahtarınızı (evren_llm_...) kontrol edip **Kaydet**'e basın.`
+              : `> **Cevap verilemedi:** Yapay zekâ servisine bağlanılamadı veya model yanıt vermede takıldı.\n\n*Ayrıntı: ${errorText}*\n\nLütfen yerel modelin (Ollama) çalıştığından emin olunuz veya kütüphanedeki kaynaklardan doğrudan araştırma yapınız.`
 
         if (placeholderAdded) {
           setMessages((prev) => {
@@ -1103,6 +1154,64 @@ export function AiAssistant({
           >
             ↓ Son mesaja in
           </button>
+        </div>
+      )}
+
+      {/* Evren API Terms Acceptance Card (shown when Evren returns HTTP 403 terms required) */}
+      {evrenTermsPrompt && (
+        <div className="my-2 rounded-xl border border-amber-300 bg-amber-50/90 dark:border-amber-700/70 dark:bg-stone-900 p-3.5 space-y-2.5 shrink-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-amber-950 dark:text-amber-300">
+              Evren API Kullanım Şartları (v{evrenTermsPrompt.version})
+            </span>
+            <button
+              type="button"
+              onClick={() => setEvrenTermsPrompt(null)}
+              className="text-xs text-stone-500 hover:text-stone-900 dark:hover:text-stone-100 cursor-pointer"
+            >
+              Kapat
+            </button>
+          </div>
+          <div className="max-h-36 overflow-y-auto whitespace-pre-wrap rounded-lg border border-amber-200 dark:border-stone-700 bg-white dark:bg-stone-950 p-2.5 text-xs leading-relaxed text-stone-800 dark:text-stone-200">
+            {evrenTermsPrompt.loading ? 'Kullanım şartları Evren API’den getiriliyor…' : evrenTermsPrompt.text}
+          </div>
+          {evrenTermsPrompt.error ? (
+            <p className="text-xs text-red-700 dark:text-red-400">{evrenTermsPrompt.error}</p>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={evrenTermsPrompt.loading || evrenTermsPrompt.accepting}
+              onClick={async () => {
+                if (typeof window.api?.acceptEvrenTerms !== 'function') return
+                setEvrenTermsPrompt((cur) => (cur ? { ...cur, accepting: true, error: null } : null))
+                try {
+                  const base = cloudSettings.baseUrl || DEFAULT_EVREN_BASE_URL
+                  await window.api.acceptEvrenTerms(base, cloudSettings.apiKey, evrenTermsPrompt.version)
+                  const retryText = evrenTermsPrompt.retryPrompt
+                  setEvrenTermsPrompt(null)
+                  if (retryText.trim()) {
+                    void sendPromptText(retryText)
+                  }
+                } catch (err) {
+                  setEvrenTermsPrompt((cur) =>
+                    cur
+                      ? {
+                          ...cur,
+                          accepting: false,
+                          error: err instanceof Error ? err.message : String(err)
+                        }
+                      : null
+                  )
+                }
+              }}
+              className="rounded-lg bg-rubric-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rubric-800 disabled:opacity-50 cursor-pointer"
+            >
+              {evrenTermsPrompt.accepting
+                ? 'Onaylanıyor…'
+                : `Okudum, Kullanım Şartlarını Onayla (v${evrenTermsPrompt.version}) ve Tekrar Gönder`}
+            </button>
+          </div>
         </div>
       )}
 

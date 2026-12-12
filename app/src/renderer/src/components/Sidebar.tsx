@@ -94,6 +94,12 @@ export function NavIcon({ icon }: { icon: string }): React.JSX.Element {
         <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
         <path d="M16 3.13a4 4 0 0 1 0 7.75" />
       </>
+    ),
+    crescent: (
+      <>
+        <path d="M19.5 14.5A8.2 8.2 0 0 1 9.5 4.5a8.5 8.5 0 1 0 10 10Z" />
+        <path d="M16.8 6.2 17.5 8l1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z" />
+      </>
     )
   }
   return (

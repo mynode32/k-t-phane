@@ -1,13 +1,20 @@
 package com.kutuphanem.app;
 
 import android.app.Activity;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.provider.OpenableColumns;
+import android.util.Base64;
 
 import androidx.activity.result.ActivityResult;
 
@@ -850,6 +857,78 @@ public class KutuphanemDbPlugin extends Plugin {
             }
         }
         f.delete();
+    }
+
+    @PluginMethod
+    public void saveImageToGallery(PluginCall call) {
+        final String filenameRaw = call.getString("filename", "kutuphanem-kart.png");
+        final String base64Input = call.getString("base64Data", "");
+        if (base64Input == null || base64Input.trim().isEmpty()) {
+            call.reject("Görsel verisi boş.");
+            return;
+        }
+        final String safeName = (filenameRaw == null || filenameRaw.trim().isEmpty() ? "kutuphanem-kart.png" : filenameRaw.trim())
+            .replaceAll("[^a-zA-Z0-9._-]", "_");
+
+        executor.execute(() -> {
+            try {
+                String cleanB64 = base64Input.trim();
+                int commaIdx = cleanB64.indexOf(',');
+                if (commaIdx >= 0) {
+                    cleanB64 = cleanB64.substring(commaIdx + 1);
+                }
+                byte[] bytes = Base64.decode(cleanB64, Base64.DEFAULT);
+                if (bytes == null || bytes.length == 0) {
+                    call.reject("PNG verisi çözümlenemedi.");
+                    return;
+                }
+
+                String savedLabel;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentResolver resolver = getContext().getContentResolver();
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Images.Media.DISPLAY_NAME, safeName);
+                    values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                    values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Kutuphanem");
+                    values.put(MediaStore.Images.Media.IS_PENDING, 1);
+
+                    Uri uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                    if (uri == null) {
+                        call.reject("Galeri kaydı oluşturulamadı.");
+                        return;
+                    }
+                    try (OutputStream out = resolver.openOutputStream(uri)) {
+                        if (out == null) {
+                            call.reject("Galeri dosyası açılamadı.");
+                            return;
+                        }
+                        out.write(bytes);
+                        out.flush();
+                    }
+                    values.clear();
+                    values.put(MediaStore.Images.Media.IS_PENDING, 0);
+                    resolver.update(uri, values, null, null);
+                    savedLabel = "Pictures/Kutuphanem/" + safeName;
+                } else {
+                    File dir = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_PICTURES), "Kutuphanem");
+                    if (!dir.exists()) dir.mkdirs();
+                    File dest = new File(dir, safeName);
+                    try (FileOutputStream fos = new FileOutputStream(dest)) {
+                        fos.write(bytes);
+                        fos.flush();
+                    }
+                    MediaScannerConnection.scanFile(getContext(), new String[]{dest.getAbsolutePath()}, new String[]{"image/png"}, null);
+                    savedLabel = dest.getAbsolutePath();
+                }
+
+                JSObject res = new JSObject();
+                res.put("saved", true);
+                res.put("path", savedLabel);
+                call.resolve(res);
+            } catch (Exception e) {
+                call.reject("Görsel kaydedilemedi: " + e.getMessage(), e);
+            }
+        });
     }
 
     @Override

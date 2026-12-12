@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { isAndroidNativeApp, saveNativeShareImage } from '../platform/capacitorSqliteBridge'
 
 export interface ShareCardData {
   kind: 'ayah' | 'hadith'
@@ -317,14 +318,43 @@ export function ShareCardModal({ data, onClose }: ShareCardModalProps): React.JS
         await document.fonts.ready.catch(() => undefined)
       }
       const canvas = renderShareCardCanvas(data, { themeId, formatId, showArabic })
-      const dataUrl = canvas.toDataURL('image/png')
+      const filename = buildFilename()
+
+      // Android Native APK: WebView ignores <a download>, so save directly to Phone Gallery via MediaStore!
+      if (isAndroidNativeApp()) {
+        const dataUrl = canvas.toDataURL('image/png')
+        const saved = await saveNativeShareImage(filename, dataUrl)
+        setStatusMessage(`✓ Galeriye kaydedildi (${saved.path})`)
+        return
+      }
+
+      // Desktop Electron & Web: Blob ObjectURL + DOM-attached anchor (avoids Chromium huge data-URI download failures)
+      const blob =
+        typeof canvas.toBlob === 'function'
+          ? await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+          : null
+
       const a = document.createElement('a')
-      a.href = dataUrl
-      a.download = buildFilename()
+      let objectUrl: string | null = null
+      if (blob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        objectUrl = URL.createObjectURL(blob)
+        a.href = objectUrl
+      } else {
+        a.href = canvas.toDataURL('image/png')
+      }
+      a.download = filename
+      a.rel = 'noopener'
+      a.style.display = 'none'
+      document.body.appendChild(a)
       a.click()
-      setStatusMessage('PNG paylaşım kartı indirildi.')
-    } catch {
-      setStatusMessage('PNG oluşturulurken bir hata oluştu.')
+      document.body.removeChild(a)
+      if (objectUrl) {
+        const urlToRevoke = objectUrl
+        window.setTimeout(() => URL.revokeObjectURL(urlToRevoke), 1500)
+      }
+      setStatusMessage('✓ PNG paylaşım kartı indirildi.')
+    } catch (err) {
+      setStatusMessage(`PNG kaydedilirken hata oluştu: ${err instanceof Error ? err.message : String(err)}`)
     } finally {
       setBusy(false)
     }

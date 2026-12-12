@@ -21,10 +21,11 @@ import { Settings } from './components/Settings'
 import { FeedbackModal } from './components/FeedbackModal'
 import { SahabeReader } from './components/SahabeReader'
 import { WhatsNewModal } from './components/WhatsNewModal'
+import { SelectionToolbar } from './components/SelectionToolbar'
 import { markWhatsNewSeen, shouldShowWhatsNew } from './data/releaseNotes'
 import pkg from '../../../package.json'
 import { useArabicZoom } from './useArabicZoom'
-import { useTheme, type Theme } from './useTheme'
+import { THEME_CATALOG, useTheme } from './useTheme'
 import { detectPlatform } from './platform/libraryClient'
 import {
   applyPendingNativeOtaReload,
@@ -34,12 +35,6 @@ import {
 import { setWifiSyncUrl } from './utils/syncBundle'
 import { getApiBaseUrl } from './platform/webApiBridge'
 import type { ArabicPhraseTranslation } from '../../main/db/queries'
-
-const THEMES: { id: Theme; label: string; swatch: string }[] = [
-  { id: 'dark', label: 'Koyu', swatch: '#090d0b' },
-  { id: 'light', label: 'Açık', swatch: '#f6f4ef' },
-  { id: 'sepia', label: 'Sepya', swatch: '#efe6d5' }
-]
 
 type TopNavId = 'home' | 'quran_group' | 'ilimler_group' | 'favoriler' | 'ayarlar'
 
@@ -469,7 +464,7 @@ export default function App(): React.JSX.Element {
               title="Kütüphanem — Bugün"
             >
               <span className="island-brand__dot" aria-hidden="true">
-                <NavIcon icon="book-open" />
+                <NavIcon icon="crescent" />
               </span>
               <strong>Kütüphanem</strong>
             </button>
@@ -510,10 +505,15 @@ export default function App(): React.JSX.Element {
               </button>
 
               {appearanceOpen && (
-                <div className="obsidian-popover w-68 p-4" role="dialog" aria-label="Görünüm ve yazı boyutu">
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-500">Tema</p>
-                  <div className="mt-2 grid grid-cols-3 gap-1.5">
-                    {THEMES.map((t) => {
+                <div className="obsidian-popover w-80 p-4 max-h-[82vh] overflow-y-auto" role="dialog" aria-label="Görünüm ve yazı boyutu">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold text-stone-900">Tema</p>
+                      <p className="text-[11px] text-stone-500">Okuma görünümünüz için bir tema seçiniz.</p>
+                    </div>
+                  </div>
+                  <div className="mt-2.5 overflow-hidden rounded-2xl border border-stone-200 divide-y divide-black/10">
+                    {THEME_CATALOG.map((t) => {
                       const active = theme === t.id
                       return (
                         <button
@@ -521,18 +521,28 @@ export default function App(): React.JSX.Element {
                           type="button"
                           onClick={() => setTheme(t.id)}
                           aria-pressed={active}
-                          className={`flex flex-col items-center gap-1.5 rounded-xl border px-2 py-2 text-xs font-medium transition cursor-pointer ${
-                            active
-                              ? 'border-rubric-600 bg-rubric-50 text-rubric-700'
-                              : 'border-stone-200 hover:bg-stone-100 text-stone-700'
-                          }`}
+                          style={{
+                            backgroundColor: t.previewBg,
+                            color: t.previewText
+                          }}
+                          className="relative flex w-full flex-col items-center justify-center px-3 py-2.5 text-center transition hover:brightness-95 cursor-pointer"
                         >
-                          <span
-                            className="h-4 w-4 rounded-full border border-stone-300"
-                            style={{ backgroundColor: t.swatch }}
-                            aria-hidden="true"
-                          />
-                          <span>{t.label}</span>
+                          <span className="font-serif text-sm font-semibold leading-tight">{t.label}</span>
+                          <span className="mt-0.5 text-[11px] italic opacity-90">
+                            Bu{' '}
+                            <strong style={{ color: t.accentPrimary, fontWeight: 600 }}>örnek</strong>{' '}
+                            bir{' '}
+                            <strong style={{ color: t.accentSecondary, fontWeight: 600 }}>metindir.</strong>
+                          </span>
+                          {active && (
+                            <span
+                              aria-label="Seçili tema"
+                              style={{ color: t.accentPrimary }}
+                              className="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-bold"
+                            >
+                              ✓
+                            </span>
+                          )}
                         </button>
                       )
                     })}
@@ -1119,6 +1129,7 @@ export default function App(): React.JSX.Element {
         onClose={closeWhatsNew}
         onNavigateSection={selectSection}
       />
+      <SelectionToolbar activeSection={activeId} selectedAyah={selected} />
     </div>
   )
 }

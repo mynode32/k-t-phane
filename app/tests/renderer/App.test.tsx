@@ -41,7 +41,7 @@ describe('App', () => {
     render(<App />)
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'))
     fireEvent.click(screen.getByRole('button', { name: 'Aa' }))
-    expect(await screen.findByRole('button', { name: 'Koyu', pressed: true })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Karanlık Tema/i, pressed: true })).toBeInTheDocument()
   })
 
   it('switches and persists the theme when a theme button is clicked', async () => {
@@ -61,10 +61,16 @@ describe('App', () => {
     render(<App />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Aa' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Sepya' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Saman Kağıdı/i }))
 
     expect(setSetting).toHaveBeenCalledWith('theme', 'sepia')
     expect(document.documentElement.dataset.theme).toBe('sepia')
+    expect(document.documentElement.dataset.palette).toBe('sepia')
+
+    fireEvent.click(screen.getByRole('button', { name: /Gün Batımı/i }))
+    expect(setSetting).toHaveBeenCalledWith('theme', 'sunset')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(document.documentElement.dataset.palette).toBe('sunset')
   })
 
   it('shows the app title', () => {

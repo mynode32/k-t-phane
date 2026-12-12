@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useTheme, type Theme, type DesignStyle } from '../useTheme'
+import { THEME_CATALOG, useTheme, type Theme, type DesignStyle } from '../useTheme'
 import { useArabicZoom } from '../useArabicZoom'
 import { CONTENT_PACKAGES, detectPlatform } from '../platform/libraryClient'
 import {
@@ -47,30 +47,6 @@ const SHORTCUTS: { keys: string; desc: string }[] = [
   { keys: 'Enter / Shift + Enter', desc: 'Asistanda gönder / yeni satır' }
 ]
 
-const THEME_OPTIONS: { id: Theme; label: string; desc: string; swatch: string; ink: string }[] = [
-  {
-    id: 'light',
-    label: 'Açık',
-    desc: 'Ferah sıcak kâğıt zemini, gündüz okumaları için',
-    swatch: '#f6f3ed',
-    ink: '#1a1713'
-  },
-  {
-    id: 'sepia',
-    label: 'Sepya',
-    desc: 'Göz dinlendiren sıcak parşömen tonu',
-    swatch: '#f1e8d6',
-    ink: '#281e12'
-  },
-  {
-    id: 'dark',
-    label: 'Koyu',
-    desc: 'Gece okumaları için düşük parlaklıklı koyu zemin',
-    swatch: '#141917',
-    ink: '#f0ede6'
-  }
-]
-
 interface SettingsProps {
   theme?: Theme
   onThemeChange?: (theme: Theme) => void
@@ -113,6 +89,14 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
   const [cloudApiKey, setCloudApiKey] = useState('')
   const [cloudModel, setCloudModel] = useState('auto')
   const [showApiKey, setShowApiKey] = useState(false)
+  const [aiSavedFlash, setAiSavedFlash] = useState(false)
+  const [aiActionMsg, setAiActionMsg] = useState<{ kind: 'ok' | 'err' | 'info'; text: string } | null>(null)
+  const [evrenTermsBox, setEvrenTermsBox] = useState<{
+    version: number
+    text: string
+    loading: boolean
+    accepting: boolean
+  } | null>(null)
   const [localModels, setLocalModels] = useState<string[]>([])
 
   const [autoBackupDir, setAutoBackupDir] = useState<string | null>(null)
@@ -317,8 +301,101 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
       setCloudBaseUrl('https://evren-llmapi.ssyz.org.tr/v1/chat/completions')
       setCloudModel('auto')
       setMessage('Evren API anahtarı kaydedildi.')
+      setAiActionMsg({
+        kind: 'ok',
+        text: cleanKey ? '✓ Evren API anahtarı kaydedildi.' : '✓ Evren API anahtarı temizlendi.'
+      })
+      setAiSavedFlash(true)
+      setTimeout(() => setAiSavedFlash(false), 2600)
+    } catch (err) {
+      setAiActionMsg({
+        kind: 'err',
+        text: `Kaydetme hatası: ${err instanceof Error ? err.message : String(err)}`
+      })
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function openEvrenTermsPrompt(versionHint = 1): Promise<void> {
+    const cleanKey = cloudApiKey.trim()
+    const base = cloudBaseUrl.trim() || 'https://evren-llmapi.ssyz.org.tr/v1/chat/completions'
+    setEvrenTermsBox({ version: versionHint, text: '', loading: true, accepting: false })
+    try {
+      if (typeof window.api?.getEvrenTermsText === 'function') {
+        const res = await window.api.getEvrenTermsText(base, cleanKey)
+        setEvrenTermsBox({ version: res.version || versionHint, text: res.text, loading: false, accepting: false })
+      } else {
+        setEvrenTermsBox({
+          version: versionHint,
+          text: 'Evren API kullanım şartları (v' + versionHint + ') onaylanması gerekiyor.',
+          loading: false,
+          accepting: false
+        })
+      }
+    } catch (err) {
+      setEvrenTermsBox({
+        version: versionHint,
+        text: `Şart metni yüklenemedi: ${err instanceof Error ? err.message : String(err)}`,
+        loading: false,
+        accepting: false
+      })
+    }
+  }
+
+  async function runEvrenTest(): Promise<void> {
+    setBusy(true)
+    setAiActionMsg({ kind: 'info', text: 'Evren API test ediliyor…' })
+    setMessage('Evren API test ediliyor…')
+    try {
+      await saveAiSettings()
+      const reply = await window.api.aiChatStream(
+        cloudModel.trim() || 'auto',
+        [{ role: 'user', content: 'Sadece "Bağlantı başarılı" yaz.' }],
+        'cloud',
+        {
+          baseUrl: cloudBaseUrl.trim() || 'https://evren-llmapi.ssyz.org.tr/v1/chat/completions',
+          apiKey: cloudApiKey.trim()
+        }
+      )
+      const okText = `✓ Evren API Çalışıyor — Yanıt: "${(reply || 'Tamam').trim().slice(0, 80)}"`
+      setMessage(okText)
+      setAiActionMsg({ kind: 'ok', text: okText })
+      setEvrenTermsBox(null)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      if (/EVREN_TERMS_REQUIRED|kullan[ıi]m\s*[şs]art|\/v1\/terms/i.test(msg)) {
+        const m = msg.match(/"version"\s*:\s*(\d+)|v(\d+)/i)
+        const ver = Number(m?.[1] ?? m?.[2] ?? 1) || 1
+        setAiActionMsg({
+          kind: 'err',
+          text: `Evren API kullanım şartlarının (v${ver}) onaylanması gerekiyor. Aşağıdan okuyup tek tıkla onaylayabilirsin.`
+        })
+        void openEvrenTermsPrompt(ver)
+      } else {
+        setMessage(`Evren API Hatası: ${msg}`)
+        setAiActionMsg({ kind: 'err', text: `Evren API Hatası: ${msg}` })
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function acceptEvrenTermsAndRetest(): Promise<void> {
+    if (!evrenTermsBox || typeof window.api?.acceptEvrenTerms !== 'function') return
+    setEvrenTermsBox((cur) => (cur ? { ...cur, accepting: true } : null))
+    try {
+      const base = cloudBaseUrl.trim() || 'https://evren-llmapi.ssyz.org.tr/v1/chat/completions'
+      await window.api.acceptEvrenTerms(base, cloudApiKey.trim(), evrenTermsBox.version)
+      setEvrenTermsBox(null)
+      setAiActionMsg({ kind: 'ok', text: `✓ Evren kullanım şartları (v${evrenTermsBox.version}) onaylandı! Bağlantı test ediliyor…` })
+      await runEvrenTest()
+    } catch (err) {
+      setEvrenTermsBox((cur) => (cur ? { ...cur, accepting: false } : null))
+      setAiActionMsg({
+        kind: 'err',
+        text: `Şartlar onaylanamadı: ${err instanceof Error ? err.message : String(err)}`
+      })
     }
   }
 
@@ -335,10 +412,10 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
       <section className="home-card p-5">
         <h2 className="text-sm font-semibold text-stone-900">Okuma Teması</h2>
         <p className="mt-1 text-xs text-stone-500">
-          Tüm okuma ekranlarına anında uygulanır.
+          Okuma görünümünüz için bir tema seçiniz — 7 farklı gündüz ve gece paleti tüm ekranlara anında uygulanır.
         </p>
-        <div className="mt-3.5 grid gap-3 sm:grid-cols-3">
-          {THEME_OPTIONS.map((t) => {
+        <div className="mt-3.5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          {THEME_CATALOG.map((t) => {
             const active = activeTheme === t.id
             return (
               <button
@@ -346,24 +423,31 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setTheme(t.id)}
-                className={`rounded-xl border p-3.5 text-left transition cursor-pointer ${
-                  active
-                    ? 'border-rubric-600 bg-rubric-50 ring-1 ring-rubric-600'
-                    : 'border-stone-200 hover:border-stone-300'
+                style={{
+                  backgroundColor: t.previewBg,
+                  color: t.previewText,
+                  borderColor: active ? t.accentPrimary : t.borderColor
+                }}
+                className={`relative flex flex-col items-center justify-center rounded-2xl border-2 px-3 py-3.5 text-center transition hover:brightness-95 cursor-pointer ${
+                  active ? 'shadow-md' : ''
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-2 text-sm font-semibold text-stone-900">
-                    <span
-                      className="h-4 w-4 rounded-full border border-stone-300"
-                      style={{ backgroundColor: t.swatch }}
-                      aria-hidden="true"
-                    />
-                    {t.label}
+                <span className="font-serif text-sm font-semibold leading-tight">{t.label}</span>
+                <span className="mt-1 text-xs italic opacity-90">
+                  Bu{' '}
+                  <strong style={{ color: t.accentPrimary, fontWeight: 600 }}>örnek</strong>{' '}
+                  bir{' '}
+                  <strong style={{ color: t.accentSecondary, fontWeight: 600 }}>metindir.</strong>
+                </span>
+                {active && (
+                  <span
+                    aria-label="Aktif tema"
+                    style={{ color: t.accentPrimary }}
+                    className="absolute right-2.5 top-2 text-sm font-bold"
+                  >
+                    ✓
                   </span>
-                  {active && <span className="text-xs font-semibold text-rubric-700">Aktif</span>}
-                </div>
-                <p className="mt-1.5 text-xs text-stone-500 leading-relaxed">{t.desc}</p>
+                )}
               </button>
             )
           })}
@@ -478,39 +562,66 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
             type="button"
             onClick={() => void saveAiSettings()}
             disabled={busy}
-            className="rounded-lg bg-rubric-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rubric-800 disabled:opacity-50 cursor-pointer"
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer transition ${
+              aiSavedFlash ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rubric-700 hover:bg-rubric-800'
+            }`}
           >
-            Ayarları Kaydet
+            {aiSavedFlash ? '✓ Kaydedildi' : 'Ayarları Kaydet'}
           </button>
           <button
             type="button"
             disabled={busy || !cloudApiKey.trim()}
-            onClick={async () => {
-              setBusy(true)
-              setMessage('Evren API test ediliyor…')
-              try {
-                await saveAiSettings()
-                const reply = await window.api.aiChatStream(
-                  cloudModel.trim() || 'auto',
-                  [{ role: 'user', content: 'Sadece "Bağlantı başarılı" yaz.' }],
-                  'cloud',
-                  {
-                    baseUrl: cloudBaseUrl.trim() || 'https://evren-llmapi.ssyz.org.tr/v1/chat/completions',
-                    apiKey: cloudApiKey.trim()
-                  }
-                )
-                setMessage(`Evren API Çalışıyor ✓ Yanıt: "${(reply || 'Tamam').trim().slice(0, 80)}"`)
-              } catch (err) {
-                setMessage(`Evren API Hatası: ${err instanceof Error ? err.message : String(err)}`)
-              } finally {
-                setBusy(false)
-              }
-            }}
+            onClick={() => void runEvrenTest()}
             className="rounded-lg border border-emerald-600/40 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
           >
             Evren API’yi Test Et
           </button>
         </div>
+
+        {aiActionMsg && (
+          <p
+            role="status"
+            className={`mt-3 rounded-xl border px-3 py-2 text-xs font-medium ${
+              aiActionMsg.kind === 'ok'
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                : aiActionMsg.kind === 'err'
+                  ? 'border-red-300 bg-red-50 text-red-900'
+                  : 'border-stone-200 bg-stone-50 text-stone-700'
+            }`}
+          >
+            {aiActionMsg.text}
+          </p>
+        )}
+
+        {evrenTermsBox && (
+          <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50/70 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-amber-950">
+                Evren API Kullanım Şartları (v{evrenTermsBox.version})
+              </p>
+              <button
+                type="button"
+                onClick={() => setEvrenTermsBox(null)}
+                className="text-xs text-stone-500 hover:text-stone-900 cursor-pointer"
+              >
+                Kapat
+              </button>
+            </div>
+            <div className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg border border-amber-200 bg-white p-3 text-xs leading-relaxed text-stone-800">
+              {evrenTermsBox.loading ? 'Kullanım şartları metni Evren API’den getiriliyor…' : evrenTermsBox.text}
+            </div>
+            <button
+              type="button"
+              disabled={evrenTermsBox.loading || evrenTermsBox.accepting}
+              onClick={() => void acceptEvrenTermsAndRetest()}
+              className="rounded-lg bg-rubric-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rubric-800 disabled:opacity-50 cursor-pointer"
+            >
+              {evrenTermsBox.accepting
+                ? 'Onaylanıyor…'
+                : `Okudum, Kullanım Şartlarını Onayla (v${evrenTermsBox.version}) ve Test Et`}
+            </button>
+          </div>
+        )}
       </section>
 
       {/* 4. Veri & Yedekleme */}

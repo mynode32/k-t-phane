@@ -86,6 +86,14 @@ interface KutuphanemDbNativePlugin {
   }): Promise<NativeOtaUpdateResult>
   applyPendingOtaReload(): Promise<{ applied: boolean }>
   resetOtaUpdate(): Promise<{ reset: boolean }>
+  saveImageToGallery(options: { filename: string; base64Data: string }): Promise<{ saved: boolean; path: string }>
+}
+
+export async function saveNativeShareImage(
+  filename: string,
+  dataUrl: string
+): Promise<{ saved: boolean; path: string }> {
+  return KutuphanemDb.saveImageToGallery({ filename, base64Data: dataUrl })
 }
 
 declare const __APP_BUILD_ID__: string | undefined

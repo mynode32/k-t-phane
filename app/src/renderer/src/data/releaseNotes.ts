@@ -19,6 +19,35 @@ export const LAST_SEEN_VERSION_KEY = 'kutuphanem:last-seen-version'
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '0.2.3',
+    date: '12 Aralık 2026',
+    headline: '7 Okuma Teması, Metin Vurgulama/Not Çubuğu, Yeni Hilalli Logo & Kart İndirme',
+    highlights: [
+      {
+        tag: 'Yeni',
+        title: '7 Zengin Okuma Teması (Canlı Önizlemeli)',
+        desc: 'Yumuşak Aydınlık, Tam Aydınlık, Saman Kağıdı, Karanlık Tema, Galaksi Teması, Gün Batımı ve Amber Gece paletleri eklendi. Hem üst bardaki Aa menüsünden hem Ayarlardan canlı önizlemeyle seçilebilir.',
+        actionSection: 'ayarlar',
+        actionLabel: 'Temaları Gör →'
+      },
+      {
+        tag: 'Yeni',
+        title: 'Evrensel Metin Seçim Çubuğu (Vurgula · Not Yaz · İşaretle · Paylaş)',
+        desc: 'Uygulamanın herhangi bir yerinde metin seçtiğinde Kopyala, Paylaş, 4 renkli Vurgula, Not Yaz ve İşaretle araç çubuğu anında açılır; vurguların ve notların Çalışma Masasına kaydedilir.'
+      },
+      {
+        tag: 'Yeni',
+        title: 'Yeni Zümrüt-Altın Hilalli Kütüphanem Logosu',
+        desc: 'Windows masaüstü, Android uygulama ikonu, Web/PWA ve uygulama içi üst menü yeni hilal-kitap-yıldız amblemiyle yenilendi.'
+      },
+      {
+        tag: 'Düzeltme',
+        title: 'PNG Kart İndirme (Android Galeriye Kaydet) & Evren API Onayı',
+        desc: 'PNG paylaşım kartları artık Android’de doğrudan telefon galerisine (Pictures/Kutuphanem), Masaüstünde ise sorunsuz indirilir. Evren API kullanım şartları (HTTP 403) uygulama içinden tek tıkla okunup onaylanabilir ve API anahtarı kaydedilince “✓ Kaydedildi” bildirimi görünür.'
+      }
+    ]
+  },
+  {
     version: '0.2.2',
     date: '8 Aralık 2026',
     headline: 'Yeni Hadis Çalışma Masası & 366 Günlük Hikmet Havuzu',

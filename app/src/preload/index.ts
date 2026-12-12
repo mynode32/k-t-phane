@@ -178,6 +178,10 @@ const api = {
   getSiraEventSections: (eventId: string): Promise<BookSection[]> =>
     ipcRenderer.invoke('kitaplar:get-sira-event-sections', eventId),
   listAiModels: (): Promise<OllamaModel[]> => ipcRenderer.invoke('ai:list-models'),
+  getEvrenTermsText: (baseUrl: string, apiKey: string): Promise<{ version: number; text: string }> =>
+    ipcRenderer.invoke('ai:evren-terms-text', baseUrl, apiKey),
+  acceptEvrenTerms: (baseUrl: string, apiKey: string, version: number): Promise<{ ok: boolean; message?: string }> =>
+    ipcRenderer.invoke('ai:evren-terms-accept', baseUrl, apiKey, version),
   aiChatStream: (
     model: string,
     messages: ChatMessage[],

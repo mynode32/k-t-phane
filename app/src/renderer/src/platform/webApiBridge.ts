@@ -525,6 +525,51 @@ export function createWebApiBase(): KutuphanemApi {
     },
 
     // --- AI Streaming via Direct Cloud (Evren) or Backend SSE ---
+    getEvrenTermsText: async (baseUrl: string, apiKey: string) => {
+      const cleaned = (baseUrl || 'https://evren-llmapi.ssyz.org.tr/v1/chat/completions').trim().replace(/\/+$/, '')
+      const v1 = cleaned.endsWith('/v1/chat/completions')
+        ? cleaned.slice(0, -'/chat/completions'.length)
+        : cleaned.endsWith('/chat/completions')
+          ? cleaned.slice(0, -'/chat/completions'.length)
+          : cleaned.endsWith('/v1')
+            ? cleaned
+            : `${cleaned}/v1`
+      const key = apiKey.trim().replace(/^["'`]+|["'`]+$/g, '').replace(/^bearer\s+/i, '').replace(/\s+/g, '')
+      const res = await fetch(`${v1}/terms/text`, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': key, Authorization: `Bearer ${key}` }
+      })
+      const raw = await res.text()
+      if (!res.ok) throw new Error(`Kullanım şartları alınamadı (HTTP ${res.status}): ${raw.slice(0, 200)}`)
+      try {
+        const parsed = JSON.parse(raw) as { version?: number; text?: string; content?: string; terms?: string; message?: string }
+        return {
+          version: typeof parsed.version === 'number' && parsed.version >= 1 ? parsed.version : 1,
+          text: String(parsed.text ?? parsed.content ?? parsed.terms ?? parsed.message ?? raw)
+        }
+      } catch {
+        return { version: 1, text: raw }
+      }
+    },
+    acceptEvrenTerms: async (baseUrl: string, apiKey: string, version = 1) => {
+      const cleaned = (baseUrl || 'https://evren-llmapi.ssyz.org.tr/v1/chat/completions').trim().replace(/\/+$/, '')
+      const v1 = cleaned.endsWith('/v1/chat/completions')
+        ? cleaned.slice(0, -'/chat/completions'.length)
+        : cleaned.endsWith('/chat/completions')
+          ? cleaned.slice(0, -'/chat/completions'.length)
+          : cleaned.endsWith('/v1')
+            ? cleaned
+            : `${cleaned}/v1`
+      const key = apiKey.trim().replace(/^["'`]+|["'`]+$/g, '').replace(/^bearer\s+/i, '').replace(/\s+/g, '')
+      const res = await fetch(`${v1}/terms/accept`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': key, Authorization: `Bearer ${key}` },
+        body: JSON.stringify({ version })
+      })
+      const raw = await res.text()
+      if (!res.ok) throw new Error(`Kullanım şartları onaylanamadı (HTTP ${res.status}): ${raw.slice(0, 200)}`)
+      return { ok: true, message: raw.slice(0, 200) }
+    },
     aiChatStream: async (model, messages, provider = 'ollama', cloudConfig) => {
       activeAiAbort?.abort()
       const ac = new AbortController()
@@ -575,9 +620,14 @@ export function createWebApiBase(): KutuphanemApi {
           if (!res.ok) {
             let detail = ''
             try {
-              detail = (await res.text()).trim().slice(0, 220)
+              detail = (await res.text()).trim().slice(0, 260)
             } catch {
               // ignore
+            }
+            if (res.status === 403 && /terms|kullan[ıi]m\s*[şs]art/i.test(detail)) {
+              const m = detail.match(/"version"\s*:\s*(\d+)|\(v(\d+)\)|\bv(\d+)\b/i)
+              const ver = Number(m?.[1] ?? m?.[2] ?? m?.[3] ?? 1) || 1
+              throw new Error(`EVREN_TERMS_REQUIRED:v${ver}: Evren API kullanım şartlarının güncel sürümünü (v${ver}) onaylamanız gerekiyor.`)
             }
             throw new Error(`Evren API hatası (HTTP ${res.status})${detail ? `: ${detail}` : ''}`)
           }

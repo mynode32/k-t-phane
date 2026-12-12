@@ -6,7 +6,7 @@ import { closeDatabases, getDataDir, openDatabases, setDataDir } from './db/conn
 import { closeFullArabicCommentary, getFullArabicCommentary } from './db/fullArabicCommentary'
 import { closeHadeethEnc, getHadeethEncRecords } from './db/hadeethEnc'
 import { listOllamaModels, ollamaChatStream, type ChatMessage } from './ollama'
-import { cloudChatStream } from './cloudLlm'
+import { acceptEvrenTerms, cloudChatStream, fetchEvrenTermsText } from './cloudLlm'
 import { buildLibraryContext } from './db/library-search'
 import { readSectionsConfig } from './sections'
 import { setupDesktopAutoUpdater } from './updater'
@@ -397,6 +397,12 @@ app.whenReady().then(() => {
   })
   let activeAiAbortController: AbortController | null = null
   ipcMain.handle('ai:list-models', () => listOllamaModels())
+  ipcMain.handle('ai:evren-terms-text', (_e, baseUrl: string, apiKey: string) =>
+    fetchEvrenTermsText(baseUrl, apiKey)
+  )
+  ipcMain.handle('ai:evren-terms-accept', (_e, baseUrl: string, apiKey: string, version: number) =>
+    acceptEvrenTerms(baseUrl, apiKey, version)
+  )
   ipcMain.handle('ai:chat-abort', () => {
     activeAiAbortController?.abort()
     activeAiAbortController = null

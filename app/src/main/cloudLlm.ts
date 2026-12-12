@@ -32,6 +32,62 @@ function authHeaders(apiKey: string): Record<string, string> {
   }
 }
 
+export function resolveEvrenV1Base(baseUrl: string): string {
+  const cleaned = (baseUrl || 'https://evren-llmapi.ssyz.org.tr/v1/chat/completions').trim().replace(/\/+$/, '')
+  if (cleaned.endsWith('/v1/chat/completions')) return cleaned.slice(0, -'/chat/completions'.length)
+  if (cleaned.endsWith('/chat/completions')) return cleaned.slice(0, -'/chat/completions'.length)
+  if (cleaned.endsWith('/v1')) return cleaned
+  return `${cleaned}/v1`
+}
+
+export function parseEvrenTermsVersion(detail: string): number {
+  const m = detail.match(/"version"\s*:\s*(\d+)|\(v(\d+)\)|\bv(\d+)\b/i)
+  const raw = m?.[1] ?? m?.[2] ?? m?.[3]
+  const num = raw ? Number(raw) : 1
+  return Number.isInteger(num) && num >= 1 ? num : 1
+}
+
+export async function fetchEvrenTermsText(
+  baseUrl: string,
+  apiKey: string
+): Promise<{ version: number; text: string }> {
+  const v1 = resolveEvrenV1Base(baseUrl)
+  const res = await fetch(`${v1}/terms/text`, {
+    method: 'GET',
+    headers: authHeaders(apiKey)
+  })
+  const raw = await res.text()
+  if (!res.ok) {
+    throw new Error(`Kullanım şartları metni alınamadı (HTTP ${res.status}): ${raw.slice(0, 200)}`)
+  }
+  try {
+    const parsed = JSON.parse(raw) as { version?: number; text?: string; content?: string; terms?: string; message?: string }
+    const text = parsed.text ?? parsed.content ?? parsed.terms ?? parsed.message ?? raw
+    const version = typeof parsed.version === 'number' && parsed.version >= 1 ? parsed.version : 1
+    return { version, text: String(text) }
+  } catch {
+    return { version: 1, text: raw }
+  }
+}
+
+export async function acceptEvrenTerms(
+  baseUrl: string,
+  apiKey: string,
+  version = 1
+): Promise<{ ok: boolean; message?: string }> {
+  const v1 = resolveEvrenV1Base(baseUrl)
+  const res = await fetch(`${v1}/terms/accept`, {
+    method: 'POST',
+    headers: authHeaders(apiKey),
+    body: JSON.stringify({ version })
+  })
+  const raw = await res.text()
+  if (!res.ok) {
+    throw new Error(`Kullanım şartları onaylanamadı (HTTP ${res.status}): ${raw.slice(0, 200)}`)
+  }
+  return { ok: true, message: raw.slice(0, 200) }
+}
+
 function consumeSseLine(
   line: string,
   onChunk: (delta: string) => void,
@@ -90,8 +146,9 @@ export async function cloudChatStream(
     } catch {
       // ignore
     }
-    if (res.status === 403 && detail.toLowerCase().includes('terms')) {
-      throw new Error('Evren kullanım şartları henüz onaylanmamış. evren.ssyz.org.tr panelinden şartları onaylayıp tekrar deneyin.')
+    if (res.status === 403 && /terms|kullan[ıi]m\s*[şs]art/i.test(detail)) {
+      const ver = parseEvrenTermsVersion(detail)
+      throw new Error(`EVREN_TERMS_REQUIRED:v${ver}: Evren API kullanım şartlarının güncel sürümünü (v${ver}) onaylamanız gerekiyor.`)
     }
     throw new Error(`Evren API hatası (HTTP ${res.status})${detail ? `: ${detail}` : ''}`)
   }
