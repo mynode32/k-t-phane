@@ -77,6 +77,10 @@ interface KutuphanemDbNativePlugin {
     eventName: 'dbDownloadProgress',
     listenerFunc: (info: { dbName: string; receivedMb: number; totalMb: number; percent: number }) => void
   ): Promise<{ remove: () => Promise<void> }>
+  addListener(
+    eventName: 'apkDownloadProgress',
+    listenerFunc: (info: { percent: number; receivedMb: number; totalMb: number }) => void
+  ): Promise<{ remove: () => Promise<void> }>
   getOtaStatus(): Promise<NativeOtaStatus>
   checkAndApplyOtaUpdate(options: {
     baseUrl: string
@@ -87,6 +91,87 @@ interface KutuphanemDbNativePlugin {
   applyPendingOtaReload(): Promise<{ applied: boolean }>
   resetOtaUpdate(): Promise<{ reset: boolean }>
   saveImageToGallery(options: { filename: string; base64Data: string }): Promise<{ saved: boolean; path: string }>
+  getNativeAppInfo(): Promise<{ versionCode: number; versionName: string }>
+  downloadAndInstallApk(options: { apkUrl: string }): Promise<{ launched: boolean; needsPermission?: boolean; message?: string }>
+}
+
+export interface NativeApkUpdateInfo {
+  hasUpdate: boolean
+  latestVersion: string
+  latestVersionCode: number
+  installedVersionCode: number
+  apkUrl: string
+  canInAppInstall: boolean
+}
+
+export async function checkNativeApkUpdate(baseUrl?: string): Promise<NativeApkUpdateInfo | null> {
+  if (!isAndroidNativeApp()) return null
+  const url = `${(baseUrl || getOtaUpdateUrl()).replace(/\/+$/, '')}/version.json`
+  try {
+    const { CapacitorHttp } = await import('@capacitor/core')
+    const resp = await CapacitorHttp.get({ url })
+    if (resp.status < 200 || resp.status >= 300) return null
+    const manifest = (typeof resp.data === 'string' ? JSON.parse(resp.data) : resp.data) as {
+      version?: string
+      nativeVersionCode?: number
+      apkUrl?: string
+    }
+    const latestVersion = manifest.version || ''
+    const latestVersionCode = Number(manifest.nativeVersionCode || 0)
+    const apkUrl =
+      manifest.apkUrl ||
+      (latestVersion
+        ? `https://github.com/mynode32/k-t-phane/releases/download/v${latestVersion}/Kutuphanem-Android.apk`
+        : '')
+    if (!latestVersionCode || !apkUrl) return null
+
+    try {
+      const info = await KutuphanemDb.getNativeAppInfo()
+      const installed = Number(info?.versionCode || 0)
+      return {
+        hasUpdate: latestVersionCode > installed,
+        latestVersion,
+        latestVersionCode,
+        installedVersionCode: installed,
+        apkUrl,
+        canInAppInstall: true
+      }
+    } catch {
+      // Older APK (<= v0.2.5) without getNativeAppInfo — surface one-tap update so user upgrades once to get in-app installer!
+      return {
+        hasUpdate: true,
+        latestVersion,
+        latestVersionCode,
+        installedVersionCode: 0,
+        apkUrl,
+        canInAppInstall: false
+      }
+    }
+  } catch {
+    return null
+  }
+}
+
+export async function downloadAndInstallNativeApk(
+  apkUrl: string,
+  canInAppInstall: boolean,
+  onProgress?: (info: { percent: number; receivedMb: number; totalMb: number }) => void
+): Promise<{ launched: boolean; needsPermission?: boolean; message?: string }> {
+  if (!canInAppInstall) {
+    window.open(apkUrl, '_blank', 'noopener,noreferrer')
+    return {
+      launched: true,
+      message: 'APK indirme başlatıldı. İndirme bitince bildirime dokunup "Güncelle"ye basın.'
+    }
+  }
+  const listener = onProgress
+    ? await KutuphanemDb.addListener('apkDownloadProgress', onProgress)
+    : null
+  try {
+    return await KutuphanemDb.downloadAndInstallApk({ apkUrl })
+  } finally {
+    await listener?.remove().catch(() => undefined)
+  }
 }
 
 export async function saveNativeShareImage(

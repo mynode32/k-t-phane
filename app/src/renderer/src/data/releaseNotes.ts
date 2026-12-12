@@ -19,6 +19,23 @@ export const LAST_SEEN_VERSION_KEY = 'kutuphanem:last-seen-version'
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '0.2.6',
+    date: '12 Aralık 2026',
+    headline: 'Android Uygulama İçi “Tek Tıkla Güncelle” (APK Otomatik Güncelleyici)',
+    highlights: [
+      {
+        tag: 'Yeni',
+        title: 'Uygulama İçi Tek Tıkla APK Güncelleyici',
+        desc: 'Yeni ikon, açılış ekranı veya veritabanı güncellemelerinde artık tarayıcıdan link aramaya gerek yok — uygulama içinde çıkan “Tek Tıkla Güncelle” çubuğu yeni sürümü canlı yüzdeyle indirip doğrudan Android kurulum penceresini açar.'
+      },
+      {
+        tag: 'İyileştirme',
+        title: 'Otomatik Sürüm ve Paket Kontrolü',
+        desc: 'Uygulama açılışta hem OTA arayüz güncellemelerini hem de yeni Android APK paketlerini arka planda sessizce kontrol eder.'
+      }
+    ]
+  },
+  {
     version: '0.2.5',
     date: '12 Aralık 2026',
     headline: 'Android Yeni Hilal Açılış Ekranı & Tam Paket Güncellemesi',

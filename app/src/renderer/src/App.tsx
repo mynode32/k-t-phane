@@ -30,7 +30,10 @@ import { detectPlatform } from './platform/libraryClient'
 import {
   applyPendingNativeOtaReload,
   checkAndApplyNativeOtaUpdate,
-  isAndroidNativeApp
+  checkNativeApkUpdate,
+  downloadAndInstallNativeApk,
+  isAndroidNativeApp,
+  type NativeApkUpdateInfo
 } from './platform/capacitorSqliteBridge'
 import { setWifiSyncUrl } from './utils/syncBundle'
 import { getApiBaseUrl } from './platform/webApiBridge'
@@ -96,6 +99,13 @@ export default function App(): React.JSX.Element {
   const [focusMode, setFocusMode] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
   const [otaReadyBuildId, setOtaReadyBuildId] = useState<string | null>(null)
+  const [nativeApkUpdate, setNativeApkUpdate] = useState<NativeApkUpdateInfo | null>(null)
+  const [apkDownloading, setApkDownloading] = useState<{
+    percent: number
+    receivedMb: number
+    totalMb: number
+  } | null>(null)
+  const [apkUpdateMsg, setApkUpdateMsg] = useState<string | null>(null)
   const [desktopUpdateVersion, setDesktopUpdateVersion] = useState<string | null>(null)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [whatsNewOpen, setWhatsNewOpen] = useState(false)
@@ -128,7 +138,7 @@ export default function App(): React.JSX.Element {
     }
     window.addEventListener('beforeinstallprompt', onBeforeInstall)
 
-    // Android APK: silently download newer OTA bundle in background (never interrupt active user screen)
+    // Android APK: silently download newer OTA bundle in background & check if a newer native APK (icon/DB/Java) exists
     let otaTimer: ReturnType<typeof setTimeout> | null = null
     if (isAndroidNativeApp()) {
       otaTimer = setTimeout(() => {
@@ -140,6 +150,19 @@ export default function App(): React.JSX.Element {
           })
           .catch(() => {
             // Offline or update server unreachable — stay silently on local bundle
+          })
+
+        checkNativeApkUpdate()
+          .then((info) => {
+            if (info?.hasUpdate) {
+              const dismissed = localStorage.getItem('kutuphanem:dismissed-apk-code')
+              if (dismissed !== String(info.latestVersionCode)) {
+                setNativeApkUpdate(info)
+              }
+            }
+          })
+          .catch(() => {
+            // Offline
           })
       }, 3500)
     }
@@ -679,6 +702,61 @@ export default function App(): React.JSX.Element {
           >
             Odak Açık · Menüyü Göster
           </button>
+        </div>
+      )}
+
+      {/* Native Android APK One-Tap Self-Updater Banner (updates icon, splash, DB & Java code in-app) */}
+      {nativeApkUpdate && (
+        <div className="mx-3 mt-1 mb-1 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/50 bg-emerald-950 px-3.5 py-2.5 text-xs text-white shadow-lg">
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold text-amber-200">
+              Yeni Uygulama Paketi Hazır (v{nativeApkUpdate.latestVersion})
+            </p>
+            <p className="text-[11px] text-emerald-100/90">
+              {apkDownloading
+                ? apkDownloading.totalMb > 0
+                  ? `İndiriliyor: %${apkDownloading.percent} (${apkDownloading.receivedMb} / ${apkDownloading.totalMb} MB)…`
+                  : `İndiriliyor: ${apkDownloading.receivedMb} MB…`
+                : apkUpdateMsg || 'Yeni Hilal logosu, açılış ekranı ve 690 kayıtlı Esbâb-ı Nüzûl için tek tıkla güncelleyin.'}
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={apkDownloading !== null}
+              onClick={async () => {
+                setApkUpdateMsg(null)
+                if (nativeApkUpdate.canInAppInstall) {
+                  setApkDownloading({ percent: 0, receivedMb: 0, totalMb: 0 })
+                }
+                try {
+                  const res = await downloadAndInstallNativeApk(
+                    nativeApkUpdate.apkUrl,
+                    nativeApkUpdate.canInAppInstall,
+                    (p) => setApkDownloading(p)
+                  )
+                  setApkDownloading(null)
+                  if (res.message) setApkUpdateMsg(res.message)
+                } catch (err) {
+                  setApkDownloading(null)
+                  setApkUpdateMsg(err instanceof Error ? err.message : 'Güncelleme başlatılamadı.')
+                }
+              }}
+              className="whitespace-nowrap rounded-full bg-amber-400 px-3 py-1 font-bold text-emerald-950 disabled:opacity-60 cursor-pointer"
+            >
+              {apkDownloading ? 'İndiriliyor…' : 'Tek Tıkla Güncelle'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                localStorage.setItem('kutuphanem:dismissed-apk-code', String(nativeApkUpdate.latestVersionCode))
+                setNativeApkUpdate(null)
+              }}
+              className="rounded-full px-2 py-1 text-emerald-200 hover:text-white cursor-pointer"
+            >
+              Sonra
+            </button>
+          </div>
         </div>
       )}
 

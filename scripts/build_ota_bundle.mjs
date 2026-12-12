@@ -14,8 +14,16 @@ if (!existsSync(distWebDir)) {
 }
 
 const buildId = process.env.KUTUPHANEM_BUILD_ID || new Date().toISOString().replace(/[:.]/g, '-')
+const versionStr = String(pkg.version || '0.1.13')
+const versionParts = versionStr.split('.').map((n) => parseInt(n, 10) || 0)
+const nativeVersionCode = Math.max(
+  2,
+  (versionParts[0] || 0) * 10000 + (versionParts[1] || 0) * 100 + (versionParts[2] || 0)
+)
 const versionInfo = {
-  version: pkg.version || '0.1.13',
+  version: versionStr,
+  nativeVersionCode,
+  apkUrl: `https://github.com/mynode32/k-t-phane/releases/download/v${versionStr}/Kutuphanem-Android.apk`,
   buildId,
   builtAt: new Date().toISOString(),
   bundleUrl: '/ota-bundle.zip'

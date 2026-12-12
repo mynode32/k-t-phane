@@ -6,6 +6,7 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.media.MediaScannerConnection;
@@ -14,9 +15,11 @@ import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.util.Base64;
 
 import androidx.activity.result.ActivityResult;
+import androidx.core.content.FileProvider;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -941,6 +944,155 @@ public class KutuphanemDbPlugin extends Plugin {
                 call.resolve(res);
             } catch (Exception e) {
                 call.reject("Görsel kaydedilemedi: " + e.getMessage(), e);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void getNativeAppInfo(PluginCall call) {
+        try {
+            PackageInfo info = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
+            long versionCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                ? info.getLongVersionCode()
+                : info.versionCode;
+            JSObject res = new JSObject();
+            res.put("versionCode", versionCode);
+            res.put("versionName", info.versionName != null ? info.versionName : "0.0.0");
+            call.resolve(res);
+        } catch (Exception e) {
+            call.reject("Uygulama sürümü okunamadı: " + e.getMessage(), e);
+        }
+    }
+
+    @PluginMethod
+    public void downloadAndInstallApk(PluginCall call) {
+        final String apkUrl = call.getString("apkUrl", "").trim();
+        if (apkUrl.isEmpty() || (!apkUrl.startsWith("https://") && !apkUrl.startsWith("http://"))) {
+            call.reject("Geçersiz APK adresi.");
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && !getContext().getPackageManager().canRequestPackageInstalls()) {
+            try {
+                Intent permIntent = new Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getContext().getPackageName())
+                );
+                permIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(permIntent);
+            } catch (Exception ignored) {
+                // fallback handled by message
+            }
+            JSObject res = new JSObject();
+            res.put("needsPermission", true);
+            res.put("launched", false);
+            res.put("message", "Lütfen açılan ekrandan 'Bu kaynaktan izin ver' seçeneğini açıp geri dönerek tekrar 'Güncelle'ye basın.");
+            call.resolve(res);
+            return;
+        }
+
+        executor.execute(() -> {
+            File updatesDir = new File(getContext().getCacheDir(), "updates");
+            if (!updatesDir.exists()) updatesDir.mkdirs();
+            File tmpFile = new File(updatesDir, "kutuphanem-update.apk.tmp");
+            File apkFile = new File(updatesDir, "kutuphanem-update.apk");
+
+            HttpURLConnection conn = null;
+            try {
+                String currentUrl = apkUrl;
+                for (int hop = 0; hop < 6; hop++) {
+                    URL url = new URL(currentUrl);
+                    conn = (HttpURLConnection) url.openConnection();
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setConnectTimeout(20000);
+                    conn.setReadTimeout(60000);
+                    conn.setRequestProperty("User-Agent", "Kutuphanem-Android-Updater");
+                    int code = conn.getResponseCode();
+                    if (code == HttpURLConnection.HTTP_MOVED_PERM
+                            || code == HttpURLConnection.HTTP_MOVED_TEMP
+                            || code == HttpURLConnection.HTTP_SEE_OTHER
+                            || code == 307 || code == 308) {
+                        String loc = conn.getHeaderField("Location");
+                        conn.disconnect();
+                        if (loc == null || loc.trim().isEmpty()) {
+                            throw new Exception("Yönlendirme adresi boş döndü.");
+                        }
+                        currentUrl = loc.trim();
+                        continue;
+                    }
+                    if (code < 200 || code >= 300) {
+                        throw new Exception("APK indirilemedi (HTTP " + code + ").");
+                    }
+                    break;
+                }
+
+                if (conn == null) {
+                    throw new Exception("Bağlantı kurulamadı.");
+                }
+
+                long totalBytes = conn.getContentLengthLong();
+                long received = 0L;
+                int lastPercent = -1;
+                byte[] headerCheck = new byte[4];
+                int headerLen = 0;
+
+                try (InputStream in = new BufferedInputStream(conn.getInputStream());
+                     FileOutputStream out = new FileOutputStream(tmpFile)) {
+                    byte[] buf = new byte[64 * 1024];
+                    int read;
+                    while ((read = in.read(buf)) != -1) {
+                        if (headerLen < 4) {
+                            int take = Math.min(4 - headerLen, read);
+                            System.arraycopy(buf, 0, headerCheck, headerLen, take);
+                            headerLen += take;
+                        }
+                        out.write(buf, 0, read);
+                        received += read;
+
+                        int percent = totalBytes > 0 ? (int) Math.min(100L, (received * 100L) / totalBytes) : -1;
+                        if (percent != lastPercent || (totalBytes <= 0 && received % (2 * 1024 * 1024) < 64 * 1024)) {
+                            lastPercent = percent;
+                            JSObject prog = new JSObject();
+                            prog.put("percent", percent);
+                            prog.put("receivedMb", Math.round((received / (1024.0 * 1024.0)) * 10.0) / 10.0);
+                            prog.put("totalMb", totalBytes > 0 ? Math.round((totalBytes / (1024.0 * 1024.0)) * 10.0) / 10.0 : 0.0);
+                            notifyListeners("apkDownloadProgress", prog);
+                        }
+                    }
+                    out.flush();
+                }
+
+                // Verify APK magic header (PK\x03\x04) and minimum size
+                if (received < 1024 * 1024 || headerLen < 2 || headerCheck[0] != 'P' || headerCheck[1] != 'K') {
+                    if (tmpFile.exists()) tmpFile.delete();
+                    throw new Exception("İndirilen dosya geçerli bir APK paketi değil.");
+                }
+
+                if (apkFile.exists()) apkFile.delete();
+                if (!tmpFile.renameTo(apkFile)) {
+                    throw new Exception("APK kurulum dosyası hazırlanamadı.");
+                }
+
+                Uri apkUri = FileProvider.getUriForFile(
+                    getContext(),
+                    getContext().getPackageName() + ".fileprovider",
+                    apkFile
+                );
+                Intent installIntent = new Intent(Intent.ACTION_VIEW);
+                installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(installIntent);
+
+                JSObject res = new JSObject();
+                res.put("launched", true);
+                res.put("needsPermission", false);
+                call.resolve(res);
+            } catch (Exception e) {
+                if (tmpFile.exists()) tmpFile.delete();
+                call.reject("APK güncellemesi başarısız: " + e.getMessage(), e);
+            } finally {
+                if (conn != null) conn.disconnect();
             }
         });
     }
