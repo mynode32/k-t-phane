@@ -19,6 +19,30 @@ export const LAST_SEEN_VERSION_KEY = 'kutuphanem:last-seen-version'
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '0.2.5',
+    date: '12 Aralık 2026',
+    headline: 'Android Yeni Hilal Açılış Ekranı & Tam Paket Güncellemesi',
+    highlights: [
+      {
+        tag: 'İyileştirme',
+        title: 'Android Açılış Ekranı ve Uygulama İkonu Yenilendi',
+        desc: 'Tüm ekran çözünürlüklerindeki 11 Android açılış ekranı (splash) zümrüt-altın Hilal logosuyla güncellendi, eski ikon artıkları temizlendi ve Android sürüm kodu artırıldı.'
+      },
+      {
+        tag: 'Yeni',
+        title: 'Esbâb-ı Nüzûl Külliyatı (690 Rivayet · Sahîh Sened Filtresi)',
+        desc: 'el-Vâhidî (Humeydân tahkîki, 445 rivayet) ve Mukbil el-Vâdiî (es-Sahîhu’l-Müsned, 173 sahîh rivayet) hem Masaüstü hem Android kurulumuna tam olarak dahil edildi.',
+        actionSection: 'quran',
+        actionLabel: 'Esbâb-ı Nüzûl’ü Aç →'
+      },
+      {
+        tag: 'Düzeltme',
+        title: 'Evren API v1 Onayı & Mobil Metin Seçim Çubuğu',
+        desc: 'Android’de Evren API v1 şart onayı CORS’suz çalışır; metin seçim araç çubuğu sistem menüsüyle çakışmadan seçili metnin altında açılır.'
+      }
+    ]
+  },
+  {
     version: '0.2.4',
     date: '12 Aralık 2026',
     headline: 'Esbâb-ı Nüzûl Külliyatı (690 Rivayet), Mobil Seçim Çubuğu, Yeni Hilal Logo & Evren Onay Düzeltmesi',
