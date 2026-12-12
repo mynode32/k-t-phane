@@ -135,12 +135,19 @@ public class KutuphanemDbPlugin extends Plugin {
         }
     }
 
+    private static final int ASSET_QURAN_REV = 20261212;
+
     private void ensureSingleDbCopied(String dbName) {
         synchronized (getLockForDb(dbName)) {
             File libDir = getLibraryDir();
             String fileName = dbName + ".db";
             File dest = new File(libDir, fileName);
-            if (dest.exists() && dest.length() > 4096) return;
+            boolean forceQuranRefresh = false;
+            if ("quran".equals(dbName)) {
+                SharedPreferences prefs = getContext().getSharedPreferences("kutuphanem_db_meta", Context.MODE_PRIVATE);
+                forceQuranRefresh = prefs.getInt("asset_quran_rev", 0) < ASSET_QURAN_REV;
+            }
+            if (!forceQuranRefresh && dest.exists() && dest.length() > 4096) return;
             File tmp = new File(libDir, fileName + ".tmp");
             try (InputStream in = getContext().getAssets().open("library/" + fileName);
                  OutputStream out = new FileOutputStream(tmp)) {
@@ -152,6 +159,13 @@ public class KutuphanemDbPlugin extends Plugin {
                 out.flush();
                 if (dest.exists()) dest.delete();
                 tmp.renameTo(dest);
+                if ("quran".equals(dbName)) {
+                    getContext()
+                        .getSharedPreferences("kutuphanem_db_meta", Context.MODE_PRIVATE)
+                        .edit()
+                        .putInt("asset_quran_rev", ASSET_QURAN_REV)
+                        .apply();
+                }
             } catch (Exception ignored) {
                 if (tmp.exists()) tmp.delete();
             }

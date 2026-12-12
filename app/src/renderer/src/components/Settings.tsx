@@ -318,7 +318,11 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
   }
 
   async function openEvrenTermsPrompt(versionHint = 1): Promise<void> {
-    const cleanKey = cloudApiKey.trim()
+    const cleanKey = cloudApiKey
+      .trim()
+      .replace(/^["'`]+|["'`]+$/g, '')
+      .replace(/^bearer\s+/i, '')
+      .replace(/\s+/g, '')
     const base = cloudBaseUrl.trim() || 'https://evren-llmapi.ssyz.org.tr/v1/chat/completions'
     setEvrenTermsBox({ version: versionHint, text: '', loading: true, accepting: false })
     try {
@@ -386,7 +390,12 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
     setEvrenTermsBox((cur) => (cur ? { ...cur, accepting: true } : null))
     try {
       const base = cloudBaseUrl.trim() || 'https://evren-llmapi.ssyz.org.tr/v1/chat/completions'
-      await window.api.acceptEvrenTerms(base, cloudApiKey.trim(), evrenTermsBox.version)
+      const cleanKey = cloudApiKey
+        .trim()
+        .replace(/^["'`]+|["'`]+$/g, '')
+        .replace(/^bearer\s+/i, '')
+        .replace(/\s+/g, '')
+      await window.api.acceptEvrenTerms(base, cleanKey, evrenTermsBox.version)
       setEvrenTermsBox(null)
       setAiActionMsg({ kind: 'ok', text: `✓ Evren kullanım şartları (v${evrenTermsBox.version}) onaylandı! Bağlantı test ediliyor…` })
       await runEvrenTest()

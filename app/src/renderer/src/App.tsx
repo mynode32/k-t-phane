@@ -463,9 +463,12 @@ export default function App(): React.JSX.Element {
               aria-current={activeId === 'home' ? 'page' : undefined}
               title="Kütüphanem — Bugün"
             >
-              <span className="island-brand__dot" aria-hidden="true">
-                <NavIcon icon="crescent" />
-              </span>
+              <img
+                src="./icons/icon-192.png"
+                alt=""
+                aria-hidden="true"
+                className="h-7 w-7 rounded-lg object-cover ring-1 ring-amber-400/35 shadow-sm shrink-0"
+              />
               <strong>Kütüphanem</strong>
             </button>
 

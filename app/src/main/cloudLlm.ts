@@ -52,9 +52,14 @@ export async function fetchEvrenTermsText(
   apiKey: string
 ): Promise<{ version: number; text: string }> {
   const v1 = resolveEvrenV1Base(baseUrl)
+  const key = sanitizeApiKey(apiKey)
   const res = await fetch(`${v1}/terms/text`, {
     method: 'GET',
-    headers: authHeaders(apiKey)
+    headers: {
+      Accept: 'application/json',
+      'X-API-Key': key,
+      Authorization: `Bearer ${key}`
+    }
   })
   const raw = await res.text()
   if (!res.ok) {
@@ -62,8 +67,8 @@ export async function fetchEvrenTermsText(
   }
   try {
     const parsed = JSON.parse(raw) as { version?: number; text?: string; content?: string; terms?: string; message?: string }
-    const text = parsed.text ?? parsed.content ?? parsed.terms ?? parsed.message ?? raw
-    const version = typeof parsed.version === 'number' && parsed.version >= 1 ? parsed.version : 1
+    const text = parsed.content ?? parsed.text ?? parsed.terms ?? parsed.message ?? raw
+    const version = typeof parsed.version === 'number' && parsed.version >= 1 ? Math.trunc(parsed.version) : 1
     return { version, text: String(text) }
   } catch {
     return { version: 1, text: raw }
@@ -76,10 +81,11 @@ export async function acceptEvrenTerms(
   version = 1
 ): Promise<{ ok: boolean; message?: string }> {
   const v1 = resolveEvrenV1Base(baseUrl)
+  const safeVersion = Math.max(1, Math.trunc(Number(version) || 1))
   const res = await fetch(`${v1}/terms/accept`, {
     method: 'POST',
     headers: authHeaders(apiKey),
-    body: JSON.stringify({ version })
+    body: JSON.stringify({ version: safeVersion })
   })
   const raw = await res.text()
   if (!res.ok) {

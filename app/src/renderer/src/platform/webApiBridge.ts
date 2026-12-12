@@ -535,21 +535,44 @@ export function createWebApiBase(): KutuphanemApi {
             ? cleaned
             : `${cleaned}/v1`
       const key = apiKey.trim().replace(/^["'`]+|["'`]+$/g, '').replace(/^bearer\s+/i, '').replace(/\s+/g, '')
-      const res = await fetch(`${v1}/terms/text`, {
-        method: 'GET',
-        headers: { 'Content-Type': 'application/json', 'X-API-Key': key, Authorization: `Bearer ${key}` }
-      })
+      const url = `${v1}/terms/text`
+      const headers = { Accept: 'application/json', 'X-API-Key': key, Authorization: `Bearer ${key}` }
+
+      const parsePayload = (rawOrObj: unknown): { version: number; text: string } => {
+        if (rawOrObj && typeof rawOrObj === 'object') {
+          const parsed = rawOrObj as { version?: number; content?: string; text?: string; terms?: string; message?: string }
+          return {
+            version: typeof parsed.version === 'number' && parsed.version >= 1 ? Math.trunc(parsed.version) : 1,
+            text: String(parsed.content ?? parsed.text ?? parsed.terms ?? parsed.message ?? JSON.stringify(rawOrObj))
+          }
+        }
+        const raw = String(rawOrObj ?? '')
+        try {
+          const parsed = JSON.parse(raw) as { version?: number; content?: string; text?: string; terms?: string; message?: string }
+          return {
+            version: typeof parsed.version === 'number' && parsed.version >= 1 ? Math.trunc(parsed.version) : 1,
+            text: String(parsed.content ?? parsed.text ?? parsed.terms ?? parsed.message ?? raw)
+          }
+        } catch {
+          return { version: 1, text: raw }
+        }
+      }
+
+      const cap = typeof window !== 'undefined' ? (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor : undefined
+      if (cap?.isNativePlatform?.()) {
+        const { CapacitorHttp } = await import('@capacitor/core')
+        const nativeRes = await CapacitorHttp.get({ url, headers })
+        if (nativeRes.status < 200 || nativeRes.status >= 300) {
+          const detail = typeof nativeRes.data === 'string' ? nativeRes.data.slice(0, 200) : JSON.stringify(nativeRes.data ?? '').slice(0, 200)
+          throw new Error(`Kullanım şartları alınamadı (HTTP ${nativeRes.status}): ${detail}`)
+        }
+        return parsePayload(nativeRes.data)
+      }
+
+      const res = await fetch(url, { method: 'GET', headers })
       const raw = await res.text()
       if (!res.ok) throw new Error(`Kullanım şartları alınamadı (HTTP ${res.status}): ${raw.slice(0, 200)}`)
-      try {
-        const parsed = JSON.parse(raw) as { version?: number; text?: string; content?: string; terms?: string; message?: string }
-        return {
-          version: typeof parsed.version === 'number' && parsed.version >= 1 ? parsed.version : 1,
-          text: String(parsed.text ?? parsed.content ?? parsed.terms ?? parsed.message ?? raw)
-        }
-      } catch {
-        return { version: 1, text: raw }
-      }
+      return parsePayload(raw)
     },
     acceptEvrenTerms: async (baseUrl: string, apiKey: string, version = 1) => {
       const cleaned = (baseUrl || 'https://evren-llmapi.ssyz.org.tr/v1/chat/completions').trim().replace(/\/+$/, '')
@@ -561,10 +584,29 @@ export function createWebApiBase(): KutuphanemApi {
             ? cleaned
             : `${cleaned}/v1`
       const key = apiKey.trim().replace(/^["'`]+|["'`]+$/g, '').replace(/^bearer\s+/i, '').replace(/\s+/g, '')
-      const res = await fetch(`${v1}/terms/accept`, {
+      const safeVersion = Math.max(1, Math.trunc(Number(version) || 1))
+      const url = `${v1}/terms/accept`
+      const headers = { 'Content-Type': 'application/json', 'X-API-Key': key, Authorization: `Bearer ${key}` }
+
+      const cap = typeof window !== 'undefined' ? (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor : undefined
+      if (cap?.isNativePlatform?.()) {
+        const { CapacitorHttp } = await import('@capacitor/core')
+        const nativeRes = await CapacitorHttp.post({
+          url,
+          headers,
+          data: { version: safeVersion }
+        })
+        const detail = typeof nativeRes.data === 'string' ? nativeRes.data.slice(0, 200) : JSON.stringify(nativeRes.data ?? '').slice(0, 200)
+        if (nativeRes.status < 200 || nativeRes.status >= 300) {
+          throw new Error(`Kullanım şartları onaylanamadı (HTTP ${nativeRes.status}): ${detail}`)
+        }
+        return { ok: true, message: detail }
+      }
+
+      const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-API-Key': key, Authorization: `Bearer ${key}` },
-        body: JSON.stringify({ version })
+        headers,
+        body: JSON.stringify({ version: safeVersion })
       })
       const raw = await res.text()
       if (!res.ok) throw new Error(`Kullanım şartları onaylanamadı (HTTP ${res.status}): ${raw.slice(0, 200)}`)
@@ -694,7 +736,12 @@ export function createWebApiBase(): KutuphanemApi {
               data: { model: resolvedModel, messages, stream: false }
             })
             if (nativeRes.status < 200 || nativeRes.status >= 300) {
-              const detail = typeof nativeRes.data === 'string' ? nativeRes.data.slice(0, 220) : JSON.stringify(nativeRes.data ?? '').slice(0, 220)
+              const detail = typeof nativeRes.data === 'string' ? nativeRes.data.slice(0, 260) : JSON.stringify(nativeRes.data ?? '').slice(0, 260)
+              if (nativeRes.status === 403 && /terms|kullan[ıi]m\s*[şs]art/i.test(detail)) {
+                const m = detail.match(/"version"\s*:\s*(\d+)|\(v(\d+)\)|\bv(\d+)\b/i)
+                const ver = Number(m?.[1] ?? m?.[2] ?? m?.[3] ?? 1) || 1
+                throw new Error(`EVREN_TERMS_REQUIRED:v${ver}: Evren API kullanım şartlarının güncel sürümünü (v${ver}) onaylamanız gerekiyor.`)
+              }
               throw new Error(`Evren API hatası (HTTP ${nativeRes.status})${detail ? `: ${detail}` : ''}`)
             }
             const parsed = (typeof nativeRes.data === 'string' ? JSON.parse(nativeRes.data) : nativeRes.data) as Parameters<typeof emitCloudContent>[0]

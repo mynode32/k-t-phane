@@ -1186,8 +1186,17 @@ export function AiAssistant({
                 if (typeof window.api?.acceptEvrenTerms !== 'function') return
                 setEvrenTermsPrompt((cur) => (cur ? { ...cur, accepting: true, error: null } : null))
                 try {
-                  const base = cloudSettings.baseUrl || DEFAULT_EVREN_BASE_URL
-                  await window.api.acceptEvrenTerms(base, cloudSettings.apiKey, evrenTermsPrompt.version)
+                  let base = cloudSettings.baseUrl || DEFAULT_EVREN_BASE_URL
+                  let key = cloudSettings.apiKey
+                  if (!key?.trim() && typeof window.api?.getSetting === 'function') {
+                    const [u, k] = await Promise.all([
+                      window.api.getSetting('ai:cloud-base-url'),
+                      window.api.getSetting('ai:cloud-api-key')
+                    ])
+                    if (u?.trim()) base = u.trim()
+                    if (k?.trim()) key = k.trim()
+                  }
+                  await window.api.acceptEvrenTerms(base, key, evrenTermsPrompt.version)
                   const retryText = evrenTermsPrompt.retryPrompt
                   setEvrenTermsPrompt(null)
                   if (retryText.trim()) {

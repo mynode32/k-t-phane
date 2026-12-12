@@ -19,6 +19,37 @@ export const LAST_SEEN_VERSION_KEY = 'kutuphanem:last-seen-version'
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '0.2.4',
+    date: '12 Aralık 2026',
+    headline: 'Esbâb-ı Nüzûl Külliyatı (690 Rivayet), Mobil Seçim Çubuğu, Yeni Hilal Logo & Evren Onay Düzeltmesi',
+    highlights: [
+      {
+        tag: 'Yeni',
+        title: 'Esbâb-ı Nüzûl Külliyatı 10 Kat Genişletildi (690 Rivayet · 81 Sûre · 500 Âyet)',
+        desc: 'İmam el-Vâhidî’nin Esbâb-ı Nüzûl (Humeydân tahkîki, 445 rivayet) ve Mukbil b. Hâdî el-Vâdiî’nin es-Sahîhu’l-Müsned (173 sahîh senedli rivayet) eserleri entegre edildi. “✓ Sadece Sahîh Sened” filtresi ve sıhhat rozeti eklendi.',
+        actionSection: 'quran',
+        actionLabel: 'Esbâb-ı Nüzûl’ü Aç →'
+      },
+      {
+        tag: 'Düzeltme',
+        title: 'Evren API v1 Kullanım Şartları Onayı (Android CORS Düzeltmesi)',
+        desc: 'Android uygulamasında Evren API kullanım şartları metnini okuma ve tek tıkla onaylama işlemi artık doğrudan native CapacitorHttp üzerinden CORS engeline takılmadan çalışır.',
+        actionSection: 'ayarlar',
+        actionLabel: 'Evren Ayarlarına Git →'
+      },
+      {
+        tag: 'Düzeltme',
+        title: 'Mobil Metin Seçim Çubuğu Konumu Düzeltildi',
+        desc: 'Android’de seçili metnin üstünde açılan sistem menüsüyle çakışmaması için Kopyala · Paylaş · Vurgula · Not Yaz · İşaretle çubuğu artık seçimin altında temiz biçimde açılır.'
+      },
+      {
+        tag: 'İyileştirme',
+        title: 'Yeni Zümrüt-Altın Hilal Logosu Her Yerde Aktif',
+        desc: 'Çok çözünürlüklü Windows ikonu (icon.ico), pencere/görev çubuğu ikonu ve uygulama içi üst menü logosu yeni Hilal tasarımıyla güncellendi.'
+      }
+    ]
+  },
+  {
     version: '0.2.3',
     date: '12 Aralık 2026',
     headline: '7 Okuma Teması, Metin Vurgulama/Not Çubuğu, Yeni Hilalli Logo & Kart İndirme',

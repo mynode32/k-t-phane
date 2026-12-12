@@ -132,9 +132,29 @@ export function SelectionToolbar({
 
       savedRangeRef.current = range.cloneRange()
       const vw = window.innerWidth
-      const centerX = Math.max(175, Math.min(vw - 175, rect.left + rect.width / 2))
-      const showBelow = rect.top < 110
-      const y = showBelow ? rect.bottom + 10 : rect.top - 10
+      const vh = window.innerHeight
+      const isTouchMobile =
+        vw < 900 ||
+        (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) ||
+        'ontouchstart' in window
+
+      const centerX =
+        vw < 460
+          ? vw / 2
+          : Math.max(175, Math.min(vw - 175, rect.left + rect.width / 2))
+
+      let showBelow: boolean
+      let y: number
+      if (isTouchMobile) {
+        // Android/iOS native ActionMode ("Kopyala | Tümünü seç | Paylaş") always appears ABOVE the selection.
+        // Place our toolbar cleanly BELOW the selection teardrop handles so they never overlap.
+        showBelow = true
+        const maxBottomY = Math.max(120, vh - 164)
+        y = Math.min(maxBottomY, Math.max(88, rect.bottom + 42))
+      } else {
+        showBelow = rect.top < 110
+        y = showBelow ? rect.bottom + 10 : rect.top - 10
+      }
 
       setMode('bar')
       setNoteBody('')

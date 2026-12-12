@@ -1,6 +1,6 @@
 {
   "name": "kutuphanem",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "type": "module",
   "main": "./out/main/index.js",
@@ -50,6 +50,14 @@
       {
         "from": "resources/full_arabic_sharh.sqlite",
         "to": "full_arabic_sharh.sqlite"
+      },
+      {
+        "from": "resources/icon.ico",
+        "to": "icon.ico"
+      },
+      {
+        "from": "resources/icon.png",
+        "to": "icon.png"
       }
     ],
     "publish": [
@@ -69,7 +77,7 @@
       "include": "build/installer.nsh"
     },
     "win": {
-      "icon": "resources/icon.png",
+      "icon": "resources/icon.ico",
       "target": "nsis"
     }
   },

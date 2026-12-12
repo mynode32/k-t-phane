@@ -44,7 +44,8 @@ if (-not (Test-Path $UpdateYml)) {
   [System.IO.File]::WriteAllText($UpdateYml, $UpdateYmlContent, $Utf8NoBom)
 }
 
-Write-Host "[4/4] Guncel Kutuphanem aciliyor..." -ForegroundColor Green
+Write-Host "[4/4] Windows ikon onbellegi yenileniyor ve guncel Kutuphanem aciliyor..." -ForegroundColor Green
+Start-Process -FilePath "ie4uinit.exe" -ArgumentList "-show" -NoNewWindow -ErrorAction SilentlyContinue
 $Exe = Get-ChildItem -Path $InstallDir -Filter "*.exe" | Select-Object -First 1
 if ($Exe) {
   Start-Process -FilePath $Exe.FullName

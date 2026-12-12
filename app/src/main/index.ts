@@ -112,10 +112,19 @@ import {
 } from './db/queries'
 
 function createWindow(): BrowserWindow {
+  const iconCandidates = [
+    join(process.resourcesPath, 'icon.ico'),
+    join(process.resourcesPath, 'icon.png'),
+    join(__dirname, '../../resources/icon.ico'),
+    join(__dirname, '../../resources/icon.png')
+  ]
+  const appIconPath = iconCandidates.find((p) => existsSync(p))
+
   const win = new BrowserWindow({
     width: 1200,
     height: 800,
     title: 'Kütüphanem',
+    ...(appIconPath ? { icon: appIconPath } : {}),
     show: false,
     backgroundColor: '#050706',
     webPreferences: {
