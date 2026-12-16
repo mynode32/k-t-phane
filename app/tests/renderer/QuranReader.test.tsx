@@ -40,14 +40,16 @@ describe('QuranReader', () => {
     expect(screen.getByText('الرَّحْمَٰنِ')).toBeInTheDocument()
   })
 
-  it('shows the hatim (juz) tracker and marks a juz as read from the reader', async () => {
+  it('provides streamlined Surah/Ayah/Page/Juz navigation without Hizb or Hatim clutter', async () => {
     render(<QuranReader selected={null} onAyahSelect={() => {}} />)
     await screen.findByText('بِسْمِ')
 
-    expect(await screen.findByText('(2/30 cüz)')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: '3. cüz okunmadı' }))
-    expect(window.api.setHatimJuz).toHaveBeenCalledWith(3, true)
+    expect(screen.getByLabelText('Sure seç')).toBeInTheDocument()
+    expect(screen.getByLabelText('Sure içinde ayete git')).toBeInTheDocument()
+    expect(screen.getByLabelText('Mushaf sayfasına git')).toBeInTheDocument()
+    expect(screen.getByLabelText('Cüze git')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Hizb çeyreğine git')).toBeNull()
+    expect(screen.queryByText(/Hatim Karnesi/i)).toBeNull()
   })
 
   it('calls onAyahSelect when a word in an ayah is clicked', async () => {
@@ -165,15 +167,15 @@ describe('QuranReader', () => {
 
   it('disables "previous surah" on surah 1 and "next surah" on the last surah', async () => {
     render(<QuranReader selected={null} onAyahSelect={() => {}} />)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Önceki sure' })).toBeDisabled())
-    fireEvent.click(screen.getByRole('button', { name: 'Sonraki sure' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Sonraki sure' })).toBeDisabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: /Önceki Sûre/i })).toBeDisabled())
+    fireEvent.click(screen.getByRole('button', { name: /Sonraki Sûre/i }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /Sonraki Sûre/i })).toBeDisabled())
   })
 
   it('enables "previous surah" once past the first surah', async () => {
     render(<QuranReader selected={null} onAyahSelect={() => {}} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Sonraki sure' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Önceki sure' })).not.toBeDisabled())
+    fireEvent.click(await screen.findByRole('button', { name: /Sonraki Sûre/i }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /Önceki Sûre/i })).not.toBeDisabled())
   })
 
   it('restores the saved ayah selection on launch, not just the saved surah', async () => {
@@ -216,7 +218,7 @@ describe('QuranReader', () => {
     expect(onAyahSelect).toHaveBeenCalledWith(2, 1)
   })
 
-  it('switches to Esbab-i Nuzul browser tab and loads entries', async () => {
+  it('removes Esbab/Konu tabs, renders inline İniş Sebebi per ayah, and has Mushaf fit/size controls', async () => {
     const listAllAsbabAlNuzul = vi.fn().mockResolvedValue([
       {
         id: 1,
@@ -232,17 +234,30 @@ describe('QuranReader', () => {
       listSurahs: vi.fn().mockResolvedValue([
         { number: 1, name_ar: 'الفاتحة', name_tr: 'Fatiha', ayah_count: 2, revelation_place: 'Mekki' }
       ]),
-      getAyahs: vi.fn().mockResolvedValue([]),
+      getAyahs: vi.fn().mockResolvedValue([
+        { id: 1, surah: 1, ayah: 1, text_uthmani: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ', translation_tr: 'Rahmân ve Rahîm olan Allah adıyla.', page: 1, juz: 1, hizb_quarter: 1 }
+      ]),
+      getAyahsByPage: vi.fn().mockResolvedValue([
+        { id: 1, surah: 1, ayah: 1, text_uthmani: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ', translation_tr: 'Rahmân ve Rahîm olan Allah adıyla.', page: 1, juz: 1, hizb_quarter: 1, surah_name_ar: 'الفاتحة', surah_name_tr: 'Fatiha', revelation_place: 'Mekki' }
+      ]),
       getReadingProgress: vi.fn().mockResolvedValue(null),
       setReadingProgress: vi.fn().mockResolvedValue(undefined),
       listAllAsbabAlNuzul
     })
 
     render(<QuranReader selected={null} onAyahSelect={() => {}} />)
-    fireEvent.click(screen.getByRole('tab', { name: /Esbâb-ı Nüzûl/i }))
+    expect(screen.queryByRole('tab', { name: /Esbâb-ı Nüzûl/i })).toBeNull()
+    expect(screen.queryByRole('tab', { name: /Konu Fihristi/i })).toBeNull()
 
+    const inlineAsbabBtn = await screen.findByRole('button', { name: /İniş Sebebi \(1\)/i })
+    fireEvent.click(inlineAsbabBtn)
     expect(await screen.findByText('Fâtiha iniş sebebi açıklaması')).toBeInTheDocument()
-    expect(listAllAsbabAlNuzul).toHaveBeenCalled()
+
+    // Switch to Mushaf Sayfası and check Ekrana Sığdır + A- / A+ controls
+    fireEvent.click(screen.getByRole('tab', { name: /Mushaf Sayfası/i }))
+    expect(await screen.findByRole('button', { name: 'Ekrana Sığdır' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mushaf yazısını küçült' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mushaf yazısını büyüt' })).toBeInTheDocument()
   })
 
   it('switches to Ayah-Hadith cross matrix tab and loads links', async () => {

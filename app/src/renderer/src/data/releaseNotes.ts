@@ -19,6 +19,37 @@ export const LAST_SEEN_VERSION_KEY = 'kutuphanem:last-seen-version'
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '0.2.9',
+    date: '16 Aralık 2026',
+    headline: 'Yeni Mushaf Hattı, Sadeleşen Kur’an Ekranı & Ekrana Sığdır',
+    highlights: [
+      {
+        tag: 'Yeni',
+        title: 'İnce ve Ferah Mushaf Hattı (Scheherazade New)',
+        desc: 'Kur’an metinleri ince ve keskin harekeli Mushaf hattına geçirildi; “الله” lafızları sıcak altın rengiyle vurgulandı ve âyet numaraları yuvarlak rozet içine alındı.',
+        actionSection: 'quran',
+        actionLabel: 'Kur’an’ı Aç →'
+      },
+      {
+        tag: 'İyileştirme',
+        title: 'Sadeleşen Kur’an Ekranı & Satır İçi İniş Sebebi',
+        desc: 'Gereksiz üst kalabalık (Hatim Karnesi, Hizb, ayrı Esbâb/Konu sekmeleri) kaldırıldı; İniş Sebebi doğrudan ilgili âyetin altında açılıyor.'
+      },
+      {
+        tag: 'Yeni',
+        title: 'Mushaf Sayfası Ekrana Sığdır & A-/A+ Boyut Ayarı',
+        desc: 'Mushaf sayfaları tek ekrana kaydırmadan sığdırılabilir ve A-/A+ ile rahatça ayarlanabilir.'
+      },
+      {
+        tag: 'İyileştirme',
+        title: 'Sûreni Bul Ders Filtresi Sadeleştirildi',
+        desc: 'Sûre listesi yalnızca “Tümü”, “Hoca Dersi Var” ve “Hoca Dersi Yok” olarak 3 net seçeneğe indirildi.',
+        actionSection: 'sure_calis',
+        actionLabel: 'Sûreni Bul →'
+      }
+    ]
+  },
+  {
     version: '0.2.8',
     date: '16 Aralık 2026',
     headline: 'Tek Hızlı Güncelleme & Ana Ekranda Geri Bildirim Kartı',

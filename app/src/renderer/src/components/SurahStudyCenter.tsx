@@ -64,7 +64,7 @@ export function SurahStudyCenter({
   const [srsDeck, setSrsDeck] = useState<SrsWordCard[]>([])
   const [selectedSurahNum, setSelectedSurahNum] = useState<number | null>(initialSurah ?? null)
   const [pickerSearch, setPickerSearch] = useState('')
-  const [pickerFilter, setPickerFilter] = useState<'all' | 'Mekki' | 'Medeni' | 'started' | 'has_lecture'>('all')
+  const [pickerFilter, setPickerFilter] = useState<'all' | 'has_lecture' | 'no_lecture'>('all')
   const [crossRootModal, setCrossRootModal] = useState<{ root: string; loading: boolean; hits: RootOccurrence[] } | null>(null)
 
   // Active surah loaded data
@@ -429,15 +429,8 @@ export function SurahStudyCenter({
         : 0
 
     const filteredSurahs = surahs.filter((s) => {
-      if (pickerFilter === 'Mekki' && s.revelation_place !== 'Mekki') return false
-      if (pickerFilter === 'Medeni' && s.revelation_place !== 'Medeni') return false
       if (pickerFilter === 'has_lecture' && !lectureCountBySurah.has(s.number)) return false
-      if (pickerFilter === 'started') {
-        const c = campsStore.camps[String(s.number)]
-        if (!c || (c.completedAyahs.length === 0 && !c.notes.trim() && campsStore.activeSurah !== s.number)) {
-          return false
-        }
-      }
+      if (pickerFilter === 'no_lecture' && lectureCountBySurah.has(s.number)) return false
       if (!pickerSearch.trim()) return true
       const q = pickerSearch.trim().toLocaleLowerCase('tr-TR')
       return (
@@ -557,10 +550,8 @@ export function SurahStudyCenter({
             {(
               [
                 { id: 'all', label: `Tümü (${surahs.length})` },
-                { id: 'has_lecture', label: `▶ Hoca Dersi (${lectureCountBySurah.size})` },
-                { id: 'Mekki', label: 'Mekkî' },
-                { id: 'Medeni', label: 'Medenî' },
-                { id: 'started', label: 'Çalıştıklarım' }
+                { id: 'has_lecture', label: `▶ Hoca Dersi Var (${lectureCountBySurah.size})` },
+                { id: 'no_lecture', label: `Hoca Dersi Yok (${Math.max(0, surahs.length - lectureCountBySurah.size)})` }
               ] as const
             ).map((f) => (
               <button
