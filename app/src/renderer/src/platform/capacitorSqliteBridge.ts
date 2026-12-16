@@ -114,10 +114,11 @@ export async function checkNativeApkUpdate(baseUrl?: string): Promise<NativeApkU
     const manifest = (typeof resp.data === 'string' ? JSON.parse(resp.data) : resp.data) as {
       version?: string
       nativeVersionCode?: number
+      requiredNativeVersionCode?: number
       apkUrl?: string
     }
     const latestVersion = manifest.version || ''
-    const latestVersionCode = Number(manifest.nativeVersionCode || 0)
+    const latestVersionCode = Number(manifest.requiredNativeVersionCode || manifest.nativeVersionCode || 0)
     const apkUrl =
       manifest.apkUrl ||
       (latestVersion

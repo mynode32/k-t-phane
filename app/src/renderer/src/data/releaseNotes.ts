@@ -19,6 +19,23 @@ export const LAST_SEEN_VERSION_KEY = 'kutuphanem:last-seen-version'
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '0.2.8',
+    date: '16 Aralık 2026',
+    headline: 'Tek Hızlı Güncelleme & Ana Ekranda Geri Bildirim Kartı',
+    highlights: [
+      {
+        tag: 'İyileştirme',
+        title: 'Tek Pencerede Hızlı Güncelleme',
+        desc: 'Artık telefonlarda kafa karıştıran iki ayrı güncelleme şeridi çıkmaz; arayüz güncellemeleri 200 MB APK indirmeden tek dokunuşla 2 saniyede yüklenir.'
+      },
+      {
+        tag: 'Yeni',
+        title: 'Ana Ekranda Görünür Geri Bildirim Kartı',
+        desc: 'Öneri ve hata bildirimleri için ana ekranın hemen altına doğrudan “Geri Bildirim & Öneri Gönder” kartı eklendi.'
+      }
+    ]
+  },
+  {
     version: '0.2.7',
     date: '16 Aralık 2026',
     headline: '107 Sûre Dr. İhsan Şenocak Dersleri, 100 Sahâbî, Riyâzü’s-Sâlihîn Türkçe & Yeni Sade Ana Ekran',

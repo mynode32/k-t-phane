@@ -133,52 +133,48 @@ export default function App(): React.JSX.Element {
     }
     window.addEventListener('beforeinstallprompt', onBeforeInstall)
 
-    // Android APK: check for native APK update or OTA bundle and surface unified in-app UpdateModal
+    // Android APK: prefer fast ~3 MB OTA update first; only prompt full APK reinstall when requiredNativeVersionCode demands it
     let otaTimer: ReturnType<typeof setTimeout> | null = null
     if (isAndroidNativeApp()) {
       otaTimer = setTimeout(() => {
-        checkNativeApkUpdate()
-          .then((info) => {
-            if (info?.hasUpdate) {
-              setNativeApkUpdate(info)
+        checkAndApplyNativeOtaUpdate(undefined, false, false)
+          .then((res) => {
+            if (res?.updated) {
               setUpdateModalState({
-                channel: 'android-apk',
-                stage: 'available',
-                version: info.latestVersion,
-                message: 'Yeni uygulama paketi hazır. Tek dokunuşla indirip güncelleyebilirsiniz.',
-                actionLabel: 'İndir ve Yükle'
+                channel: 'android-ota',
+                stage: 'ready',
+                version: pkg.version,
+                percent: 100,
+                message: 'Yeni güncelleme indirildi ve kullanıma hazır!',
+                actionLabel: 'Kullanmaya Başla'
               })
-              const dismissed = localStorage.getItem('kutuphanem:dismissed-apk-code')
-              if (dismissed !== String(info.latestVersionCode)) {
-                setUpdateModalOpen(true)
-              }
+              setUpdateModalOpen(true)
               return true
             }
             return false
           })
           .catch(() => false)
-          .then((hasApkUpdate) => {
-            if (hasApkUpdate) return
-            return checkAndApplyNativeOtaUpdate(undefined, false, false)
-              .then((res) => {
-                if (res?.updated) {
-                  setUpdateModalState((prev) =>
-                    prev?.channel === 'android-apk'
-                      ? prev
-                      : {
-                          channel: 'android-ota',
-                          stage: 'ready',
-                          version: res.buildId,
-                          percent: 100,
-                          message: 'Yeni güncelleme indirildi ve kullanıma hazır!',
-                          actionLabel: 'Kullanmaya Başla'
-                        }
-                  )
-                  setUpdateModalOpen(true)
+          .then((hasOtaUpdate) => {
+            if (hasOtaUpdate) return
+            return checkNativeApkUpdate()
+              .then((info) => {
+                if (info?.hasUpdate) {
+                  setNativeApkUpdate(info)
+                  setUpdateModalState({
+                    channel: 'android-apk',
+                    stage: 'available',
+                    version: info.latestVersion,
+                    message: 'Yeni uygulama paketi hazır. Tek dokunuşla indirip güncelleyebilirsiniz.',
+                    actionLabel: 'İndir ve Yükle'
+                  })
+                  const dismissed = localStorage.getItem('kutuphanem:dismissed-apk-code')
+                  if (dismissed !== String(info.latestVersionCode)) {
+                    setUpdateModalOpen(true)
+                  }
                 }
               })
               .catch(() => {
-                // Offline or update server unreachable — stay silently on local bundle
+                // Offline
               })
           })
       }, 3000)
@@ -1004,6 +1000,7 @@ export default function App(): React.JSX.Element {
                     setActiveId('mecelle')
                   }}
                   onSearch={searchFromHome}
+                  onOpenFeedback={() => setFeedbackOpen(true)}
                 />
               </section>
             ) : activeId === 'sure_calis' ? (
