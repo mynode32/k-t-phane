@@ -133,7 +133,7 @@ export default function App(): React.JSX.Element {
     }
     window.addEventListener('beforeinstallprompt', onBeforeInstall)
 
-    // Android APK: prefer fast ~3 MB OTA update first; only prompt full APK reinstall when requiredNativeVersionCode demands it
+    // Android APK: ONLY run fast ~3 MB OTA update (never nag to re-download 200 MB APK)
     let otaTimer: ReturnType<typeof setTimeout> | null = null
     if (isAndroidNativeApp()) {
       otaTimer = setTimeout(() => {
@@ -149,35 +149,12 @@ export default function App(): React.JSX.Element {
                 actionLabel: 'Kullanmaya Başla'
               })
               setUpdateModalOpen(true)
-              return true
             }
-            return false
           })
-          .catch(() => false)
-          .then((hasOtaUpdate) => {
-            if (hasOtaUpdate) return
-            return checkNativeApkUpdate()
-              .then((info) => {
-                if (info?.hasUpdate) {
-                  setNativeApkUpdate(info)
-                  setUpdateModalState({
-                    channel: 'android-apk',
-                    stage: 'available',
-                    version: info.latestVersion,
-                    message: 'Yeni uygulama paketi hazır. Tek dokunuşla indirip güncelleyebilirsiniz.',
-                    actionLabel: 'İndir ve Yükle'
-                  })
-                  const dismissed = localStorage.getItem('kutuphanem:dismissed-apk-code')
-                  if (dismissed !== String(info.latestVersionCode)) {
-                    setUpdateModalOpen(true)
-                  }
-                }
-              })
-              .catch(() => {
-                // Offline
-              })
+          .catch(() => {
+            // Offline or update server unreachable — stay silently on local bundle
           })
-      }, 3000)
+      }, 2500)
     }
 
     let unsubDesktopUpdate: (() => void) | undefined

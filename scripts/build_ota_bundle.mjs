@@ -25,9 +25,9 @@ const nativeVersionCode = Math.max(
 const requiredNativeVersionCode = Number(pkg.requiredNativeVersionCode ?? 0)
 const versionInfo = {
   version: versionStr,
-  nativeVersionCode: requiredNativeVersionCode,
+  nativeVersionCode: 0,
   requiredNativeVersionCode,
-  apkUrl: `https://github.com/mynode32/k-t-phane/releases/download/v${versionStr}/Kutuphanem-Android.apk`,
+  apkUrl: '',
   buildId,
   builtAt: new Date().toISOString(),
   bundleUrl: '/ota-bundle.zip'
