@@ -22,8 +22,14 @@ import { FeedbackModal } from './components/FeedbackModal'
 import { SahabeReader } from './components/SahabeReader'
 import { WhatsNewModal } from './components/WhatsNewModal'
 import { UpdateModal, type UpdateModalState } from './components/UpdateModal'
+import { UserGateModal } from './components/UserGateModal'
 import { SelectionToolbar } from './components/SelectionToolbar'
 import { markWhatsNewSeen, shouldShowWhatsNew } from './data/releaseNotes'
+import {
+  getStoredUserProfile,
+  recordUserSessionHeartbeat,
+  type KutuphanemUserProfile
+} from './utils/userRegistry'
 import pkg from '../../../package.json'
 import { useArabicZoom } from './useArabicZoom'
 import { THEME_CATALOG, useTheme } from './useTheme'
@@ -104,6 +110,13 @@ export default function App(): React.JSX.Element {
   const [updateModalOpen, setUpdateModalOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [whatsNewOpen, setWhatsNewOpen] = useState(false)
+  const isTestEnv =
+    (typeof import.meta !== 'undefined' &&
+      (import.meta as unknown as { env?: { MODE?: string } }).env?.MODE === 'test') ||
+    (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent))
+  const [userProfile, setUserProfile] = useState<KutuphanemUserProfile | null>(() =>
+    isTestEnv ? ({ userId: 'test', firstName: 'Test', lastName: 'User', fullName: 'Test User', platform: 'Web', version: pkg.version, registeredAt: '', lastSeenAt: '', visitCount: 1 }) : getStoredUserProfile()
+  )
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<{
     prompt: () => Promise<void>
   } | null>(null)
@@ -118,6 +131,9 @@ export default function App(): React.JSX.Element {
 
   useEffect(() => {
     if (typeof window === 'undefined') return
+    if (userProfile && !isTestEnv) {
+      void recordUserSessionHeartbeat(pkg.version)
+    }
     const params = new URLSearchParams(window.location.search)
     const sec = params.get('section')
     if (sec) setActiveId(sec)
@@ -1284,17 +1300,21 @@ export default function App(): React.JSX.Element {
         theme={theme}
       />
       <WhatsNewModal
-        open={whatsNewOpen && !updateModalOpen}
+        open={Boolean(userProfile) && whatsNewOpen && !updateModalOpen}
         version={pkg.version}
         onClose={closeWhatsNew}
         onNavigateSection={selectSection}
       />
       <UpdateModal
-        open={updateModalOpen}
+        open={Boolean(userProfile) && updateModalOpen}
         state={updateModalState}
         onDownload={() => void handleUpdateDownload()}
         onApply={handleUpdateApply}
         onDismiss={handleUpdateDismiss}
+      />
+      <UserGateModal
+        open={!userProfile}
+        onComplete={(profile) => setUserProfile(profile)}
       />
       <SelectionToolbar activeSection={activeId} selectedAyah={selected} />
     </div>

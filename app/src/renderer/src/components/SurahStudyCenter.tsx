@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type {
   AsbabAlNuzulEntry,
   Ayah,
@@ -94,8 +94,11 @@ export function SurahStudyCenter({
   const [extraSurahLectures, setExtraSurahLectures] = useState<SurahScholarLecture[]>([])
   const [lectureIndex, setLectureIndex] = useState<SurahLectureIndexMap>({})
   const [seriesQuery, setSeriesQuery] = useState('')
+  const [seriesListOpen, setSeriesListOpen] = useState(false)
+  const [onlyWrittenSeries, setOnlyWrittenSeries] = useState(true)
   const [selectedLectureId, setSelectedLectureId] = useState<string | null>(null)
   const [expandedStories, setExpandedStories] = useState<Record<string, boolean>>({})
+  const lectureReaderRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -114,6 +117,8 @@ export function SurahStudyCenter({
     setSelectedLectureId(null)
     setExpandedStories({})
     setSeriesQuery('')
+    setSeriesListOpen(false)
+    setOnlyWrittenSeries(true)
     setExtraSurahLectures([])
     if (!selectedSurahNum) return
     let alive = true
@@ -160,9 +165,13 @@ export function SurahStudyCenter({
   )
   const filteredSeriesVideos = useMemo(() => {
     const q = seriesQuery.trim().toLowerCase()
-    if (!q) return surahSeriesVideos
+    const baseList =
+      onlyWrittenSeries && writtenLectureByVideoId.size > 0
+        ? surahSeriesVideos.filter((v) => writtenLectureByVideoId.has(v.videoId))
+        : surahSeriesVideos
+    if (!q) return baseList
     const num = Number(q)
-    return surahSeriesVideos.filter((v) => {
+    return baseList.filter((v) => {
       if (Number.isFinite(num) && num > 0 && v.ayahStart !== null && v.ayahEnd !== null) {
         if (num >= v.ayahStart && num <= v.ayahEnd) return true
       }
@@ -172,11 +181,20 @@ export function SurahStudyCenter({
         String(v.lessonNo) === q
       )
     })
-  }, [surahSeriesVideos, seriesQuery])
+  }, [surahSeriesVideos, seriesQuery, onlyWrittenSeries, writtenLectureByVideoId])
   const activeLecture = useMemo(
     () => surahLectures.find((l) => l.id === selectedLectureId) ?? surahLectures[0] ?? null,
     [surahLectures, selectedLectureId]
   )
+
+  function openWrittenLecture(lectureId: string): void {
+    setSelectedLectureId(lectureId)
+    setExpandedStories({})
+    setSeriesListOpen(false)
+    window.setTimeout(() => {
+      lectureReaderRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 60)
+  }
 
   // Load 114 surahs + persisted camps + SRS deck once
   useEffect(() => {
@@ -1035,7 +1053,7 @@ export function SurahStudyCenter({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    setSelectedLectureId(written.id)
+                                    openWrittenLecture(written.id)
                                     setActiveTab('dersler')
                                   }}
                                   title={`${written.videoTitle} — Yazılı dersi oku`}
@@ -1638,31 +1656,132 @@ export function SurahStudyCenter({
                 </section>
               ) : (
                 <>
-                  {/* Tüm Sûre Ders Arşivi (Bakara 99 ders, Âl-i İmrân 49 ders, vb.) */}
-                  {surahSeriesVideos.length > 0 && (
+                  {/* Mobil-Öncelikli Üst Ders Seçici & Tüm Dersler Aç/Kapa */}
+                  <div ref={lectureReaderRef} className="space-y-3">
+                    {activeLecture && (
+                      <div className="home-card p-3 sm:p-4 flex flex-col gap-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          {surahLectures.length > 1 ? (
+                            <div className="flex w-full sm:w-auto flex-wrap items-center gap-1.5">
+                              {(() => {
+                                const curIdx = surahLectures.findIndex((l) => l.id === activeLecture.id)
+                                return (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={curIdx <= 0}
+                                      onClick={() => {
+                                        if (curIdx > 0) openWrittenLecture(surahLectures[curIdx - 1].id)
+                                      }}
+                                      className="min-h-[40px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 disabled:opacity-35 hover:bg-stone-50 cursor-pointer"
+                                    >
+                                      ◀ Önceki
+                                    </button>
+                                    <select
+                                      aria-label="Yazılı ders seç"
+                                      value={activeLecture.id}
+                                      onChange={(e) => openWrittenLecture(e.target.value)}
+                                      className="min-w-0 flex-1 sm:flex-initial sm:max-w-sm min-h-[40px] rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 py-1.5 text-xs font-semibold text-stone-800 dark:text-stone-100"
+                                    >
+                                      {surahLectures.map((lec) => (
+                                        <option key={lec.id} value={lec.id}>
+                                          {lec.lessonNo ? `Ders ${lec.lessonNo}` : lec.scholarName}
+                                          {lec.ayahRange ? ` (Âyet ${lec.ayahRange})` : ''} · {lec.durationMinutes} dk
+                                        </option>
+                                      ))}
+                                    </select>
+                                    <button
+                                      type="button"
+                                      disabled={curIdx < 0 || curIdx >= surahLectures.length - 1}
+                                      onClick={() => {
+                                        if (curIdx >= 0 && curIdx < surahLectures.length - 1) {
+                                          openWrittenLecture(surahLectures[curIdx + 1].id)
+                                        }
+                                      }}
+                                      className="min-h-[40px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 disabled:opacity-35 hover:bg-stone-50 cursor-pointer"
+                                    >
+                                      Sonraki ▶
+                                    </button>
+                                  </>
+                                )
+                              })()}
+                            </div>
+                          ) : (
+                            <span className="rounded-xl bg-rubric-700 px-3.5 py-2 text-xs font-semibold text-white">
+                              {activeLecture.scholarName} · {activeLecture.durationMinutes} dk
+                            </span>
+                          )}
+
+                          <div className="flex w-full sm:w-auto flex-wrap items-center gap-1.5">
+                            {surahSeriesVideos.length > 0 && (
+                              <button
+                                type="button"
+                                aria-expanded={seriesListOpen}
+                                onClick={() => setSeriesListOpen((o) => !o)}
+                                className="min-h-[40px] flex-1 sm:flex-initial rounded-xl border border-emerald-500/60 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 transition cursor-pointer"
+                              >
+                                {seriesListOpen
+                                  ? 'Ders Listesini Gizle ▴'
+                                  : `Tüm Ders Listesi (${surahSeriesVideos.length}) ▾`}
+                              </button>
+                            )}
+                            <a
+                              href={`https://www.youtube.com/watch?v=${activeLecture.videoId}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="min-h-[40px] inline-flex items-center justify-center gap-1 rounded-xl border border-amber-400/60 bg-amber-50 dark:bg-amber-950/40 px-3 py-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 transition"
+                            >
+                              <span>YouTube&apos;da İzle</span>
+                              <span aria-hidden="true">↗</span>
+                            </a>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Tüm Sûre Ders Arşivi (Mobilde katlanabilir — yer kaplamaz; yazılı dersi olmayan sûrelerde açık) */}
+                  {surahSeriesVideos.length > 0 && (!activeLecture || seriesListOpen) && (
                     <section className="home-card p-4 sm:p-5 space-y-3.5">
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 dark:border-stone-800 pb-3">
                         <div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="obsidian-pill obsidian-pill--emerald">Resmî Tefsir Serisi</span>
                             <span className="text-xs font-semibold text-stone-500">
-                              {surahSeriesVideos.length} Ders · Dr. İhsan Şenocak
+                              {surahSeriesVideos.length} Ders · {writtenLectureByVideoId.size} Yazılı Okunabilir
                             </span>
                           </div>
                           <h3 className="mt-1 font-serif text-base sm:text-lg font-bold text-stone-900 dark:text-stone-100">
                             {selectedSurah?.name_tr} Sûresi Tüm Tefsir Dersleri
                           </h3>
                         </div>
-                        {surahSeriesVideos.length > 6 && (
-                          <input
-                            type="search"
-                            value={seriesQuery}
-                            onChange={(e) => setSeriesQuery(e.target.value)}
-                            placeholder="Âyet no veya başlık ara (örn. 255)…"
-                            aria-label="Sûre derslerinde ara"
-                            className="w-full sm:w-64 rounded-xl border border-stone-200 bg-white dark:bg-stone-900 px-3 py-1.5 text-xs text-stone-800 dark:text-stone-100 outline-none focus:border-rubric-600"
-                          />
-                        )}
+                        <div className="flex w-full sm:w-auto flex-wrap items-center gap-1.5">
+                          {writtenLectureByVideoId.size > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setOnlyWrittenSeries((v) => !v)}
+                              className={`min-h-[36px] rounded-xl border px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                                onlyWrittenSeries
+                                  ? 'border-emerald-600 bg-emerald-600 text-white'
+                                  : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
+                              }`}
+                            >
+                              {onlyWrittenSeries
+                                ? `Sadece Yazılı (${writtenLectureByVideoId.size})`
+                                : `Tüm Seri (${surahSeriesVideos.length})`}
+                            </button>
+                          )}
+                          {surahSeriesVideos.length > 6 && (
+                            <input
+                              type="search"
+                              value={seriesQuery}
+                              onChange={(e) => setSeriesQuery(e.target.value)}
+                              placeholder="Âyet no veya ders no ara…"
+                              aria-label="Sûre derslerinde ara"
+                              className="w-full sm:w-56 rounded-xl border border-stone-200 bg-white dark:bg-stone-900 px-3 py-1.5 text-xs text-stone-800 dark:text-stone-100 outline-none focus:border-rubric-600"
+                            />
+                          )}
+                        </div>
                       </div>
 
                       {filteredSeriesVideos.length === 0 ? (
@@ -1670,21 +1789,36 @@ export function SurahStudyCenter({
                           &ldquo;{seriesQuery}&rdquo; ile eşleşen ders bulunamadı.
                         </p>
                       ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[340px] overflow-y-auto pr-1">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[360px] overflow-y-auto pr-1">
                           {filteredSeriesVideos.map((vid) => {
                             const written = writtenLectureByVideoId.get(vid.videoId)
                             const isSelectedWritten = written && activeLecture?.id === written.id
                             return (
                               <div
                                 key={vid.videoId}
-                                className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition ${
+                                role={written ? 'button' : undefined}
+                                tabIndex={written ? 0 : undefined}
+                                onClick={written ? () => openWrittenLecture(written.id) : undefined}
+                                onKeyDown={
+                                  written
+                                    ? (e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                          e.preventDefault()
+                                          openWrittenLecture(written.id)
+                                        }
+                                      }
+                                    : undefined
+                                }
+                                className={`min-h-[48px] flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition ${
+                                  written ? 'cursor-pointer' : ''
+                                } ${
                                   isSelectedWritten
                                     ? 'border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/40 ring-1 ring-emerald-500/40'
                                     : 'border-stone-200/80 dark:border-stone-800 bg-white/80 dark:bg-stone-900/60 hover:border-rubric-600/50'
                                 }`}
                               >
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-1.5">
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
                                     <span className="rounded-md bg-rubric-50 dark:bg-rubric-950/50 px-1.5 py-0.5 text-[10px] font-bold text-rubric-700 dark:text-amber-300">
                                       Ders {vid.lessonNo}
                                     </span>
@@ -1698,29 +1832,30 @@ export function SurahStudyCenter({
                                     {vid.title}
                                   </p>
                                 </div>
-                                <div className="flex items-center gap-1 shrink-0">
+                                <div className="flex items-center gap-1.5 shrink-0">
                                   {written && (
                                     <button
                                       type="button"
-                                      onClick={() => {
-                                        setSelectedLectureId(written.id)
-                                        setExpandedStories({})
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        openWrittenLecture(written.id)
                                       }}
-                                      className={`rounded-lg px-2 py-1 text-[10px] font-bold transition cursor-pointer ${
+                                      className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer ${
                                         isSelectedWritten
                                           ? 'bg-emerald-700 text-white'
                                           : 'border border-emerald-500/60 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100'
                                       }`}
                                     >
-                                      {isSelectedWritten ? 'Okunuyor' : '📖 Oku'}
+                                      {isSelectedWritten ? 'Okunuyor ✓' : '📖 Oku'}
                                     </button>
                                   )}
                                   <a
                                     href={`https://www.youtube.com/watch?v=${vid.videoId}`}
                                     target="_blank"
                                     rel="noreferrer"
+                                    onClick={(e) => e.stopPropagation()}
                                     title="YouTube'da izle"
-                                    className="rounded-lg border border-amber-400/60 bg-amber-50 dark:bg-amber-950/40 px-2 py-1 text-[10px] font-bold text-amber-900 dark:text-amber-200 hover:bg-amber-100"
+                                    className="rounded-lg border border-amber-400/60 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1.5 text-[11px] font-bold text-amber-900 dark:text-amber-200 hover:bg-amber-100"
                                   >
                                     ▶ ↗
                                   </a>
@@ -1735,91 +1870,6 @@ export function SurahStudyCenter({
 
                   {activeLecture && (
                 <>
-                  {/* Scholar / Multi-Lesson Switcher */}
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    {surahLectures.length > 4 ? (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {(() => {
-                          const curIdx = surahLectures.findIndex((l) => l.id === activeLecture.id)
-                          return (
-                            <>
-                              <button
-                                type="button"
-                                disabled={curIdx <= 0}
-                                onClick={() => {
-                                  if (curIdx > 0) {
-                                    setSelectedLectureId(surahLectures[curIdx - 1].id)
-                                    setExpandedStories({})
-                                  }
-                                }}
-                                className="rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2.5 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 disabled:opacity-35 hover:bg-stone-50 cursor-pointer"
-                              >
-                                ◀ Önceki Ders
-                              </button>
-                              <select
-                                aria-label="Yazılı ders seç"
-                                value={activeLecture.id}
-                                onChange={(e) => {
-                                  setSelectedLectureId(e.target.value)
-                                  setExpandedStories({})
-                                }}
-                                className="max-w-[280px] sm:max-w-sm rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 py-1.5 text-xs font-semibold text-stone-800 dark:text-stone-100"
-                              >
-                                {surahLectures.map((lec) => (
-                                  <option key={lec.id} value={lec.id}>
-                                    {lec.lessonNo ? `Ders ${lec.lessonNo}` : 'Ders'}
-                                    {lec.ayahRange ? ` (Âyet ${lec.ayahRange})` : ''} · {lec.durationMinutes} dk
-                                  </option>
-                                ))}
-                              </select>
-                              <button
-                                type="button"
-                                disabled={curIdx < 0 || curIdx >= surahLectures.length - 1}
-                                onClick={() => {
-                                  if (curIdx >= 0 && curIdx < surahLectures.length - 1) {
-                                    setSelectedLectureId(surahLectures[curIdx + 1].id)
-                                    setExpandedStories({})
-                                  }
-                                }}
-                                className="rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2.5 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 disabled:opacity-35 hover:bg-stone-50 cursor-pointer"
-                              >
-                                Sonraki Ders ▶
-                              </button>
-                            </>
-                          )
-                        })()}
-                      </div>
-                    ) : (
-                      <div className="flex flex-wrap items-center gap-2">
-                        {surahLectures.map((lec) => {
-                          const selected = lec.id === activeLecture.id
-                          return (
-                            <button
-                              key={lec.id}
-                              type="button"
-                              onClick={() => setSelectedLectureId(lec.id)}
-                              className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
-                                selected
-                                  ? 'bg-rubric-700 text-white shadow-xs'
-                                  : 'border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 hover:bg-stone-50'
-                              }`}
-                            >
-                              {lec.scholarName} · {lec.durationMinutes} dk
-                            </button>
-                          )
-                        })}
-                      </div>
-                    )}
-                    <a
-                      href={`https://www.youtube.com/watch?v=${activeLecture.videoId}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/60 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 transition"
-                    >
-                      <span>Asıl Dersi YouTube&apos;da İzle ({activeLecture.durationMinutes} dk)</span>
-                      <span aria-hidden="true">↗</span>
-                    </a>
-                  </div>
 
                   {/* Lecture Overview Card */}
                   <section className="home-card p-5 sm:p-6 space-y-4">

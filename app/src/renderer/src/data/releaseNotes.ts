@@ -19,6 +19,16 @@ export const LAST_SEEN_VERSION_KEY = 'kutuphanem:last-seen-version'
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '0.3.0',
+    date: '16 Aralık 2026',
+    title: 'Mobilde Hoca Dersleri Düzeltmesi & Kullanıcı Kayıt Sistemi',
+    highlights: [
+      'Sûreni Bul → Hoca Dersleri bölümünde üst kısma hızlı ders geçiş çubuğu eklendi; mobilde derslere dokununca doğrudan okuma alanına geçiyor.',
+      'Uygulama açılışına zorunlu Ad ve Soyad giriş ekranı eklendi.',
+      'Ayarlar en altındaki sürüm yazısına 5 kez dokunarak açılan gizli Yönetici (Kullanıcı Listesi) paneli eklendi.',
+    ],
+  },
+  {
     version: '0.2.9',
     date: '16 Aralık 2026',
     headline: 'Yeni Mushaf Hattı, Sadeleşen Kur’an Ekranı & Ekrana Sığdır',

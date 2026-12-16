@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { AdminUsersModal } from './AdminUsersModal'
 import { THEME_CATALOG, useTheme, type Theme, type DesignStyle } from '../useTheme'
 import { useArabicZoom } from '../useArabicZoom'
 import { CONTENT_PACKAGES, detectPlatform } from '../platform/libraryClient'
@@ -82,6 +83,8 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
 
   const [dataDir, setDataDir] = useState('')
   const [version, setVersion] = useState('')
+  const [adminTapCount, setAdminTapCount] = useState(0)
+  const [adminOpen, setAdminOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
@@ -1436,7 +1439,21 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
         <section className="home-card p-5 space-y-3">
           <div>
             <h2 className="text-sm font-semibold text-stone-900">Sürüm &amp; Geri Bildirim</h2>
-            <p className="mt-1.5 text-sm text-stone-600">Kütüphanem {version || '…'}</p>
+            <p
+              onClick={() => {
+                setAdminTapCount((c) => {
+                  const next = c + 1
+                  if (next >= 5) {
+                    setAdminOpen(true)
+                    return 0
+                  }
+                  return next
+                })
+              }}
+              className="mt-1.5 text-sm text-stone-600 select-none cursor-default"
+            >
+              Kütüphanem {version || '…'}
+            </p>
             <p className="mt-1 text-xs text-stone-500">
               Gördüğünüz bir hatayı veya eklenmesini istediğiniz bir özelliği tek tıkla geliştiriciye iletebilirsiniz.
             </p>
@@ -1479,6 +1496,7 @@ export function Settings(props: SettingsProps = {}): React.JSX.Element {
       </div>
 
       {message && <p className="text-sm font-medium text-rubric-700">{message}</p>}
+      <AdminUsersModal open={adminOpen} onClose={() => setAdminOpen(false)} />
     </div>
   )
 }
