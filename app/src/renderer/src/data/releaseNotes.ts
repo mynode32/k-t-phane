@@ -21,11 +21,27 @@ export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
     version: '0.3.0',
     date: '16 Aralık 2026',
-    title: 'Mobilde Hoca Dersleri Düzeltmesi & Kullanıcı Kayıt Sistemi',
+    headline: 'Mobilde Hoca Dersleri Düzeltmesi & Kullanıcı Kayıt Sistemi',
     highlights: [
-      'Sûreni Bul → Hoca Dersleri bölümünde üst kısma hızlı ders geçiş çubuğu eklendi; mobilde derslere dokununca doğrudan okuma alanına geçiyor.',
-      'Uygulama açılışına zorunlu Ad ve Soyad giriş ekranı eklendi.',
-      'Ayarlar en altındaki sürüm yazısına 5 kez dokunarak açılan gizli Yönetici (Kullanıcı Listesi) paneli eklendi.',
+      {
+        tag: 'Düzeltme',
+        title: 'Mobilde Hoca Dersleri Okuma & Geçiş Düzeltmesi',
+        desc: 'Sûreni Bul → Hoca Dersleri bölümünde üst kısma hızlı ders geçiş çubuğu eklendi; mobilde derslere dokununca doğrudan okuma alanına geçiyor.',
+        actionSection: 'surah-study',
+        actionLabel: 'Sûreni Bul’u Aç →',
+      },
+      {
+        tag: 'Yeni',
+        title: 'Zorunlu Ad ve Soyad Giriş Ekranı',
+        desc: 'Uygulama açılışına zorunlu Ad ve Soyad giriş ekranı eklendi.',
+      },
+      {
+        tag: 'Yeni',
+        title: 'Gizli Yönetici (Kullanıcı Listesi) Paneli',
+        desc: 'Ayarlar en altındaki sürüm yazısına 5 kez dokunarak açılan Yönetici paneli eklendi.',
+        actionSection: 'settings',
+        actionLabel: 'Ayarlar’ı Aç →',
+      },
     ],
   },
   {
