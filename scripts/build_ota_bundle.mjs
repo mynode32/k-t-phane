@@ -20,12 +20,12 @@ const nativeVersionCode = Math.max(
   2,
   (versionParts[0] || 0) * 10000 + (versionParts[1] || 0) * 100 + (versionParts[2] || 0)
 )
-// Only bump requiredNativeVersionCode when Android Java/icon/bundled-DB actually requires a full APK reinstall.
-// For all UI/content/feature updates, phones stay on fast ~3 MB OTA updates instead of re-downloading the 200 MB APK.
-const requiredNativeVersionCode = Number(pkg.requiredNativeVersionCode || 206)
+// Keep requiredNativeVersionCode = 0 by default so NO user (even on older v0.2.6/v0.2.7) is ever prompted to re-download the 200 MB APK.
+// Every phone updates in ~2 seconds via the ~3 MB OTA bundle.
+const requiredNativeVersionCode = Number(pkg.requiredNativeVersionCode ?? 0)
 const versionInfo = {
   version: versionStr,
-  nativeVersionCode,
+  nativeVersionCode: requiredNativeVersionCode,
   requiredNativeVersionCode,
   apkUrl: `https://github.com/mynode32/k-t-phane/releases/download/v${versionStr}/Kutuphanem-Android.apk`,
   buildId,

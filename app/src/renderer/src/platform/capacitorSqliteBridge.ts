@@ -118,7 +118,11 @@ export async function checkNativeApkUpdate(baseUrl?: string): Promise<NativeApkU
       apkUrl?: string
     }
     const latestVersion = manifest.version || ''
-    const latestVersionCode = Number(manifest.requiredNativeVersionCode || manifest.nativeVersionCode || 0)
+    // If requiredNativeVersionCode is explicitly 0, never nag the user to re-download the 200 MB APK (use fast 3 MB OTA instead)
+    if (manifest.requiredNativeVersionCode === 0) {
+      return null
+    }
+    const latestVersionCode = Number(manifest.requiredNativeVersionCode ?? manifest.nativeVersionCode ?? 0)
     const apkUrl =
       manifest.apkUrl ||
       (latestVersion
