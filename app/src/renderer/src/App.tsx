@@ -143,7 +143,7 @@ export default function App(): React.JSX.Element {
               setUpdateModalState({
                 channel: 'android-ota',
                 stage: 'ready',
-                version: pkg.version,
+                version: res.version || pkg.version,
                 percent: 100,
                 message: 'Yeni güncelleme indirildi ve kullanıma hazır!',
                 actionLabel: 'Kullanmaya Başla'
