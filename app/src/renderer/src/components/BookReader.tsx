@@ -785,7 +785,11 @@ export function BookReader({ goTo, onSummarize, scope = 'all' }: BookReaderProps
   return (
     <div className="premium-book-reader flex h-full gap-6">
       {sidebarOpen ? (
-        <aside className="premium-book-reader__toc fixed inset-0 z-50 flex w-full flex-col overflow-hidden bg-[var(--app-canvas-bg)] p-4 pb-24 md:static md:z-auto md:w-80 md:shrink-0 md:border-r md:border-stone-300 md:dark:border-stone-800 md:bg-transparent md:p-0 md:pr-4">
+        <aside
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          className="premium-book-reader__toc fixed inset-0 z-[65] flex w-full flex-col overflow-hidden bg-[var(--app-canvas-bg)] p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-8 md:static md:z-auto md:w-80 md:shrink-0 md:border-r md:border-stone-300 md:dark:border-stone-800 md:bg-transparent md:p-0 md:pr-4"
+        >
         <div className="mb-3 flex items-center justify-between border-b border-stone-200 pb-2 md:hidden">
           <span className="text-xs font-bold uppercase tracking-wider text-stone-500">Kitap & İçindekiler</span>
           <button

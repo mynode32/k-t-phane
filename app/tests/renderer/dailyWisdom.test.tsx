@@ -88,59 +88,26 @@ describe('Home daily wisdom card live integration', () => {
     }
   })
 
-  it('loads live daily ayah & hadith, cycles on next click, and opens exact daily Mecelle article', async () => {
-    const today = getLocalDayNumber()
-    const expectedAyahDay0 = getDailyAyahRef(today, 0)
-    const expectedAyahDay1 = getDailyAyahRef(today, 1)
-    const expectedHadithDay0 = getDailyHadithRef(today, 0)
-    const expectedKaideDay0 = getDailyMecelleArticle(today, 0)
-    const onOpenMecelle = vi.fn()
+  it('renders clean emblem-led Home with direct doors for Quran, Tafsir, Surah, Hadith, and Fiqh', () => {
+    const onSelect = vi.fn()
+    const onSearch = vi.fn()
 
-    render(
-      <Home
-        onSelect={vi.fn()}
-        onOpenBook={vi.fn()}
-        onOpenAyah={vi.fn()}
-        onOpenHadith={vi.fn()}
-        onOpenMecelle={onOpenMecelle}
-        onSearch={vi.fn()}
-      />
-    )
+    render(<Home onSelect={onSelect} onSearch={onSearch} />)
 
-    // Today's ayah loads live from quran.db
-    await waitFor(() => {
-      expect(
-        screen.getByText(`“Canlı veritabanı meali ${expectedAyahDay0.surah}:${expectedAyahDay0.ayah}”`)
-      ).toBeTruthy()
-    })
+    expect(screen.getByRole('heading', { name: 'Kütüphanem' })).toBeTruthy()
+    expect(screen.queryByText(/Günün Âyeti/i)).toBeNull()
+    expect(screen.queryByText(/Kaldığın Yer/i)).toBeNull()
 
-    // Click "Başka hikmet göster →" advances to next day's ayah and shows "Bugüne dön"
-    fireEvent.click(screen.getByRole('button', { name: /Başka hikmet göster/i }))
-    await waitFor(() => {
-      expect(
-        screen.getByText(`“Canlı veritabanı meali ${expectedAyahDay1.surah}:${expectedAyahDay1.ayah}”`)
-      ).toBeTruthy()
-    })
-    const returnTodayBtn = screen.getByRole('button', { name: /Bugüne dön/i })
-    fireEvent.click(returnTodayBtn)
-    await waitFor(() => {
-      expect(
-        screen.getByText(`“Canlı veritabanı meali ${expectedAyahDay0.surah}:${expectedAyahDay0.ayah}”`)
-      ).toBeTruthy()
-    })
+    fireEvent.click(screen.getByRole('heading', { name: 'Tefsir' }).closest('button')!)
+    expect(onSelect).toHaveBeenCalledWith('tefsir')
 
-    // Switch to Hadith tab
-    fireEvent.click(screen.getByRole('button', { name: 'Günün Hadisi' }))
-    await waitFor(() => {
-      expect(
-        screen.getByText(`“Canlı hadis metni ${expectedHadithDay0.bookId}:${expectedHadithDay0.hadithNumber}”`)
-      ).toBeTruthy()
-    })
+    fireEvent.click(screen.getByRole('heading', { name: 'Hadis' }).closest('button')!)
+    expect(onSelect).toHaveBeenCalledWith('hadis')
 
-    // Switch to Mecelle tab and navigate directly to that exact article
-    fireEvent.click(screen.getByRole('button', { name: 'Fıkıh Kâidesi' }))
-    expect(screen.getByText(`Mecelle · Madde ${expectedKaideDay0.no}`)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(`Madde ${expectedKaideDay0.no}`) }))
-    expect(onOpenMecelle).toHaveBeenCalledWith(expectedKaideDay0.no)
+    fireEvent.click(screen.getByRole('heading', { name: 'Sûreni Bul' }).closest('button')!)
+    expect(onSelect).toHaveBeenCalledWith('sure_calis')
+
+    fireEvent.click(screen.getByRole('heading', { name: 'Hanefî Fıkhı' }).closest('button')!)
+    expect(onSelect).toHaveBeenCalledWith('hanefi_fikih')
   })
 })

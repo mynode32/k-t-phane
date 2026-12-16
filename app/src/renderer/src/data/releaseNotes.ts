@@ -19,6 +19,49 @@ export const LAST_SEEN_VERSION_KEY = 'kutuphanem:last-seen-version'
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '0.2.7',
+    date: '16 Aralık 2026',
+    headline: '107 Sûre Dr. İhsan Şenocak Dersleri, 100 Sahâbî, Riyâzü’s-Sâlihîn Türkçe & Yeni Sade Ana Ekran',
+    highlights: [
+      {
+        tag: 'Yeni',
+        title: 'Dr. İhsan Şenocak Tefsir Dersleri (107 Sûre · 498 Ders · Bakara 50 Yazılı Ders)',
+        desc: '102 sûrenin yazılı ilmî ders notu ve 1.450+ açılır uzun kıssasına ek olarak, Bakara Sûresi’nin 50 dersi (66.7 saat) tam yazılı eklendi ve 498 derslik resmî YouTube arşivi âyet bazlı indekslendi.',
+        actionSection: 'sure_calis',
+        actionLabel: 'Sûreni Bul’u Aç →'
+      },
+      {
+        tag: 'Yeni',
+        title: 'Sahabe Arşivi 100 Sahâbîye Çıktı',
+        desc: 'Hulefâ-yi Râşidîn, Aşere-i Mübeşşere, Hanım Sahâbîler, İlim ve Komutan öncülerinden toplam 100 sahâbînin kaynaklı Türkçe biyografisi hazır.',
+        actionSection: 'sahabe',
+        actionLabel: 'Sahabe Arşivini Aç →'
+      },
+      {
+        tag: 'Yeni',
+        title: 'Riyâzü’s-Sâlihîn Türkçe Tamamlandı (%98.7 · 1.854 Hadis)',
+        desc: 'İmam Nevevî’nin Riyâzü’s-Sâlihîn eserindeki 1.854 hadisin Türkçe metni çevrimdışı veritabanına ve tam metin aramasına eklendi.',
+        actionSection: 'hadis',
+        actionLabel: 'Hadis Bölümüne Git →'
+      },
+      {
+        tag: 'Yeni',
+        title: 'Merkezî Güncelleme Penceresi (İndir → Yükle → Kullanıma Hazır)',
+        desc: 'Yeni sürüm geldiğinde ana ekranda tek pencerede indirme, canlı yüzde takibi ve “Kullanıma Hazır!” başlatma deneyimi.'
+      },
+      {
+        tag: 'İyileştirme',
+        title: 'Yeni Sade Ana Ekran & Sûreni Bul Sadeleştirmesi',
+        desc: 'Ana ekran Hilal amblemi ve 8 doğrudan kapıyla sadeleştirildi; Sûreni Bul’dan gereksiz sekmeler kaldırıldı.'
+      },
+      {
+        tag: 'Düzeltme',
+        title: 'Arka Plan Tıklama Sızıntısı Giderildi',
+        desc: 'Açık menü, çekmece ve panellerin arkasındaki butonlara yanlışlıkla tıklanıp ekranların üst üste açılması tamamen çözüldü.'
+      }
+    ]
+  },
+  {
     version: '0.2.6',
     date: '12 Aralık 2026',
     headline: 'Android Uygulama İçi “Tek Tıkla Güncelle” (APK Otomatik Güncelleyici)',

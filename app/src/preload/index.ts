@@ -264,6 +264,7 @@ const api = {
   getSetting: (key: string): Promise<string | null> => ipcRenderer.invoke('settings:get', key),
   setSetting: (key: string, value: string): Promise<void> => ipcRenderer.invoke('settings:set', key, value),
   checkDesktopUpdate: (): Promise<DesktopUpdateStatus> => ipcRenderer.invoke('updater:check'),
+  downloadDesktopUpdate: (): Promise<DesktopUpdateStatus> => ipcRenderer.invoke('updater:download'),
   installDesktopUpdate: (): Promise<void> => ipcRenderer.invoke('updater:install'),
   onDesktopUpdateStatus: (callback: (status: DesktopUpdateStatus) => void): (() => void) => {
     const handler = (_e: Electron.IpcRendererEvent, status: DesktopUpdateStatus): void => callback(status)

@@ -25,3 +25,5 @@ __pycache__/
 app/.vitest/
 .agents/
 graphify-out/
+tanitim_videosu/
+*.mp4

@@ -21,6 +21,7 @@ import { Settings } from './components/Settings'
 import { FeedbackModal } from './components/FeedbackModal'
 import { SahabeReader } from './components/SahabeReader'
 import { WhatsNewModal } from './components/WhatsNewModal'
+import { UpdateModal, type UpdateModalState } from './components/UpdateModal'
 import { SelectionToolbar } from './components/SelectionToolbar'
 import { markWhatsNewSeen, shouldShowWhatsNew } from './data/releaseNotes'
 import pkg from '../../../package.json'
@@ -98,15 +99,9 @@ export default function App(): React.JSX.Element {
   const [drawerPrompt, setDrawerPrompt] = useState<string | null>(null)
   const [focusMode, setFocusMode] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
-  const [otaReadyBuildId, setOtaReadyBuildId] = useState<string | null>(null)
   const [nativeApkUpdate, setNativeApkUpdate] = useState<NativeApkUpdateInfo | null>(null)
-  const [apkDownloading, setApkDownloading] = useState<{
-    percent: number
-    receivedMb: number
-    totalMb: number
-  } | null>(null)
-  const [apkUpdateMsg, setApkUpdateMsg] = useState<string | null>(null)
-  const [desktopUpdateVersion, setDesktopUpdateVersion] = useState<string | null>(null)
+  const [updateModalState, setUpdateModalState] = useState<UpdateModalState | null>(null)
+  const [updateModalOpen, setUpdateModalOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [whatsNewOpen, setWhatsNewOpen] = useState(false)
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<{
@@ -138,40 +133,98 @@ export default function App(): React.JSX.Element {
     }
     window.addEventListener('beforeinstallprompt', onBeforeInstall)
 
-    // Android APK: silently download newer OTA bundle in background & check if a newer native APK (icon/DB/Java) exists
+    // Android APK: check for native APK update or OTA bundle and surface unified in-app UpdateModal
     let otaTimer: ReturnType<typeof setTimeout> | null = null
     if (isAndroidNativeApp()) {
       otaTimer = setTimeout(() => {
-        checkAndApplyNativeOtaUpdate(undefined, false, false)
-          .then((res) => {
-            if (res?.updated) {
-              setOtaReadyBuildId(res.buildId)
-            }
-          })
-          .catch(() => {
-            // Offline or update server unreachable — stay silently on local bundle
-          })
-
         checkNativeApkUpdate()
           .then((info) => {
             if (info?.hasUpdate) {
+              setNativeApkUpdate(info)
+              setUpdateModalState({
+                channel: 'android-apk',
+                stage: 'available',
+                version: info.latestVersion,
+                message: 'Yeni uygulama paketi hazır. Tek dokunuşla indirip güncelleyebilirsiniz.',
+                actionLabel: 'İndir ve Yükle'
+              })
               const dismissed = localStorage.getItem('kutuphanem:dismissed-apk-code')
               if (dismissed !== String(info.latestVersionCode)) {
-                setNativeApkUpdate(info)
+                setUpdateModalOpen(true)
               }
+              return true
             }
+            return false
           })
-          .catch(() => {
-            // Offline
+          .catch(() => false)
+          .then((hasApkUpdate) => {
+            if (hasApkUpdate) return
+            return checkAndApplyNativeOtaUpdate(undefined, false, false)
+              .then((res) => {
+                if (res?.updated) {
+                  setUpdateModalState((prev) =>
+                    prev?.channel === 'android-apk'
+                      ? prev
+                      : {
+                          channel: 'android-ota',
+                          stage: 'ready',
+                          version: res.buildId,
+                          percent: 100,
+                          message: 'Yeni güncelleme indirildi ve kullanıma hazır!',
+                          actionLabel: 'Kullanmaya Başla'
+                        }
+                  )
+                  setUpdateModalOpen(true)
+                }
+              })
+              .catch(() => {
+                // Offline or update server unreachable — stay silently on local bundle
+              })
           })
-      }, 3500)
+      }, 3000)
     }
 
     let unsubDesktopUpdate: (() => void) | undefined
     if (typeof window.api?.onDesktopUpdateStatus === 'function') {
       unsubDesktopUpdate = window.api.onDesktopUpdateStatus((status) => {
-        if (status.state === 'downloaded' && status.version) {
-          setDesktopUpdateVersion(status.version)
+        if (status.state === 'available' && status.version) {
+          setUpdateModalState({
+            channel: 'desktop',
+            stage: 'available',
+            version: status.version,
+            message: 'Yeni Kütüphanem masaüstü sürümü hazır. İndirip hemen kurabilirsiniz.',
+            actionLabel: 'İndir ve Yükle'
+          })
+          setUpdateModalOpen(true)
+        } else if (status.state === 'downloading') {
+          setUpdateModalState((prev) => ({
+            channel: 'desktop',
+            stage: 'downloading',
+            version: status.version ?? prev?.version,
+            percent: status.percent ?? prev?.percent ?? 0,
+            message: status.message || 'Güncelleme indiriliyor…'
+          }))
+          setUpdateModalOpen(true)
+        } else if (status.state === 'downloaded' && status.version) {
+          setUpdateModalState({
+            channel: 'desktop',
+            stage: 'ready',
+            version: status.version,
+            percent: 100,
+            message: 'Güncelleme başarıyla yüklendi. Yeni sürümü hemen kullanmaya başlayabilirsiniz.',
+            actionLabel: 'Kullanmaya Başla'
+          })
+          setUpdateModalOpen(true)
+        } else if (status.state === 'error') {
+          setUpdateModalState((prev) =>
+            prev?.channel === 'desktop'
+              ? {
+                  ...prev,
+                  stage: 'error',
+                  message: status.message || 'Güncelleme indirilemedi.'
+                }
+              : prev
+          )
         }
       })
     }
@@ -317,12 +370,19 @@ export default function App(): React.JSX.Element {
     setWhatsNewOpen(false)
   }
 
+  function closeAllOverlays(): void {
+    setGlobalArabicPopup(null)
+    setAppearanceOpen(false)
+    setAiDrawerOpen(false)
+    setFeedbackOpen(false)
+    setWhatsNewOpen(false)
+  }
+
   function selectSection(id: string): void {
     if (id !== 'tefsir') setTafsirGoTo(null)
     if (QURAN_GROUP_IDS.has(id)) lastQuranTabRef.current = id
     if (ILIMLER_SUBTABS.some((t) => t.id === id)) lastIlimlerTabRef.current = id
-    setGlobalArabicPopup(null)
-    setAppearanceOpen(false)
+    closeAllOverlays()
     setActiveId(id)
   }
 
@@ -382,9 +442,101 @@ export default function App(): React.JSX.Element {
       })
   }
 
+  async function handleUpdateDownload(): Promise<void> {
+    if (!updateModalState) return
+    if (updateModalState.channel === 'desktop') {
+      setUpdateModalState({
+        ...updateModalState,
+        stage: 'downloading',
+        percent: 0,
+        message: 'Güncelleme paketi indiriliyor…'
+      })
+      try {
+        await window.api.downloadDesktopUpdate?.()
+      } catch (err) {
+        setUpdateModalState({
+          ...updateModalState,
+          stage: 'error',
+          message: err instanceof Error ? err.message : 'Güncelleme indirilemedi.'
+        })
+      }
+      return
+    }
+    if (updateModalState.channel === 'android-apk' && nativeApkUpdate) {
+      setUpdateModalState({
+        ...updateModalState,
+        stage: 'downloading',
+        percent: 0,
+        receivedMb: 0,
+        totalMb: 0,
+        message: 'Güncelleme paketi indiriliyor…'
+      })
+      try {
+        const res = await downloadAndInstallNativeApk(
+          nativeApkUpdate.apkUrl,
+          nativeApkUpdate.canInAppInstall,
+          (p) => {
+            setUpdateModalState((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    stage: 'downloading',
+                    percent: p.percent,
+                    receivedMb: p.receivedMb,
+                    totalMb: p.totalMb,
+                    message:
+                      p.totalMb > 0
+                        ? `İndiriliyor: %${p.percent} (${p.receivedMb} / ${p.totalMb} MB)…`
+                        : `İndiriliyor: ${p.receivedMb} MB…`
+                  }
+                : prev
+            )
+          }
+        )
+        setUpdateModalState({
+          channel: 'android-apk',
+          stage: 'ready',
+          version: nativeApkUpdate.latestVersion,
+          percent: 100,
+          message:
+            res.message ||
+            'Güncelleme paketi indirildi ve kullanıma hazır! Açılan sistem ekranında "Güncelle"ye dokunarak tamamlayın.',
+          actionLabel: 'Kurulumu Başlat'
+        })
+      } catch (err) {
+        setUpdateModalState({
+          channel: 'android-apk',
+          stage: 'error',
+          version: nativeApkUpdate.latestVersion,
+          message: err instanceof Error ? err.message : 'Güncelleme başlatılamadı.'
+        })
+      }
+    }
+  }
+
+  function handleUpdateApply(): void {
+    if (!updateModalState) return
+    if (updateModalState.channel === 'android-ota') {
+      void applyPendingNativeOtaReload()
+    } else if (updateModalState.channel === 'desktop') {
+      void window.api.installDesktopUpdate?.()
+    } else if (updateModalState.channel === 'android-apk') {
+      void handleUpdateDownload()
+    }
+  }
+
+  function handleUpdateDismiss(): void {
+    if (updateModalState?.stage === 'downloading') return
+    if (updateModalState?.channel === 'android-apk' && nativeApkUpdate) {
+      localStorage.setItem('kutuphanem:dismissed-apk-code', String(nativeApkUpdate.latestVersionCode))
+    }
+    setUpdateModalOpen(false)
+  }
+
   function goToAyah(surah: number, ayah: number): void {
     setTafsirGoTo(null)
     setSelected({ surah, ayah })
+    closeAllOverlays()
     setActiveId('quran')
   }
 
@@ -396,11 +548,13 @@ export default function App(): React.JSX.Element {
   function goToTafsir(surah: number, ayah: number, sourceId: string, term: string): void {
     setSelected({ surah, ayah })
     setTafsirGoTo({ surah, ayah, sourceId, term, token: Date.now() })
+    closeAllOverlays()
     setActiveId('tefsir')
   }
 
   function goToHadith(bookId: string, hadithNumber: number): void {
     setHadithGoTo({ bookId, hadithNumber })
+    closeAllOverlays()
     setActiveId('hadis')
   }
 
@@ -440,16 +594,19 @@ export default function App(): React.JSX.Element {
 
   function goToBookSection(bookId: string, sectionId: number): void {
     setBookGoTo({ bookId, sectionId })
+    closeAllOverlays()
     setActiveId(resolveBookSection(bookId))
   }
 
   function openBook(bookId: string, sectionId?: number): void {
     setBookGoTo({ bookId, sectionId })
+    closeAllOverlays()
     setActiveId(resolveBookSection(bookId))
   }
 
   function searchFromHome(query: string): void {
     setSearchQuery(query)
+    closeAllOverlays()
     setActiveId('arama')
   }
 
@@ -531,7 +688,28 @@ export default function App(): React.JSX.Element {
               </button>
 
               {appearanceOpen && (
-                <div className="obsidian-popover w-80 p-4 max-h-[82vh] overflow-y-auto" role="dialog" aria-label="Görünüm ve yazı boyutu">
+                <>
+                  <div
+                    aria-hidden="true"
+                    className="fixed inset-0 z-[55] bg-black/25 backdrop-blur-[1px] md:bg-transparent md:backdrop-blur-none"
+                    onPointerDown={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      setAppearanceOpen(false)
+                    }}
+                    onClick={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      setAppearanceOpen(false)
+                    }}
+                  />
+                  <div
+                    className="obsidian-popover w-80 p-4 max-h-[82vh] overflow-y-auto"
+                    role="dialog"
+                    aria-label="Görünüm ve yazı boyutu"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => e.stopPropagation()}
+                  >
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <p className="text-xs font-bold text-stone-900">Tema</p>
@@ -661,6 +839,7 @@ export default function App(): React.JSX.Element {
                     </button>
                   </div>
                 </div>
+                </>
               )}
             </div>
 
@@ -668,6 +847,8 @@ export default function App(): React.JSX.Element {
             <button
               type="button"
               onClick={() => {
+                setAppearanceOpen(false)
+                setGlobalArabicPopup(null)
                 setDrawerPrompt(null)
                 setAiDrawerOpen((prev) => !prev)
               }}
@@ -705,106 +886,21 @@ export default function App(): React.JSX.Element {
         </div>
       )}
 
-      {/* Native Android APK One-Tap Self-Updater Banner (updates icon, splash, DB & Java code in-app) */}
-      {nativeApkUpdate && (
-        <div className="mx-3 mt-1 mb-1 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/50 bg-emerald-950 px-3.5 py-2.5 text-xs text-white shadow-lg">
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold text-amber-200">
-              Yeni Uygulama Paketi Hazır (v{nativeApkUpdate.latestVersion})
-            </p>
-            <p className="text-[11px] text-emerald-100/90">
-              {apkDownloading
-                ? apkDownloading.totalMb > 0
-                  ? `İndiriliyor: %${apkDownloading.percent} (${apkDownloading.receivedMb} / ${apkDownloading.totalMb} MB)…`
-                  : `İndiriliyor: ${apkDownloading.receivedMb} MB…`
-                : apkUpdateMsg || 'Yeni Hilal logosu, açılış ekranı ve 690 kayıtlı Esbâb-ı Nüzûl için tek tıkla güncelleyin.'}
-            </p>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              disabled={apkDownloading !== null}
-              onClick={async () => {
-                setApkUpdateMsg(null)
-                if (nativeApkUpdate.canInAppInstall) {
-                  setApkDownloading({ percent: 0, receivedMb: 0, totalMb: 0 })
-                }
-                try {
-                  const res = await downloadAndInstallNativeApk(
-                    nativeApkUpdate.apkUrl,
-                    nativeApkUpdate.canInAppInstall,
-                    (p) => setApkDownloading(p)
-                  )
-                  setApkDownloading(null)
-                  if (res.message) setApkUpdateMsg(res.message)
-                } catch (err) {
-                  setApkDownloading(null)
-                  setApkUpdateMsg(err instanceof Error ? err.message : 'Güncelleme başlatılamadı.')
-                }
-              }}
-              className="whitespace-nowrap rounded-full bg-amber-400 px-3 py-1 font-bold text-emerald-950 disabled:opacity-60 cursor-pointer"
-            >
-              {apkDownloading ? 'İndiriliyor…' : 'Tek Tıkla Güncelle'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                localStorage.setItem('kutuphanem:dismissed-apk-code', String(nativeApkUpdate.latestVersionCode))
-                setNativeApkUpdate(null)
-              }}
-              className="rounded-full px-2 py-1 text-emerald-200 hover:text-white cursor-pointer"
-            >
-              Sonra
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* OTA Update Ready Pill (Android Native) */}
-      {otaReadyBuildId && (
-        <div className="mx-3 mt-1 mb-1 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-500/50 bg-emerald-900 px-3.5 py-2 text-xs text-white shadow-md">
-          <span className="font-medium">Yeni güncelleme indirildi ve hazır</span>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => void applyPendingNativeOtaReload()}
-              className="whitespace-nowrap rounded-full bg-emerald-400 px-3 py-1 font-bold text-emerald-950 cursor-pointer"
-            >
-              Şimdi Uygula
-            </button>
-            <button
-              type="button"
-              onClick={() => setOtaReadyBuildId(null)}
-              className="rounded-full px-2 py-1 text-emerald-200 hover:text-white cursor-pointer"
-            >
-              Sonra
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Desktop Auto-Update Ready Banner (GitHub Releases) */}
-      {desktopUpdateVersion && (
-        <div className="mx-3 mt-1 mb-1 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-500/50 bg-emerald-950/90 px-4 py-2 text-xs text-emerald-100 shadow-lg">
-          <span>
-            Yeni Kütüphanem masaüstü sürümü indirildi (v{desktopUpdateVersion}).
+      {/* Minimized Update Reminder Pill (shown only if user dismissed UpdateModal with "Daha Sonra") */}
+      {updateModalState && !updateModalOpen && (
+        <div className="mx-3 mt-1 mb-1 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-500/45 bg-emerald-950/95 px-3.5 py-2 text-xs text-white shadow-md">
+          <span className="font-medium text-emerald-100">
+            {updateModalState.stage === 'ready'
+              ? `Güncelleme kullanıma hazır${updateModalState.version ? ` (v${updateModalState.version.replace(/^v/, '')})` : ''}`
+              : `Yeni güncelleme hazır${updateModalState.version ? ` (v${updateModalState.version.replace(/^v/, '')})` : ''}`}
           </span>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => void window.api.installDesktopUpdate?.()}
-              className="whitespace-nowrap rounded-full bg-emerald-400 px-3 py-1 font-bold text-emerald-950 cursor-pointer"
-            >
-              Yeniden Başlat ve Güncelle
-            </button>
-            <button
-              type="button"
-              onClick={() => setDesktopUpdateVersion(null)}
-              className="rounded-full px-2 py-1 text-emerald-200 hover:text-white cursor-pointer"
-            >
-              Sonra
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setUpdateModalOpen(true)}
+            className="whitespace-nowrap rounded-full bg-amber-400 px-3 py-1 font-bold text-emerald-950 hover:bg-amber-300 transition cursor-pointer"
+          >
+            {updateModalState.stage === 'ready' ? 'Kullanmaya Başla' : 'İndir'}
+          </button>
         </div>
       )}
 
@@ -1114,11 +1210,20 @@ export default function App(): React.JSX.Element {
           </div>
         )}
 
-      {/* Slide-Over AI Drawer (Outside obsidian-stage so z-50 clears both top and bottom navbars) */}
+      {/* Slide-Over AI Drawer (Outside obsidian-stage so z-[70] clears both top and bottom navbars) */}
       {aiDrawerOpen && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-black/70 p-2 pt-16 pb-20 md:top-20 md:bottom-3 md:left-auto md:right-3 md:w-full md:max-w-lg md:bg-transparent md:p-0">
+        <div
+          className="fixed inset-0 z-[70] flex flex-col bg-black/70 p-2 pt-16 pb-20 md:top-20 md:bottom-3 md:left-auto md:right-3 md:w-full md:max-w-lg md:bg-transparent md:p-0"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation()
+            setAiDrawerOpen(false)
+          }}
+        >
           <aside
             aria-label="Yapay Zekâ Asistanı Paneli"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
             className="bezel-outer flex flex-1 min-h-0 flex-col"
           >
             <div
@@ -1205,10 +1310,17 @@ export default function App(): React.JSX.Element {
         theme={theme}
       />
       <WhatsNewModal
-        open={whatsNewOpen}
+        open={whatsNewOpen && !updateModalOpen}
         version={pkg.version}
         onClose={closeWhatsNew}
         onNavigateSection={selectSection}
+      />
+      <UpdateModal
+        open={updateModalOpen}
+        state={updateModalState}
+        onDownload={() => void handleUpdateDownload()}
+        onApply={handleUpdateApply}
+        onDismiss={handleUpdateDismiss}
       />
       <SelectionToolbar activeSection={activeId} selectedAyah={selected} />
     </div>

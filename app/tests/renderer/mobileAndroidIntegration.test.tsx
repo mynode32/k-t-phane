@@ -118,8 +118,8 @@ describe('Mobile Android full interaction smoke test', () => {
   it('opens Home and navigates through EVERY mobile tab and menu section without crashing', async () => {
     render(<App />)
 
-    // Home should render
-    expect(await screen.findByText(/Günün Âyeti/i)).toBeInTheDocument()
+    // Home should render clean main doors
+    expect(await screen.findByText(/Çevrimdışı İslâm İlimleri Kütüphanesi/i)).toBeInTheDocument()
 
     // Mobile bottom nav: Kur'an + sub-tabs (Tefsir, Sûreni Bul)
     fireEvent.click(screen.getByRole('button', { name: "Mobil Kur'an" }))

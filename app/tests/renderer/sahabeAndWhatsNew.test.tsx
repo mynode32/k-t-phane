@@ -14,11 +14,11 @@ import {
 import { SahabeReader } from '../../src/renderer/src/components/SahabeReader'
 import { WhatsNewModal } from '../../src/renderer/src/components/WhatsNewModal'
 
-describe('Sahabe veri seti bütünlüğü (40 meşhur sahabe)', () => {
-  it('40 benzersiz sahabe profili içerir ve tüm ilişkiler geçerlidir', () => {
-    expect(SAHABE_LIST.length).toBe(40)
+describe('Sahabe veri seti bütünlüğü (100 meşhur sahabe)', () => {
+  it('100 benzersiz sahabe profili içerir ve tüm ilişkiler geçerlidir', () => {
+    expect(SAHABE_LIST.length).toBe(100)
     const ids = new Set(SAHABE_LIST.map((s) => s.id))
-    expect(ids.size).toBe(40)
+    expect(ids.size).toBe(100)
 
     for (const s of SAHABE_LIST) {
       expect(s.name.length).toBeGreaterThan(3)
@@ -48,7 +48,7 @@ describe('Sahabe veri seti bütünlüğü (40 meşhur sahabe)', () => {
     expect(byArabic[0]?.id).toBe('halid-bin-velid')
 
     const hanimlar = filterSahabeList('', 'hanim')
-    expect(hanimlar.length).toBe(8)
+    expect(hanimlar.length).toBe(16)
   })
 })
 

@@ -245,11 +245,16 @@ export function QuranStudyPanel({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-black/65 p-2.5 pt-16 pb-20 backdrop-blur-xs lg:top-20 lg:bottom-4 lg:left-auto lg:right-4 lg:w-[440px] lg:bg-transparent lg:p-0 lg:backdrop-blur-none"
-      onClick={onClose}
+      className="fixed inset-0 z-[65] flex flex-col bg-black/65 p-2.5 pt-16 pb-20 backdrop-blur-xs lg:top-20 lg:bottom-4 lg:left-auto lg:right-4 lg:w-[440px] lg:bg-transparent lg:p-0 lg:backdrop-blur-none"
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation()
+        onClose()
+      }}
     >
       <aside
         aria-label="Kur'an Çalışma Paneli"
+        onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
         className="bezel-outer flex flex-1 min-h-0 flex-col shadow-2xl"
       >

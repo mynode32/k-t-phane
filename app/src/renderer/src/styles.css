@@ -913,7 +913,8 @@ input[type="radio"] {
 
 .obsidian-stage {
   position: relative;
-  z-index: 10;
+  /* z-index intentionally omitted (auto) so fixed modals/drawers inside child views
+     escape the stage and layer cleanly above top/bottom navbars without click-through */
   flex: 1;
   min-height: 0;
   display: flex;

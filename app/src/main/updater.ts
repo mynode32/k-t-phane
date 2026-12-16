@@ -19,7 +19,7 @@ export function setupDesktopAutoUpdater(
   if (initialized) return
   initialized = true
 
-  autoUpdater.autoDownload = true
+  autoUpdater.autoDownload = false
   autoUpdater.autoInstallOnAppQuit = true
 
   const broadcast = (status: DesktopUpdateStatus): void => {
@@ -37,7 +37,7 @@ export function setupDesktopAutoUpdater(
     broadcast({
       state: 'available',
       version: info.version,
-      message: `Yeni sürüm bulundu (v${info.version}), indiriliyor…`
+      message: `Yeni sürüm bulundu (v${info.version}). İndirmeye hazır.`
     })
   })
 
@@ -86,6 +86,29 @@ export function setupDesktopAutoUpdater(
     try {
       await autoUpdater.checkForUpdates()
       return { state: 'checking' }
+    } catch (err) {
+      const status: DesktopUpdateStatus = {
+        state: 'error',
+        message: err instanceof Error ? err.message : String(err)
+      }
+      broadcast(status)
+      return status
+    }
+  })
+
+  ipcMain.handle('updater:download', async () => {
+    if (!app.isPackaged) {
+      const status: DesktopUpdateStatus = {
+        state: 'error',
+        message: 'Geliştirme modunda indirme pasiftir.'
+      }
+      broadcast(status)
+      return status
+    }
+    try {
+      broadcast({ state: 'downloading', percent: 0, message: 'Güncelleme indiriliyor (%0)…' })
+      await autoUpdater.downloadUpdate()
+      return { state: 'downloading' }
     } catch (err) {
       const status: DesktopUpdateStatus = {
         state: 'error',

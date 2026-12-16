@@ -48,7 +48,7 @@ export const HADITH_BOOK_META: Record<string, HadithBookMetaInfo> = {
   'musnad-ahmad': { hasTurkish: false, turkishCoverageLabel: 'Arapça Asıl · AI Çeviri', shortBadge: 'Müsned' },
   'mishkat-al-masabih': { hasTurkish: false, turkishCoverageLabel: 'Arapça Asıl · AI Çeviri', shortBadge: 'Mişkât' },
   'sunan-al-darimi': { hasTurkish: false, turkishCoverageLabel: 'Arapça Asıl · AI Çeviri', shortBadge: 'Sünen' },
-  'riyad-al-salihin': { hasTurkish: false, turkishCoverageLabel: 'Arapça Tam Metin · AI Çeviri', shortBadge: 'Riyâz' }
+  'riyad-al-salihin': { hasTurkish: true, turkishCoverageLabel: 'Tam Türkçe Hazır', shortBadge: 'Riyâz' }
 }
 
 export function isBookTurkishReady(bookId: string): boolean {

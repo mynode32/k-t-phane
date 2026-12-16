@@ -856,6 +856,7 @@ export function createWebApiBase(): KutuphanemApi {
     downloadSurahAudio: async (_reciterId, surah, total) => ({ surah, downloaded: 0, total }),
     onAudioDownloadProgress: () => () => undefined,
     checkDesktopUpdate: async () => ({ state: 'idle' as const }),
+    downloadDesktopUpdate: async () => ({ state: 'idle' as const }),
     installDesktopUpdate: async () => undefined,
     onDesktopUpdateStatus: () => () => undefined,
     checkLibraryPackUpdates: async () => [],

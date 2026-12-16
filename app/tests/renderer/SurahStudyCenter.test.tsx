@@ -211,7 +211,7 @@ describe('SurahStudyCenter UI', () => {
     })
   })
 
-  it('opens a surah from picker and navigates across all 6 study tabs', async () => {
+  it('opens a surah from picker and navigates across the 5 streamlined study tabs', async () => {
     render(<SurahStudyCenter />)
 
     const vakiaBtn = await screen.findByText('Vâkıa')
@@ -221,6 +221,10 @@ describe('SurahStudyCenter UI', () => {
       expect(screen.getByText(/56\. Vâkıa Sûresi/)).toBeTruthy()
     })
 
+    // Removed tabs should not exist
+    expect(screen.queryByRole('tab', { name: /Gramer/ })).toBeNull()
+    expect(screen.queryByRole('tab', { name: /Kitaplarda/ })).toBeNull()
+
     // Tab 2: Sahih Hadiths (deduplicated)
     fireEvent.click(screen.getByRole('tab', { name: /Sahîh Hadisler/ }))
     expect(await screen.findByText(/Sahîh-i Müslim #999/)).toBeTruthy()
@@ -229,12 +233,12 @@ describe('SurahStudyCenter UI', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Zor Kelimeler/ }))
     expect(await screen.findByText(/olacak vak'a/)).toBeTruthy()
 
-    // Tab 5: Zero-redundancy Tafsir
+    // Tab 4: Zero-redundancy Tafsir
     fireEvent.click(screen.getByRole('tab', { name: /Tekrarsız Tefsir/ }))
     expect(await screen.findByText(/Kıyamet kesin olarak koptuğu zaman/)).toBeTruthy()
 
-    // Tab 6: Classical books
-    fireEvent.click(screen.getByRole('tab', { name: /Kitaplarda/ }))
-    expect(await screen.findByText(/el-Ezkâr/)).toBeTruthy()
+    // Tab 5: Hoca Dersleri
+    fireEvent.click(screen.getByRole('tab', { name: /Hoca Dersleri/ }))
+    expect(await screen.findByText(/Dr\. İhsan Şenocak · Tefsir Dersleri/)).toBeTruthy()
   })
 })

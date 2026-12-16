@@ -2198,7 +2198,7 @@ export function HadithReader({ goTo, onGoToAyah, onSummarize }: HadithReaderProp
                   >
                     {turkishReadyBooks.length > 0 && arabicOnlyBooks.length > 0 ? (
                       <>
-                        <optgroup label="Türkçe Hazır (Kütüb-i Sitte & Muvattâ)">
+                        <optgroup label="Türkçe Hazır (Kütüb-i Sitte, Muvattâ & Riyâzü's-Sâlihîn)">
                           {turkishReadyBooks.map((book) => (
                             <option key={book.id} value={book.id}>
                               {book.title}
