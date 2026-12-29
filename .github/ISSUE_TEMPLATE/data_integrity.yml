@@ -1,0 +1,32 @@
+name: Text / Data Provenance Issue
+description: Report a misaligned ayah/hadith mapping, missing attribution, or importer parsing error.
+title: "[Data]: "
+labels: ["data-integrity"]
+body:
+  - type: dropdown
+    id: corpus
+    attributes:
+      label: Affected Corpus
+      options:
+        - Qur'an / Meâl
+        - Tafsir
+        - Hadith / Sharh
+        - Classical Books / Fiqh / Mecelle
+        - Lexicon / Morphology
+        - Sunnet & Zikir
+    validations:
+      required: true
+  - type: input
+    id: reference
+    attributes:
+      label: Exact Reference
+      placeholder: e.g. Surah 2:255 (Tabari) or Sahih Bukhari #1
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What is Incorrect?
+      description: Describe the mismatch, missing range, or provenance discrepancy. Remember that original Arabic source texts are preserved faithfully as imported.
+    validations:
+      required: true

@@ -1,0 +1,28 @@
+name: Feature Request
+description: Suggest a new capability, reading enhancement, or scholarly workflow improvement.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Study Workflow
+      description: What scholarly or reading workflow would this improve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the feature or behavior you envision.
+    validations:
+      required: true
+  - type: checkboxes
+    id: platforms
+    attributes:
+      label: Target Platforms
+      options:
+        - label: Windows Desktop (Electron)
+        - label: Android (Capacitor)
+        - label: Web / PWA
+        - label: Importers / Database Schema
