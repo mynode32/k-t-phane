@@ -58,10 +58,18 @@ export function Favorites(props: FavoritesProps): React.JSX.Element {
 
   function goToRecent(r: RecentlyRead): void {
     if (r.book_id === 'quran') {
-      const { surah, ayah } = JSON.parse(r.position) as { surah: number; ayah: number }
-      props.onGoToAyah(surah, ayah)
+      try {
+        const parsed = JSON.parse(r.position) as { surah?: number; ayah?: number }
+        if (typeof parsed.surah === 'number' && typeof parsed.ayah === 'number') {
+          props.onGoToAyah(parsed.surah, parsed.ayah)
+          return
+        }
+      } catch {
+        // fallback below
+      }
+      props.onGoToAyah(1, 1)
     } else {
-      props.onGoToBookSection(r.book_id, Number(r.position))
+      props.onGoToBookSection(r.book_id, Number(r.position) || 1)
     }
   }
 

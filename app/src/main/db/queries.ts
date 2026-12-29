@@ -1078,6 +1078,10 @@ export interface DictionaryMatch {
   headword_ar: string
   meaning_tr: string
   source: string
+  meanings_secondary?: string
+  morphology_note?: string
+  example_ar?: string
+  example_tr?: string
 }
 
 export interface ArabicWordBreakdown {
@@ -1385,6 +1389,123 @@ function generateArabicStems(norm: string): string[] {
   return Array.from(candidates)
 }
 
+const TEVAKKU_SOURCE_LABEL = 'Tevakku'
+
+interface TevakkuDictRow {
+  word_ar: string
+  word_norm: string
+  meanings_primary: string
+  meanings_secondary: string | null
+  morphology_note: string | null
+  example_ar: string | null
+  example_tr: string | null
+}
+
+function normalizeTevakkuKey(text: string): string {
+  return text
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/[‎‏؜]/g, '')
+    .replace(/[إأآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** Dedup key that merges orthographically identical vocalizations (e.g. صَلَاة vs صَلاة, كِتَاب vs كِتَابٌ)
+ *  while keeping genuinely different vowel forms (عَلَم vs عَلِمَ vs عَلَّمَ) separate. */
+function tevakkuVocalizedDedupKey(wordAr: string): string {
+  return wordAr
+    .trim()
+    .replace(/[\u064B\u064C\u064D\u0652]/g, '') // drop tanwin & sukun
+    .replace(/\u064E(?=[اآأإى])/g, '') // fatha before alef is redundant (صَلَاة == صَلاة)
+    .replace(/\u064F(?=و)/g, '') // damma before waw
+    .replace(/\u0650(?=ي)/g, '') // kasra before ya
+    .replace(/\u0640/g, '')
+}
+
+function mergeMeaningLists(a?: string | null, b?: string | null): string {
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const src of [a, b]) {
+    if (!src) continue
+    for (const part of src.split(' · ')) {
+      const clean = part.trim()
+      if (!clean) continue
+      const low = clean.toLocaleLowerCase('tr-TR')
+      if (!seen.has(low)) {
+        seen.add(low)
+        out.push(clean)
+      }
+    }
+  }
+  return out.join(' · ')
+}
+
+function mergeTevakkuRows(rows: TevakkuDictRow[]): TevakkuDictRow[] {
+  const byKey = new Map<string, TevakkuDictRow>()
+  for (const r of rows) {
+    const k = tevakkuVocalizedDedupKey(r.word_ar)
+    const existing = byKey.get(k)
+    if (!existing) {
+      byKey.set(k, { ...r })
+      continue
+    }
+    const mergedPrimary = mergeMeaningLists(existing.meanings_primary, r.meanings_primary)
+    const primarySet = new Set(mergedPrimary.split(' · ').map((s) => s.toLocaleLowerCase('tr-TR')))
+    const mergedSecondaryRaw = mergeMeaningLists(existing.meanings_secondary, r.meanings_secondary)
+    const mergedSecondary = mergedSecondaryRaw
+      .split(' · ')
+      .filter((s) => s && !primarySet.has(s.toLocaleLowerCase('tr-TR')))
+      .join(' · ')
+    existing.meanings_primary = mergedPrimary
+    existing.meanings_secondary = mergedSecondary || null
+    if (!existing.morphology_note && r.morphology_note) existing.morphology_note = r.morphology_note
+    if (!existing.example_ar && r.example_ar) {
+      existing.example_ar = r.example_ar
+      existing.example_tr = r.example_tr
+    }
+  }
+  return Array.from(byKey.values())
+}
+
+function expandTevakkuKeys(keys: string[]): string[] {
+  const out = new Set<string>()
+  for (const rawKey of keys) {
+    const k = normalizeTevakkuKey(rawKey)
+    if (!k) continue
+    out.add(k)
+    if (k.endsWith('ه') && k.length >= 2) out.add(`${k.slice(0, -1)}ة`)
+    if (k.endsWith('ة') && k.length >= 2) out.add(`${k.slice(0, -1)}ه`)
+  }
+  return Array.from(out)
+}
+
+function mapTevakkuRowToMatch(row: TevakkuDictRow): DictionaryMatch {
+  const match: DictionaryMatch = {
+    headword_ar: row.word_ar,
+    meaning_tr: row.meanings_primary,
+    source: TEVAKKU_SOURCE_LABEL
+  }
+  if (row.meanings_secondary) match.meanings_secondary = row.meanings_secondary
+  if (row.morphology_note) match.morphology_note = row.morphology_note
+  if (row.example_ar) match.example_ar = row.example_ar
+  if (row.example_tr) match.example_tr = row.example_tr
+  return match
+}
+
+function hasArabicDictionaryTable(lugat: Database.Database): boolean {
+  try {
+    const row = lugat
+      .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='arabic_dictionary' LIMIT 1")
+      .get()
+    return Boolean(row)
+  } catch {
+    return false
+  }
+}
+
 function cleanArabicToken(token: string): string {
   return token.replace(/^[^\u0600-\u06FF]+|[^\u0600-\u06FF]+$/g, '').trim()
 }
@@ -1394,6 +1515,7 @@ export function searchDictionary(dbs: Databases, query: string): DictionaryMatch
   if (!raw) return []
 
   const isArabic = /[\u0600-\u06FF]/.test(raw)
+  const hasRichDict = hasArabicDictionaryTable(dbs.lugat)
 
   if (isArabic) {
     const cleanedRaw = cleanArabicToken(raw)
@@ -1423,10 +1545,46 @@ export function searchDictionary(dbs: Databases, query: string): DictionaryMatch
       // ignore if table not present in minimal test schema
     }
 
+    const queryTevakkuByKeys = (keys: string[], limit = 14): TevakkuDictRow[] => {
+      if (!hasRichDict || keys.length === 0) return []
+      const expanded = expandTevakkuKeys(keys).slice(0, 24)
+      if (expanded.length === 0) return []
+      const placeholders = expanded.map(() => '?').join(', ')
+      try {
+        return dbs.lugat
+          .prepare(
+            `SELECT word_ar, word_norm, meanings_primary, meanings_secondary, morphology_note, example_ar, example_tr
+             FROM arabic_dictionary
+             WHERE word_norm IN (${placeholders})
+             LIMIT ?`
+          )
+          .all(...expanded, limit) as TevakkuDictRow[]
+      } catch {
+        return []
+      }
+    }
+
+    const queryTevakkuByMorphology = (normKey: string, limit = 6): TevakkuDictRow[] => {
+      if (!hasRichDict || normKey.length < 3) return []
+      try {
+        return dbs.lugat
+          .prepare(
+            `SELECT word_ar, word_norm, meanings_primary, meanings_secondary, morphology_note, example_ar, example_tr
+             FROM arabic_dictionary
+             WHERE morphology_norm LIKE ?
+             LIMIT ?`
+          )
+          .all(`%${normKey}%`, limit) as TevakkuDictRow[]
+      } catch {
+        return []
+      }
+    }
+
     const findBestSingleWordMatches = (tokenAr: string): DictionaryMatch[] => {
       const cleanedTok = cleanArabicToken(tokenAr)
       const normToken = normalizeArabic(cleanedTok)
       const canonToken = canonicalizeArabic(cleanedTok)
+      const tevakkuKey = normalizeTevakkuKey(cleanedTok)
       if (!normToken) return []
 
       const results: DictionaryMatch[] = []
@@ -1440,19 +1598,46 @@ export function searchDictionary(dbs: Databases, query: string): DictionaryMatch
         }
       }
 
-      // 1a. Exact vocalized match in Quran word translations (prevents خُسْرٍ noun from matching خَسِرَ verb)
+      // 1a. Exact Tevakku comprehensive dictionary match (B-tree indexed on word_norm)
+      // When Tevakku matches, return ONLY clean deduplicated Tevakku entries (no Vikisözlük / Kur'an duplicates).
+      const directTevakku = mergeTevakkuRows(queryTevakkuByKeys([tevakkuKey, canonToken], 16))
+      const exactVocalizedTevakku = directTevakku.filter((r) => cleanArabicToken(r.word_ar) === cleanedTok)
+      const otherVocalizedTevakku = directTevakku.filter((r) => cleanArabicToken(r.word_ar) !== cleanedTok)
+      for (const r of [...exactVocalizedTevakku, ...otherVocalizedTevakku]) {
+        pushUnique(mapTevakkuRowToMatch(r))
+      }
+
+      if (results.length > 0) {
+        return results.slice(0, 16)
+      }
+
+      // 1b. Plural / Morphology note lookup in Tevakku (e.g. مساجد -> مسجد where morphology_note has ç. مساجد)
+      const morphTevakku = mergeTevakkuRows(queryTevakkuByMorphology(tevakkuKey, 8))
+      for (const r of morphTevakku) {
+        pushUnique(mapTevakkuRowToMatch(r))
+      }
+      if (results.length > 0) {
+        return results.slice(0, 12)
+      }
+
+      // 1c. Stem / Affix-stripped lookup in Tevakku (e.g. بالمسجد -> مسجد, والكتاب -> كتاب, يكتبون -> كتب)
+      const stems = Array.from(
+        new Set([...generateArabicStems(tevakkuKey), ...generateArabicStems(canonToken)])
+      ).filter((s) => s !== normToken && s !== canonToken && s !== tevakkuKey)
+
+      const stemTevakku = mergeTevakkuRows(queryTevakkuByKeys(stems, 14))
+      for (const r of stemTevakku) {
+        pushUnique(mapTevakkuRowToMatch(r))
+      }
+      if (results.length > 0) {
+        return results.slice(0, 14)
+      }
+
+      // 2. Fallback to Quran word translations & Legacy Dictionary ONLY when Tevakku had no hit
       for (const r of quranRows) {
         if (cleanArabicToken(r.text_ar) === cleanedTok) {
           pushUnique({ headword_ar: r.text_ar, meaning_tr: r.meaning_tr, source: "Kur'an (Açık Kuran)" })
           if (results.length >= 6) break
-        }
-      }
-
-      // 1b. Exact canonical/normalized matches in Quran & Dictionary
-      for (const r of quranRows) {
-        if (canonicalizeArabic(r.text_ar) === canonToken || normalizeArabic(r.text_ar) === normToken) {
-          pushUnique({ headword_ar: r.text_ar, meaning_tr: r.meaning_tr, source: "Kur'an (Açık Kuran)" })
-          if (results.length >= 10) break
         }
       }
       for (const r of dictRows) {
@@ -1460,36 +1645,24 @@ export function searchDictionary(dbs: Databases, query: string): DictionaryMatch
           pushUnique({ headword_ar: r.headword_ar, meaning_tr: r.meaning_tr, source: r.source })
         }
       }
-
-      // 2. Substring matches in Quran & Dictionary
       for (const r of quranRows) {
-        if (results.length >= 12) break
-        const n = canonicalizeArabic(r.text_ar)
-        if (n !== canonToken && n.includes(canonToken)) {
+        if (canonicalizeArabic(r.text_ar) === canonToken || normalizeArabic(r.text_ar) === normToken) {
           pushUnique({ headword_ar: r.text_ar, meaning_tr: r.meaning_tr, source: "Kur'an (Açık Kuran)" })
-        }
-      }
-      for (const r of dictRows) {
-        const n = canonicalizeArabic(r.headword_ar)
-        if (n !== canonToken && n.includes(canonToken)) {
-          pushUnique({ headword_ar: r.headword_ar, meaning_tr: r.meaning_tr, source: r.source })
+          if (results.length >= 10) break
         }
       }
 
       if (results.length > 0) {
-        return results
+        return results.slice(0, 16)
       }
 
-      // 3. Stem / Affix-stripped lookup + Classical Lexicon + Mufredat
-      const stems = generateArabicStems(canonToken)
-      for (const stem of stems) {
+      for (const stem of [canonToken, ...stems]) {
         if (CLASSICAL_ARABIC_LEXICON[stem]) {
           pushUnique(CLASSICAL_ARABIC_LEXICON[stem])
         }
       }
 
       for (const stem of stems) {
-        if (stem === normToken || stem === canonToken) continue
         for (const r of quranRows) {
           if (canonicalizeArabic(r.text_ar) === stem || normalizeArabic(r.text_ar) === stem) {
             pushUnique({ headword_ar: r.text_ar, meaning_tr: r.meaning_tr, source: "Kur'an (Açık Kuran)" })
@@ -1512,7 +1685,46 @@ export function searchDictionary(dbs: Databases, query: string): DictionaryMatch
         }
       }
 
-      return results.slice(0, 15)
+      if (results.length > 0) {
+        return results.slice(0, 16)
+      }
+
+      // 3. Prefix fallback in Tevakku, then Quran & Dictionary
+      if (hasRichDict && tevakkuKey.length >= 2) {
+        try {
+          const prefixRows = mergeTevakkuRows(
+            dbs.lugat
+              .prepare(
+                `SELECT word_ar, word_norm, meanings_primary, meanings_secondary, morphology_note, example_ar, example_tr
+                 FROM arabic_dictionary
+                 WHERE word_norm LIKE ?
+                 LIMIT 12`
+              )
+              .all(`${tevakkuKey}%`) as TevakkuDictRow[]
+          )
+          for (const r of prefixRows) pushUnique(mapTevakkuRowToMatch(r))
+        } catch {
+          // ignore
+        }
+      }
+      if (results.length > 0) {
+        return results.slice(0, 14)
+      }
+      for (const r of quranRows) {
+        if (results.length >= 10) break
+        const n = canonicalizeArabic(r.text_ar)
+        if (n !== canonToken && n.includes(canonToken)) {
+          pushUnique({ headword_ar: r.text_ar, meaning_tr: r.meaning_tr, source: "Kur'an (Açık Kuran)" })
+        }
+      }
+      for (const r of dictRows) {
+        const n = canonicalizeArabic(r.headword_ar)
+        if (n !== canonToken && n.includes(canonToken)) {
+          pushUnique({ headword_ar: r.headword_ar, meaning_tr: r.meaning_tr, source: r.source })
+        }
+      }
+
+      return results.slice(0, 16)
     }
 
     // Check if multi-word Arabic expression or sentence
@@ -1535,25 +1747,83 @@ export function searchDictionary(dbs: Databases, query: string): DictionaryMatch
       seenWords.add(normW)
       const matches = findBestSingleWordMatches(word)
       if (matches.length > 0) {
-        phraseResults.push({
-          headword_ar: matches[0].headword_ar === word ? word : `${word} (${matches[0].headword_ar})`,
-          meaning_tr: matches[0].meaning_tr,
-          source: matches[0].source
-        })
+        const top = matches[0]
+        const item: DictionaryMatch = {
+          headword_ar: top.headword_ar === word ? word : `${word} (${top.headword_ar})`,
+          meaning_tr: top.meaning_tr,
+          source: top.source
+        }
+        if (top.meanings_secondary) item.meanings_secondary = top.meanings_secondary
+        if (top.morphology_note) item.morphology_note = top.morphology_note
+        phraseResults.push(item)
       }
     }
 
     return phraseResults
   } else {
-    // Turkish search
+    // Turkish -> Arabic search
     const turkishLower = raw.toLocaleLowerCase('tr-TR')
+    const tevakkuMatches: DictionaryMatch[] = []
+
+    if (hasRichDict) {
+      const safeFts = raw
+        .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((t) => `"${t}"*`)
+        .join(' AND ')
+
+      if (safeFts) {
+        try {
+          const ftsRows = mergeTevakkuRows(
+            dbs.lugat
+              .prepare(
+                `SELECT d.word_ar, d.word_norm, d.meanings_primary, d.meanings_secondary, d.morphology_note, d.example_ar, d.example_tr
+                 FROM arabic_dictionary_fts f
+                 JOIN arabic_dictionary d ON d.id = f.rowid
+                 WHERE arabic_dictionary_fts MATCH ?
+                 ORDER BY CASE
+                   WHEN lower(d.meanings_primary) = ? THEN 0
+                   WHEN lower(d.meanings_primary) LIKE ? THEN 1
+                   ELSE 2
+                 END
+                 LIMIT 30`
+              )
+              .all(safeFts, turkishLower, `%${turkishLower}%`) as TevakkuDictRow[]
+          )
+          for (const r of ftsRows) tevakkuMatches.push(mapTevakkuRowToMatch(r))
+        } catch {
+          // fallback to LIKE if FTS table unavailable
+          try {
+            const likeRows = mergeTevakkuRows(
+              dbs.lugat
+                .prepare(
+                  `SELECT word_ar, word_norm, meanings_primary, meanings_secondary, morphology_note, example_ar, example_tr
+                   FROM arabic_dictionary
+                   WHERE meanings_primary LIKE ? OR meanings_secondary LIKE ?
+                   LIMIT 25`
+                )
+                .all(`%${raw}%`, `%${raw}%`) as TevakkuDictRow[]
+            )
+            for (const r of likeRows) tevakkuMatches.push(mapTevakkuRowToMatch(r))
+          } catch {
+            // ignore
+          }
+        }
+      }
+    }
+
+    if (tevakkuMatches.length > 0) {
+      return tevakkuMatches
+    }
 
     const dictRows = dbs.lugat
       .prepare(`SELECT headword_ar, meaning_tr, source FROM dictionary_entries`)
       .all() as { headword_ar: string; meaning_tr: string; source: string }[]
     const dictMatches: DictionaryMatch[] = dictRows
       .filter((r) => !isNoisyWiktionaryMeta(r.meaning_tr) && r.meaning_tr.toLocaleLowerCase('tr-TR').includes(turkishLower))
-      .slice(0, 30)
+      .slice(0, 20)
       .map((r) => ({ headword_ar: r.headword_ar, meaning_tr: r.meaning_tr, source: r.source }))
 
     const quranRows = dbs.lugat
@@ -1561,10 +1831,10 @@ export function searchDictionary(dbs: Databases, query: string): DictionaryMatch
       .all() as { text_ar: string; meaning_tr: string }[]
     const quranMatches: DictionaryMatch[] = quranRows
       .filter((r) => r.meaning_tr.toLocaleLowerCase('tr-TR').includes(turkishLower))
-      .slice(0, 15)
+      .slice(0, 12)
       .map((r) => ({ headword_ar: r.text_ar, meaning_tr: r.meaning_tr, source: "Kur'an (Açık Kuran)" }))
 
-    return [...dictMatches, ...quranMatches]
+    return [...tevakkuMatches, ...dictMatches, ...quranMatches]
   }
 }
 

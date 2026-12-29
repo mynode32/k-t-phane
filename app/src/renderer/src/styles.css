@@ -34,9 +34,45 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("./assets/fonts/PlusJakartaSans-latin-ext.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("./assets/fonts/PlusJakartaSans-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Lora";
+  src: url("./assets/fonts/Lora-latin-ext.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Lora";
+  src: url("./assets/fonts/Lora-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 @theme {
   --font-arabic: "Scheherazade New", "Amiri", "Traditional Arabic", serif;
-  --font-serif: "Georgia", "Cambria", "Times New Roman", serif;
+  --font-serif: "Lora", "Georgia", "Cambria", "Times New Roman", serif;
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
 
   /* Default Obsidian Glass Dark Scale */
@@ -405,11 +441,14 @@ mark.kutuphanem-hl--blue   { background-color: rgba(96, 165, 250, 0.30); }
 
 /* Exact-Token Obsidian Dark-Mode Safety Net (never matches hover:* or *-500) */
 :root[data-theme='dark'] .bg-white,
+:root[data-theme='dark'] .bg-white\/30,
 :root[data-theme='dark'] .bg-white\/40,
 :root[data-theme='dark'] .bg-white\/50,
 :root[data-theme='dark'] .bg-white\/60,
 :root[data-theme='dark'] .bg-white\/70,
+:root[data-theme='dark'] .bg-white\/75,
 :root[data-theme='dark'] .bg-white\/80,
+:root[data-theme='dark'] .bg-white\/85,
 :root[data-theme='dark'] .bg-white\/90,
 :root[data-theme='dark'] .bg-white\/95,
 :root[data-theme='dark'] .bg-mushaf-50,
@@ -428,7 +467,8 @@ mark.kutuphanem-hl--blue   { background-color: rgba(96, 165, 250, 0.30); }
   color: var(--ink-primary);
 }
 
-:root[data-theme='dark'] .bg-mushaf-200 {
+:root[data-theme='dark'] .bg-mushaf-200,
+:root[data-theme='dark'] .bg-mushaf-200\/70 {
   background-color: rgba(16, 185, 129, 0.14) !important;
   color: var(--ink-primary);
 }
@@ -496,17 +536,26 @@ mark.kutuphanem-hl--blue   { background-color: rgba(96, 165, 250, 0.30); }
 :root[data-theme='dark'] .text-emerald-950 {
   color: #6ee7b7 !important;
 }
+:root[data-theme='dark'] .text-sky-700,
 :root[data-theme='dark'] .text-sky-800,
 :root[data-theme='dark'] .text-sky-900 {
   color: #7dd3fc !important;
 }
+:root[data-theme='dark'] .text-teal-700 {
+  color: #5eead4 !important;
+}
+:root[data-theme='dark'] .text-rose-700,
 :root[data-theme='dark'] .text-rose-800,
 :root[data-theme='dark'] .text-rose-900 {
   color: #fda4af !important;
 }
+:root[data-theme='dark'] .text-violet-700,
 :root[data-theme='dark'] .text-violet-800,
 :root[data-theme='dark'] .text-indigo-800 {
   color: #c4b5fd !important;
+}
+:root[data-theme='dark'] .text-orange-700 {
+  color: #fdba74 !important;
 }
 
 /* Fallback alias so any font-scheherazade uses our bundled Amiri Mushaf font */
@@ -519,6 +568,7 @@ mark.kutuphanem-hl--blue   { background-color: rgba(96, 165, 250, 0.30); }
 :root[data-theme='dark'] .bg-amber-100\/80,
 :root[data-theme='dark'] .bg-amber-100\/90,
 :root[data-theme='dark'] .bg-amber-200,
+:root[data-theme='dark'] .bg-amber-200\/70,
 :root[data-theme='dark'] .bg-amber-200\/80,
 :root[data-theme='dark'] .bg-amber-200\/90,
 :root[data-theme='dark'] .bg-gold-100 {
@@ -531,14 +581,18 @@ mark.kutuphanem-hl--blue   { background-color: rgba(96, 165, 250, 0.30); }
 :root[data-theme='dark'] .bg-emerald-200,
 :root[data-theme='dark'] .bg-emerald-200\/80,
 :root[data-theme='dark'] .bg-blue-100,
+:root[data-theme='dark'] .bg-sky-100,
 :root[data-theme='dark'] .bg-purple-100,
 :root[data-theme='dark'] .bg-purple-100\/80,
 :root[data-theme='dark'] .bg-rubric-50,
+:root[data-theme='dark'] .bg-rubric-50\/40,
 :root[data-theme='dark'] .bg-rubric-50\/70,
+:root[data-theme='dark'] .bg-rubric-50\/80,
+:root[data-theme='dark'] .bg-rubric-50\/90,
 :root[data-theme='dark'] .bg-rubric-100,
 :root[data-theme='dark'] .bg-rubric-100\/90 {
-  background-color: rgba(16, 185, 129, 0.17) !important;
-  color: #a7f3d0 !important;
+  background-color: var(--accent-soft) !important;
+  color: var(--color-rubric-800) !important;
 }
 
 :root[data-theme='dark'] .bg-rubric-50\/20 {
@@ -556,7 +610,8 @@ mark.kutuphanem-hl--blue   { background-color: rgba(96, 165, 250, 0.30); }
 :root[data-theme='dark'] .bg-stone-200,
 :root[data-theme='dark'] .bg-stone-200\/50,
 :root[data-theme='dark'] .bg-stone-200\/60,
-:root[data-theme='dark'] .bg-stone-200\/70 {
+:root[data-theme='dark'] .bg-stone-200\/70,
+:root[data-theme='dark'] .bg-stone-200\/80 {
   background-color: rgba(255, 255, 255, 0.1) !important;
 }
 
@@ -567,6 +622,7 @@ mark.kutuphanem-hl--blue   { background-color: rgba(96, 165, 250, 0.30); }
 :root[data-theme='dark'] .border-amber-200\/80,
 :root[data-theme='dark'] .border-amber-300,
 :root[data-theme='dark'] .border-amber-300\/60,
+:root[data-theme='dark'] .border-amber-300\/70,
 :root[data-theme='dark'] .border-amber-300\/80,
 :root[data-theme='dark'] .border-amber-300\/90,
 :root[data-theme='dark'] .border-amber-400,
@@ -583,8 +639,10 @@ mark.kutuphanem-hl--blue   { background-color: rgba(96, 165, 250, 0.30); }
 :root[data-theme='dark'] .border-emerald-100,
 :root[data-theme='dark'] .border-emerald-200,
 :root[data-theme='dark'] .border-emerald-200\/60,
+:root[data-theme='dark'] .border-emerald-200\/70,
 :root[data-theme='dark'] .border-emerald-200\/80,
 :root[data-theme='dark'] .border-emerald-300,
+:root[data-theme='dark'] .border-emerald-300\/70,
 :root[data-theme='dark'] .border-emerald-300\/80,
 :root[data-theme='dark'] .border-emerald-400,
 :root[data-theme='dark'] .border-emerald-400\/80,
@@ -599,8 +657,10 @@ mark.kutuphanem-hl--blue   { background-color: rgba(96, 165, 250, 0.30); }
 :root[data-theme='dark'] .border-purple-300,
 :root[data-theme='dark'] .border-purple-400,
 :root[data-theme='dark'] .border-purple-600\/40,
+:root[data-theme='dark'] .border-sky-200,
 :root[data-theme='dark'] .border-sky-300,
 :root[data-theme='dark'] .border-sky-400,
+:root[data-theme='dark'] .border-rose-200\/80,
 :root[data-theme='dark'] .border-teal-400,
 :root[data-theme='dark'] .border-red-200,
 :root[data-theme='dark'] .border-red-300 {
@@ -642,7 +702,8 @@ mark.kutuphanem-hl--blue   { background-color: rgba(96, 165, 250, 0.30); }
 
 :root[data-theme='dark'] .text-red-600,
 :root[data-theme='dark'] .text-red-700,
-:root[data-theme='dark'] .text-red-800 {
+:root[data-theme='dark'] .text-red-800,
+:root[data-theme='dark'] .text-red-900 {
   color: #fca5a5 !important;
 }
 
@@ -654,13 +715,13 @@ mark.kutuphanem-hl--blue   { background-color: rgba(96, 165, 250, 0.30); }
 :root[data-theme='dark'] .text-rubric-800,
 :root[data-theme='dark'] .text-rubric-900,
 :root[data-theme='dark'] .text-rubric-950 {
-  color: #34d399 !important;
+  color: var(--accent-primary) !important;
 }
 
 :root[data-theme='dark'] .bg-rubric-700,
 :root[data-theme='dark'] .bg-rubric-600 {
-  background-color: #10b981 !important;
-  color: #04120d !important;
+  background-color: var(--accent-primary) !important;
+  color: var(--accent-primary-ink) !important;
 }
 
 input[type="checkbox"],
@@ -674,6 +735,7 @@ input[type="radio"] {
 :root[data-theme='dark'] input[type="number"],
 :root[data-theme='dark'] input[type="url"],
 :root[data-theme='dark'] input[type="password"],
+:root[data-theme='dark'] input[type="time"],
 :root[data-theme='dark'] textarea {
   background-color: rgba(255, 255, 255, 0.06);
   color: var(--ink-primary);
@@ -1352,4 +1414,118 @@ body,
 .mushaf-ayah-badge--active {
   background-color: #d97706;
   box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.45);
+}
+
+/* ==========================================================================
+   PREMIUM TİPOGRAFİ & YUMUŞAK MİKRO-ANİMASYONLAR
+   ========================================================================== */
+@keyframes kpFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes kpSheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes kpFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+body {
+  font-feature-settings: "kern" 1, "liga" 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3 {
+  letter-spacing: -0.014em;
+}
+
+.kp-screen-enter {
+  animation: kpFadeUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tafsir-screen,
+.reader-shell {
+  animation: kpFadeUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Subtle modal / backdrop polish */
+[role="dialog"] {
+  animation: kpSheetIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Soft tactile press feedback across interactive controls */
+.obsidian-stage button:not(:disabled) {
+  transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.obsidian-stage button:not(:disabled):active {
+  transform: scale(0.982);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kp-screen-enter,
+  .tafsir-screen,
+  .reader-shell,
+  [role="dialog"] {
+    animation: none !important;
+  }
+  .obsidian-stage button:not(:disabled):active {
+    transform: none !important;
+  }
+}
+
+/* Calm, single-line reading toolbar utility */
+.reader-topbar {
+  border-bottom: 1px solid var(--border-subtle, rgba(120, 130, 125, 0.22));
+  padding-bottom: 0.65rem;
+  margin-bottom: 1rem;
+  transition: opacity 180ms ease;
+}
+
+.reader-topbar__group {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.375rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.reader-topbar__group::-webkit-scrollbar {
+  display: none;
+}
+
+.reader-pill {
+  flex-shrink: 0;
+  white-space: nowrap;
+  border-radius: 9999px;
+  padding: 0.375rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25;
 }

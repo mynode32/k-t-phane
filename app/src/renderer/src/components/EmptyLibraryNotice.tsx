@@ -135,7 +135,7 @@ export function EmptyLibraryNotice({ dataDir }: EmptyLibraryNoticeProps): React.
         <summary className="cursor-pointer font-semibold text-stone-700">
           Geliştirici &amp; Manuel Kurulum Yolu
         </summary>
-        <pre className="my-2 overflow-x-auto rounded-sm bg-stone-900 p-2 text-xs text-stone-100">
+        <pre className="my-2 overflow-x-auto rounded-sm bg-[#141815] p-2 text-xs text-[#f4f2ec]">
           {`KUTUPHANEM_DATA_DIR=${dataDir}`}
         </pre>
         <ol className="list-decimal space-y-1 pl-5 text-stone-700">

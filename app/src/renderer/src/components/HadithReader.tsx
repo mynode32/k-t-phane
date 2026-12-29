@@ -1873,14 +1873,14 @@ export function HadithReader({ goTo, onGoToAyah, onSummarize }: HadithReaderProp
   const currentBookMeta = bookId ? HADITH_BOOK_META[bookId] : undefined
 
   return (
-    <div ref={readerRef} className="mx-auto max-w-[1440px]">
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-stone-200 pb-4">
+    <div ref={readerRef} className="kp-screen-enter mx-auto max-w-[1440px]">
+      <header className="reader-topbar flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold tracking-widest text-rubric-700">HADİS KÜTÜPHANESİ</p>
-          <h1 className="mt-1 font-serif text-2xl font-semibold text-stone-900">
+          <p className="text-[11px] font-semibold tracking-widest text-rubric-700">HADİS KÜTÜPHANESİ</p>
+          <h1 className="mt-0.5 font-serif text-xl sm:text-2xl font-semibold text-stone-900">
             Kütüb-i Sitte, Konulara Göre Çalışma ve Kırk Hadis
           </h1>
-          <p className="mt-1 text-sm text-stone-500">
+          <p className="mt-0.5 text-xs sm:text-sm text-stone-500">
             {totalHadithCount > 0 ? `${totalHadithCount.toLocaleString('tr-TR')} hadis` : 'Kütüb-i Sitte hadis mecmuası'} · 10 ana çatı altında gruplu Türkçe bablar, 22 çalışma konusu ve akıcı okuma.
           </p>
         </div>
@@ -1890,7 +1890,7 @@ export function HadithReader({ goTo, onGoToAyah, onSummarize }: HadithReaderProp
             setView(view === 'flashcard' ? 'browse' : 'flashcard')
             setSelectedHadith(null)
           }}
-          className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+          className={`reader-pill border font-semibold transition cursor-pointer ${
             view === 'flashcard'
               ? 'border-rubric-700 bg-rubric-700 text-white'
               : 'border-stone-200 bg-stone-50 text-stone-700 hover:border-rubric-600/40 hover:text-rubric-700'

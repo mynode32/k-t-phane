@@ -129,7 +129,7 @@ export function MarkdownMessage({ content }: MarkdownMessageProps): React.JSX.El
         }
         i++ // skip closing ```
         result.push(
-          <div key={`code-${i}`} className="my-3 rounded-lg border border-stone-300 bg-stone-900 p-3.5 text-stone-100 shadow-xs">
+          <div key={`code-${i}`} className="my-3 rounded-lg border border-stone-300/60 bg-[#141815] p-3.5 text-[#f4f2ec] shadow-xs">
             {lang ? <span className="block text-[10px] uppercase font-mono tracking-wider text-amber-400 mb-1">{lang} Şeması</span> : null}
             <pre className="overflow-x-auto font-mono text-xs leading-relaxed">
               <code>{codeLines.join('\n')}</code>

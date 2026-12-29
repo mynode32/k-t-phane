@@ -401,10 +401,10 @@ export function QuranReader({ selected, onAyahSelect, onGoToHadith, onGoToTafsir
     ayahs.find((a) => a.ayah === (studyAyahNum ?? selected?.ayah ?? 1)) ?? currentAyah ?? ayahs[0]
 
   return (
-    <div className="mx-auto max-w-4xl transition-all">
+    <div className="kp-screen-enter mx-auto max-w-4xl transition-all">
       {/* Compact Top Navigation & Action Bar */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-3">
-        <div className="flex flex-wrap items-center gap-1 rounded-xl bg-stone-100 p-1" role="tablist" aria-label="Kur'an Görünümleri">
+      <div className="reader-topbar flex flex-wrap items-center justify-between gap-2">
+        <div className="reader-topbar__group rounded-full bg-stone-100/90 p-1" role="tablist" aria-label="Kur'an Görünümleri">
           <button
             type="button"
             role="tab"

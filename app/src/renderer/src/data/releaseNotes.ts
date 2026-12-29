@@ -19,6 +19,32 @@ export const LAST_SEEN_VERSION_KEY = 'kutuphanem:last-seen-version'
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '0.3.1',
+    date: '29 Aralık 2026',
+    headline: 'Yeni Sünnet & Zikir bölümü ve kapsamlı Arapça–Türkçe sözlük eklendi',
+    highlights: [
+      {
+        tag: 'Yeni',
+        title: 'Sünnet & Zikir Bölümü',
+        desc: '6 vakit sünnet zikirleri, dokunmatik tesbih sayacı ve vakit hatırlatıcıları eklendi.',
+        actionSection: 'zikir',
+        actionLabel: 'Zikir’i Aç →',
+      },
+      {
+        tag: 'Yeni',
+        title: 'Kapsamlı Arapça–Türkçe Sözlük',
+        desc: 'Harekeli/harekesiz hızlı arama ve yan manalarla yeni sözlük eklendi.',
+        actionSection: 'lugat',
+        actionLabel: 'Sözlüğü Aç →',
+      },
+      {
+        tag: 'İyileştirme',
+        title: 'Görünüm & Tema Düzeltmeleri',
+        desc: 'Koyu ve aydınlık temalardaki renk uyumsuzlukları ve yazı görünümü iyileştirildi.',
+      },
+    ],
+  },
+  {
     version: '0.3.0',
     date: '16 Aralık 2026',
     headline: 'Mobilde Hoca Dersleri Düzeltmesi & Kullanıcı Kayıt Sistemi',
@@ -27,7 +53,7 @@ export const RELEASE_NOTES: ReleaseNoteEntry[] = [
         tag: 'Düzeltme',
         title: 'Mobilde Hoca Dersleri Okuma & Geçiş Düzeltmesi',
         desc: 'Sûreni Bul → Hoca Dersleri bölümünde üst kısma hızlı ders geçiş çubuğu eklendi; mobilde derslere dokununca doğrudan okuma alanına geçiyor.',
-        actionSection: 'surah-study',
+        actionSection: 'sure_calis',
         actionLabel: 'Sûreni Bul’u Aç →',
       },
       {
@@ -39,7 +65,7 @@ export const RELEASE_NOTES: ReleaseNoteEntry[] = [
         tag: 'Yeni',
         title: 'Gizli Yönetici (Kullanıcı Listesi) Paneli',
         desc: 'Ayarlar en altındaki sürüm yazısına 5 kez dokunarak açılan Yönetici paneli eklendi.',
-        actionSection: 'settings',
+        actionSection: 'ayarlar',
         actionLabel: 'Ayarlar’ı Aç →',
       },
     ],

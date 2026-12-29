@@ -45,6 +45,12 @@ import {
 import { setWifiSyncUrl } from './utils/syncBundle'
 import { getApiBaseUrl } from './platform/webApiBridge'
 import type { ArabicPhraseTranslation } from '../../main/db/queries'
+import {
+  computeSunnetReminderSchedules,
+  getSunnetTodayKey,
+  loadSunnetReminderSettings
+} from './data/sunnetZikirCatalog'
+import { scheduleNativeSunnetReminders } from './platform/capacitorSqliteBridge'
 
 type TopNavId = 'home' | 'quran_group' | 'ilimler_group' | 'favoriler' | 'ayarlar'
 
@@ -65,7 +71,8 @@ const ILIMLER_SUBTABS: SubTabItem[] = [
   { id: 'sahabe', label: 'Sahabe', icon: 'users' },
   { id: 'hanefi_fikih', label: 'Hanefî Fıkhı', icon: 'scale' },
   { id: 'mecelle', label: 'Mecelle', icon: 'scroll' },
-  { id: 'lugat', label: 'Lügat & Kök', icon: 'search' }
+  { id: 'lugat', label: 'Lügat & Kök', icon: 'search' },
+  { id: 'zikir', label: 'Sünnet & Zikir', icon: 'heart' }
 ]
 
 const QURAN_GROUP_IDS = new Set(QURAN_SUBTABS.map((t) => t.id))
@@ -133,6 +140,36 @@ export default function App(): React.JSX.Element {
     if (typeof window === 'undefined') return
     if (userProfile && !isTestEnv) {
       void recordUserSessionHeartbeat(pkg.version)
+    }
+
+    // Sync Sunnet Zikir reminders (native Android AlarmManager + Desktop/Web minute watcher)
+    let reminderInterval: ReturnType<typeof setInterval> | null = null
+    if (!isTestEnv) {
+      const initialSchedules = computeSunnetReminderSchedules(loadSunnetReminderSettings())
+      if (isAndroidNativeApp()) {
+        void scheduleNativeSunnetReminders(initialSchedules)
+      } else if (typeof window !== 'undefined' && 'Notification' in window) {
+        const firedKeys = new Set<string>()
+        reminderInterval = setInterval(() => {
+          if (Notification.permission !== 'granted') return
+          const now = new Date()
+          const dayKey = getSunnetTodayKey(now)
+          const schedules = computeSunnetReminderSchedules(loadSunnetReminderSettings())
+          for (const item of schedules) {
+            if (now.getHours() === item.hour && now.getMinutes() === item.minute) {
+              const fireId = `${dayKey}:${item.id}`
+              if (!firedKeys.has(fireId)) {
+                firedKeys.add(fireId)
+                try {
+                  new Notification(item.title, { body: item.body })
+                } catch {
+                  // ignore notification failure
+                }
+              }
+            }
+          }
+        }, 45_000)
+      }
     }
     const params = new URLSearchParams(window.location.search)
     const sec = params.get('section')
@@ -221,6 +258,7 @@ export default function App(): React.JSX.Element {
     return () => {
       window.removeEventListener('beforeinstallprompt', onBeforeInstall)
       if (otaTimer) clearTimeout(otaTimer)
+      if (reminderInterval) clearInterval(reminderInterval)
       unsubDesktopUpdate?.()
     }
   }, [])
@@ -895,14 +933,14 @@ export default function App(): React.JSX.Element {
 
       {/* Mobile / Web API Connection Hint Banner */}
       {missingApiUrl && activeId !== 'ayarlar' && (
-        <div className="mx-3 mt-1 mb-1 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-amber-950/40 px-4 py-2 text-xs text-amber-200 backdrop-blur-md">
+        <div className="mx-3 mt-1 mb-1 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/50 bg-amber-950/95 px-4 py-2 text-xs text-amber-100 shadow-md">
           <span>
             Mobil / Web modundasın: 3,67 GB kütüphaneye bağlanmak için Kütüphane API sunucu adresini gir.
           </span>
           <button
             type="button"
             onClick={() => selectSection('ayarlar')}
-            className="rounded-full bg-amber-500/20 border border-amber-400/50 px-3 py-1 font-semibold text-amber-100 hover:bg-amber-500/30 cursor-pointer"
+            className="rounded-full bg-amber-400 px-3 py-1 font-bold text-amber-950 hover:bg-amber-300 cursor-pointer"
           >
             Sunucuyu Bağla →
           </button>
@@ -1019,7 +1057,7 @@ export default function App(): React.JSX.Element {
               </section>
             ) : activeId === 'zikir' ? (
               <section key="zikir" {...bindSectionScroll('zikir')} className="w-full overflow-auto px-5 py-6 sm:px-8">
-                <ZikirReader />
+                <ZikirReader defaultMode="sunnet" />
               </section>
             ) : activeId === 'siyer' ? (
               <section key="siyer" className="w-full h-full flex flex-col overflow-hidden px-5 py-5 sm:px-7">
@@ -1304,6 +1342,7 @@ export default function App(): React.JSX.Element {
         version={pkg.version}
         onClose={closeWhatsNew}
         onNavigateSection={selectSection}
+        onOpenFeedback={() => setFeedbackOpen(true)}
       />
       <UpdateModal
         open={Boolean(userProfile) && updateModalOpen}

@@ -119,5 +119,26 @@ describe('Güncelleme Neler Değişti (WhatsNewModal)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Sahabe Bölümünü Aç/ }))
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(onNavigate).toHaveBeenCalledWith('sahabe')
+    expect(screen.queryByRole('region', { name: /Önemli Geri Bildirim Duyurusu/ })).toBeNull()
+  })
+
+  it('v0.3.1 için kısa yenilikleri ve özel kırmızı geri bildirim uyarısını gösterir', () => {
+    const onClose = vi.fn()
+    const onOpenFeedback = vi.fn()
+    render(
+      <WhatsNewModal
+        open={true}
+        version="0.3.1"
+        onClose={onClose}
+        onOpenFeedback={onOpenFeedback}
+      />
+    )
+    expect(screen.getByText('Sünnet & Zikir Bölümü')).toBeTruthy()
+    expect(screen.getByText('Kapsamlı Arapça–Türkçe Sözlük')).toBeTruthy()
+    expect(screen.getByText(/Değerli Kütüphanem kullanıcıları/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Geri Bildirim & Öneri Gönder/ }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onOpenFeedback).toHaveBeenCalledTimes(1)
   })
 })

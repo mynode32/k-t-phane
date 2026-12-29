@@ -363,6 +363,40 @@ describe('queries', () => {
     expect(searchDictionary(dbs, 'xyz')).toEqual([])
   })
 
+  it('finds rich Arabic-Turkish dictionary entries with primary, secondary meanings, morphology, stems and Turkish FTS', () => {
+    dbs.lugat.exec(`
+      INSERT INTO arabic_dictionary (id, word_ar, word_norm, meanings_primary, meanings_secondary, morphology_note, morphology_norm, example_ar, example_tr)
+      VALUES
+        (1, 'كَتَبَ', 'كتب', 'yazmak · telif etmek', 'vasiyetle bırakmak · takdir etmek · kaleme almak', 'كَتْبٌ, كِتَابٌ ﹹ', 'كتب كتاب كتبة كتابة', 'كَتَبَ الطَّالِبُ الدَّرْسَ.', 'Öğrenci dersi yazdı.'),
+        (2, 'مَسْجِد', 'مسجد', 'mescit · cami', 'secde edilen yer', 'ç. مَسَاجِد', 'چ مساجد', NULL, NULL),
+        (3, 'عَهْد', 'عهد', 'çağ · yemin · sözleşme · ahit', 'sorumluluk · misak · dönem', 'ç. عُهُود', 'چ عهود', NULL, NULL);
+      INSERT INTO arabic_dictionary_fts(arabic_dictionary_fts) VALUES('rebuild');
+    `)
+
+    const direct = searchDictionary(dbs, 'كتب')
+    expect(direct[0]).toMatchObject({
+      headword_ar: 'كَتَبَ',
+      meaning_tr: 'yazmak · telif etmek',
+      source: 'Tevakku',
+      meanings_secondary: 'vasiyetle bırakmak · takdir etmek · kaleme almak',
+      morphology_note: 'كَتْبٌ, كِتَابٌ ﹹ',
+      example_ar: 'كَتَبَ الطَّالِبُ الدَّرْسَ.',
+      example_tr: 'Öğrenci dersi yazdı.'
+    })
+
+    // Prefix-stripped Arabic query: بالمسجد -> مسجد
+    const stemmed = searchDictionary(dbs, 'بِالْمَسْجِدِ')
+    expect(stemmed.some((m) => m.headword_ar === 'مَسْجِد' && m.meaning_tr.includes('mescit'))).toBe(true)
+
+    // Plural morphology lookup: مساجد -> مسجد
+    const plural = searchDictionary(dbs, 'مساجد')
+    expect(plural.some((m) => m.headword_ar === 'مَسْجِد')).toBe(true)
+
+    // Turkish -> Arabic FTS lookup
+    const trSearch = searchDictionary(dbs, 'sözleşme')
+    expect(trSearch.some((m) => m.headword_ar === 'عَهْد')).toBe(true)
+  })
+
   it('lists all wird texts and filters by day of week', () => {
     expect(listWirdTexts(dbs).map((w) => w.id)).toEqual(['dalail-hizb-1', 'dalail-hizb-2'])
     expect(getWirdForDay(dbs, 1)[0]).toMatchObject({

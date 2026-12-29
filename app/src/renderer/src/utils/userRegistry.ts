@@ -104,6 +104,20 @@ export function saveUserProfile(
   return profile
 }
 
+export const DEFAULT_SUPABASE_URL = 'https://dbecxpryaqtacxxbodwf.supabase.co'
+export const DEFAULT_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_4tYhKCCf6Kzm_6Xe59y9xw_1cJGL009'
+
+function buildSupabaseHeaders(apiKey: string, extra?: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = {
+    apikey: apiKey,
+    ...(extra ?? {})
+  }
+  if (!apiKey.startsWith('sb_')) {
+    headers.Authorization = `Bearer ${apiKey}`
+  }
+  return headers
+}
+
 export function getSupabaseConfig(): SupabaseConfig | null {
   try {
     const raw = localStorage.getItem(SUPABASE_CONFIG_STORAGE_KEY)
@@ -122,7 +136,7 @@ export function getSupabaseConfig(): SupabaseConfig | null {
   if (envUrl && envKey) {
     return { url: envUrl.replace(/\/+$/, ''), anonKey: envKey }
   }
-  return null
+  return { url: DEFAULT_SUPABASE_URL, anonKey: DEFAULT_SUPABASE_PUBLISHABLE_KEY }
 }
 
 export function saveSupabaseConfig(url: string, anonKey: string): void {
@@ -190,12 +204,10 @@ async function upsertSupabaseUser(profile: KutuphanemUserProfile, cfg: SupabaseC
   try {
     const res = await fetch(`${cfg.url}/rest/v1/kutuphanem_users?on_conflict=user_id`, {
       method: 'POST',
-      headers: {
-        apikey: cfg.anonKey,
-        Authorization: `Bearer ${cfg.anonKey}`,
+      headers: buildSupabaseHeaders(cfg.anonKey, {
         'Content-Type': 'application/json',
         Prefer: 'resolution=merge-duplicates,return=minimal'
-      },
+      }),
       body: JSON.stringify(row)
     })
     return res.ok
@@ -245,10 +257,7 @@ export async function fetchAdminUserList(): Promise<{
 
   try {
     const res = await fetch(`${cfg.url}/rest/v1/kutuphanem_users?select=*&order=last_seen_at.desc&limit=500`, {
-      headers: {
-        apikey: cfg.anonKey,
-        Authorization: `Bearer ${cfg.anonKey}`
-      }
+      headers: buildSupabaseHeaders(cfg.anonKey)
     })
     if (!res.ok) {
       return {

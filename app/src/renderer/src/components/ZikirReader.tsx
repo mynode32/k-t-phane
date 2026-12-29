@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { BookSection, WirdText } from '../../../main/db/queries'
+import { SunnetZikirPanel } from './SunnetZikirPanel'
 
 function todayIso(): string {
   const d = new Date()
@@ -106,7 +107,12 @@ function WirdCalendar({
   )
 }
 
-export function ZikirReader(): React.JSX.Element {
+export function ZikirReader({
+  defaultMode = 'evrad'
+}: {
+  defaultMode?: 'sunnet' | 'evrad'
+} = {}): React.JSX.Element {
+  const [mode, setMode] = useState<'sunnet' | 'evrad'>(defaultMode)
   const [collectionTab, setCollectionTab] = useState<'today' | 'hisnul-muslim' | 'quran-prophets' | 'al-adhkar' | 'all'>('today')
   const [wirds, setWirds] = useState<WirdText[]>([])
   const [adhkarSections, setAdhkarSections] = useState<BookSection[]>([])
@@ -263,8 +269,47 @@ export function ZikirReader(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKey)
   }, [focusId, filteredWirds])
 
+  const modeSwitcher = (
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-3">
+      <div className="reader-topbar__group rounded-full border border-stone-200 bg-stone-100/90 p-1 text-xs" role="tablist" aria-label="Zikir Bölümleri">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'sunnet'}
+          onClick={() => setMode('sunnet')}
+          className={`reader-pill transition cursor-pointer ${
+            mode === 'sunnet' ? 'bg-rubric-700 text-white font-semibold shadow-2xs' : 'text-stone-600 hover:text-stone-900'
+          }`}
+        >
+          🕌 Sünnet Zikirleri (20)
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'evrad'}
+          onClick={() => setMode('evrad')}
+          className={`reader-pill transition cursor-pointer ${
+            mode === 'evrad' ? 'bg-rubric-700 text-white font-semibold shadow-2xs' : 'text-stone-600 hover:text-stone-900'
+          }`}
+        >
+          📿 Evrâd, Delâilü&apos;l-Hayrât &amp; Dualar
+        </button>
+      </div>
+    </div>
+  )
+
+  if (mode === 'sunnet') {
+    return (
+      <div className="mx-auto max-w-5xl pb-12">
+        {modeSwitcher}
+        <SunnetZikirPanel />
+      </div>
+    )
+  }
+
   return (
-    <div className="max-w-4xl">
+    <div className="mx-auto max-w-4xl">
+      {modeSwitcher}
       {/* Top Header & Master Counter */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-stone-300 pb-4">
         <div>

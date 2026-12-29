@@ -783,7 +783,7 @@ export function BookReader({ goTo, onSummarize, scope = 'all' }: BookReaderProps
   }, [rawParsedBilingual, autoTurkishParagraphs])
 
   return (
-    <div className="premium-book-reader flex h-full gap-6">
+    <div className="kp-screen-enter premium-book-reader flex h-full gap-6">
       {sidebarOpen ? (
         <aside
           onPointerDown={(e) => e.stopPropagation()}

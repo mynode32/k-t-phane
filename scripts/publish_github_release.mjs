@@ -63,10 +63,14 @@ if (releaseExists) {
   )
 }
 
-// 5. Publish Android Global OTA to fixed 'ota-latest' release tag
+// 5. Publish Android Global OTA to fixed 'ota-latest' release tag (including standalone lugat.db pack for OTA-only upgrades)
 const versionJson = join(distWebDir, 'version.json')
 const otaZip = join(distWebDir, 'ota-bundle.zip')
+const mobileLugatDb = join(appDir, 'android', 'app', 'src', 'main', 'assets', 'library', 'lugat.db')
 if (existsSync(versionJson) && existsSync(otaZip)) {
+  const otaAssets = [`"${versionJson}"`, `"${otaZip}"`]
+  if (existsSync(mobileLugatDb)) otaAssets.push(`"${mobileLugatDb}"`)
+  const otaAssetArgs = otaAssets.join(' ')
   let otaExists = false
   try {
     execSync(`gh release view ota-latest --repo ${repo}`, { stdio: 'ignore' })
@@ -75,10 +79,10 @@ if (existsSync(versionJson) && existsSync(otaZip)) {
     otaExists = false
   }
   if (otaExists) {
-    run(`gh release upload ota-latest "${versionJson}" "${otaZip}" --repo ${repo} --clobber`, rootDir)
+    run(`gh release upload ota-latest ${otaAssetArgs} --repo ${repo} --clobber`, rootDir)
   } else {
     run(
-      `gh release create ota-latest "${versionJson}" "${otaZip}" --repo ${repo} --latest=false --title "Android OTA (Canlı)" --notes "Android uygulaması için dünya genelinden otomatik OTA güncelleme paketi."`,
+      `gh release create ota-latest ${otaAssetArgs} --repo ${repo} --latest=false --title "Android OTA (Canlı)" --notes "Android uygulaması için dünya genelinden otomatik OTA güncelleme paketi."`,
       rootDir
     )
   }

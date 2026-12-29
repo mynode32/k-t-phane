@@ -81,10 +81,18 @@ const MAIN_DOORS: MainDoor[] = [
   {
     id: 'lugat',
     label: 'Lügat & Kök',
-    subtitle: 'Arapça kök, kelime ve ıstılah sözlüğü',
-    badge: 'Sözlük',
+    subtitle: '173 bin kelimelik Arapça–Türkçe sözlük ve ıstılahlar',
+    badge: '173K Kelime',
     icon: 'search',
     accent: 'from-stone-600/15 to-stone-500/5 border-stone-400/35 text-stone-700 dark:text-stone-300'
+  },
+  {
+    id: 'zikir',
+    label: 'Sünnet & Zikir',
+    subtitle: 'Sabah-akşam sünnet zikirler, tesbih ve hatırlatıcı',
+    badge: '20 Zikir',
+    icon: 'heart',
+    accent: 'from-emerald-500/15 to-teal-500/5 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
   }
 ]
 
@@ -92,7 +100,7 @@ export function Home({ onSelect, onSearch, onOpenFeedback }: HomeProps): React.J
   const [query, setQuery] = useState('')
 
   return (
-    <div className="mx-auto max-w-5xl px-4 pt-6 pb-16 sm:px-8 space-y-7">
+    <div className="kp-screen-enter mx-auto max-w-5xl px-4 pt-6 pb-16 sm:px-8 space-y-7">
       {/* 1. Amblem & Başlık */}
       <header className="flex flex-col items-center text-center pt-1">
         <div className="relative flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-950 p-1.5 shadow-xl ring-2 ring-amber-400/50">

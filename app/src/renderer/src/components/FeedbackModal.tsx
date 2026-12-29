@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { detectPlatform } from '../platform/libraryClient'
+import pkg from '../../../../package.json'
 
 export const WEB3FORMS_ACCESS_KEY = '85b1b2c1-df62-4148-8945-9c6d1263a46f'
 const SENDER_STORAGE_KEY = 'kutuphanem:feedback:sender'
@@ -29,13 +31,20 @@ export function FeedbackModal({
   const [category, setCategory] = useState<FeedbackCategory>('Özellik Önerisi')
   const [sender, setSender] = useState(() => {
     try {
-      return localStorage.getItem(SENDER_STORAGE_KEY) ?? ''
+      const saved = localStorage.getItem(SENDER_STORAGE_KEY)?.trim()
+      if (saved) return saved
+      const rawProfile = localStorage.getItem('kutuphanem:user-profile-v1')
+      if (rawProfile) {
+        const parsed = JSON.parse(rawProfile) as { fullName?: string }
+        if (parsed.fullName?.trim()) return parsed.fullName.trim()
+      }
+      return ''
     } catch {
       return ''
     }
   })
   const [message, setMessage] = useState('')
-  const [appVersion, setAppVersion] = useState('0.1.16')
+  const [appVersion, setAppVersion] = useState(pkg.version)
   const [sending, setSending] = useState(false)
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -120,17 +129,21 @@ export function FeedbackModal({
     }
   }
 
-  return (
+  const modal = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[98] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Geri Bildirim Gönder"
+      onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="home-card w-full max-w-lg space-y-4 p-5 shadow-2xl">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="home-card w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-4 p-5 shadow-2xl"
+      >
         <div className="flex items-start justify-between gap-3 border-b border-stone-200 pb-3">
           <div>
             <h2 className="font-serif text-lg font-semibold text-stone-900">Geri Bildirim Gönder</h2>
@@ -242,4 +255,6 @@ export function FeedbackModal({
       </div>
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal
 }

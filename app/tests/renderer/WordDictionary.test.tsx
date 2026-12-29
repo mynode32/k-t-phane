@@ -56,4 +56,35 @@ describe('WordDictionary', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Temizle' }))
     expect(input.value).toBe('')
   })
+
+  it('renders primary meanings, expandable secondary meanings, morphology badge, and example sentence', async () => {
+    vi.stubGlobal('api', {
+      searchDictionary: vi.fn().mockResolvedValue([
+        {
+          headword_ar: 'كَتَبَ',
+          meaning_tr: 'yazmak · telif etmek',
+          source: 'Kapsamlı Arapça–Türkçe Sözlük (Tevakku)',
+          meanings_secondary: 'vasiyetle bırakmak · takdir etmek · kaleme almak · kağıda dökmek · dikte etmek · kompoze etmek · kayda geçirmek · hükmetmek · farz kılmak',
+          morphology_note: 'كَتْبٌ, كِتَابٌ ﹹ',
+          example_ar: 'كَتَبَ الطَّالِبُ الدَّرْسَ.',
+          example_tr: 'Öğrenci dersi yazdı.'
+        }
+      ])
+    })
+
+    render(<WordDictionary />)
+    fireEvent.change(screen.getByPlaceholderText('Bilmediğiniz bir Arapça kelime yazın…'), {
+      target: { value: 'كتب' }
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Ara' }))
+
+    expect(await screen.findByText('yazmak · telif etmek')).toBeInTheDocument()
+    expect(screen.getByText('كَتْبٌ, كِتَابٌ ﹹ')).toBeInTheDocument()
+    expect(screen.getByText('كَتَبَ الطَّالِبُ الدَّرْسَ.')).toBeInTheDocument()
+    expect(screen.getByText('Öğrenci dersi yazdı.')).toBeInTheDocument()
+
+    const expandBtn = screen.getByRole('button', { name: /Farklı Manalar/i })
+    fireEvent.click(expandBtn)
+    expect(screen.getByText(/farz kılmak/)).toBeInTheDocument()
+  })
 })

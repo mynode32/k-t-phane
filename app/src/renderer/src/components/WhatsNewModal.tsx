@@ -12,19 +12,21 @@ interface WhatsNewModalProps {
   version: string
   onClose: () => void
   onNavigateSection?: (sectionId: string) => void
+  onOpenFeedback?: () => void
 }
 
 function tagStyle(tag: ReleaseTag): string {
-  if (tag === 'Yeni') return 'border-emerald-500/35 bg-emerald-50 text-emerald-800'
-  if (tag === 'İyileştirme') return 'border-rubric-600/30 bg-rubric-50 text-rubric-700'
-  return 'border-amber-500/35 bg-amber-50 text-amber-800'
+  if (tag === 'Yeni') return 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700'
+  if (tag === 'İyileştirme') return 'border-rubric-600/35 bg-rubric-50 text-rubric-700'
+  return 'border-amber-500/40 bg-amber-500/12 text-amber-800'
 }
 
 export function WhatsNewModal({
   open,
   version,
   onClose,
-  onNavigateSection
+  onNavigateSection,
+  onOpenFeedback
 }: WhatsNewModalProps): React.JSX.Element | null {
   const [showHistory, setShowHistory] = useState(false)
 
@@ -53,7 +55,7 @@ export function WhatsNewModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl"
+        className="w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-[var(--surface-card,#ffffff)] shadow-2xl"
       >
         {/* Başlık */}
         <div className="flex items-start justify-between gap-3 border-b border-stone-200 px-5 py-4 bg-stone-50/80">
@@ -76,7 +78,7 @@ export function WhatsNewModal({
             type="button"
             onClick={onClose}
             aria-label="Kapat"
-            className="min-h-[34px] rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-600 hover:bg-stone-100 hover:text-stone-900 cursor-pointer"
+            className="min-h-[34px] rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-semibold text-stone-600 hover:bg-stone-100 hover:text-stone-900 cursor-pointer"
           >
             Kapat
           </button>
@@ -115,6 +117,33 @@ export function WhatsNewModal({
               )}
             </div>
           ))}
+
+          {/* v0.3.1'e özel dikkat çekici kırmızı geri bildirim uyarısı ve butonu */}
+          {currentNote.version === '0.3.1' && (
+            <div
+              role="region"
+              aria-label="Önemli Geri Bildirim Duyurusu"
+              className="rounded-2xl border-2 border-red-500 bg-red-600/10 p-4 space-y-3 shadow-sm"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  onClose()
+                  onOpenFeedback?.()
+                }}
+                className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md shadow-red-600/30 hover:bg-red-700 active:scale-[0.99] transition cursor-pointer"
+              >
+                <span aria-hidden="true">⚠️</span>
+                <span>DİKKAT · Geri Bildirim &amp; Öneri Gönder →</span>
+              </button>
+              <p className="text-xs sm:text-[13px] leading-relaxed text-stone-800">
+                <strong className="font-bold text-stone-900">Değerli Kütüphanem kullanıcıları;</strong>{' '}
+                uygulamayla alakalı herhangi bir görüntü hatası, problem ya da yeni özellik eklenmesiyle ilgili bir sorunuz, öneriniz veya tavsiyeniz varsa lütfen{' '}
+                <strong className="font-semibold text-stone-900">Geri Bildirim kutusundan</strong> bizlere yazın.
+                Her geri dönüşünüzü dikkatle okuyup uygulamayı sizlerle birlikte geliştiriyoruz!
+              </p>
+            </div>
+          )}
 
           {olderNotes.length > 0 && (
             <div className="pt-1">

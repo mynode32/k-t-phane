@@ -38,6 +38,10 @@
   title: "Lügat ve Istılahlar"
   icon: search
   screen: sozluk
+- id: zikir
+  title: "Sünnet & Zikir"
+  icon: heart
+  screen: genel_okuyucu
 - id: favoriler
   title: "Çalışma Masası & Notlar"
   icon: bookmark

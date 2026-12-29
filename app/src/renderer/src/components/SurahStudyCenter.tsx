@@ -746,7 +746,7 @@ export function SurahStudyCenter({
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 pb-16">
+    <div className="kp-screen-enter mx-auto max-w-7xl space-y-5 pb-16">
       {/* Top Surah Camp Header */}
       <div className="home-card p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-wrap items-start justify-between gap-3">

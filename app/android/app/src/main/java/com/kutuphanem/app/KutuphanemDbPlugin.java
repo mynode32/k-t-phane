@@ -1,12 +1,16 @@
 package com.kutuphanem.app;
 
+import android.Manifest;
 import android.app.Activity;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.media.MediaScannerConnection;
@@ -19,6 +23,8 @@ import android.provider.Settings;
 import android.util.Base64;
 
 import androidx.activity.result.ActivityResult;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 
 import com.getcapacitor.JSArray;
@@ -139,18 +145,22 @@ public class KutuphanemDbPlugin extends Plugin {
     }
 
     private static final int ASSET_QURAN_REV = 20261212;
+    private static final int ASSET_LUGAT_REV = 20261221;
 
     private void ensureSingleDbCopied(String dbName) {
         synchronized (getLockForDb(dbName)) {
             File libDir = getLibraryDir();
             String fileName = dbName + ".db";
             File dest = new File(libDir, fileName);
-            boolean forceQuranRefresh = false;
+            boolean forceAssetRefresh = false;
             if ("quran".equals(dbName)) {
                 SharedPreferences prefs = getContext().getSharedPreferences("kutuphanem_db_meta", Context.MODE_PRIVATE);
-                forceQuranRefresh = prefs.getInt("asset_quran_rev", 0) < ASSET_QURAN_REV;
+                forceAssetRefresh = prefs.getInt("asset_quran_rev", 0) < ASSET_QURAN_REV;
+            } else if ("lugat".equals(dbName)) {
+                SharedPreferences prefs = getContext().getSharedPreferences("kutuphanem_db_meta", Context.MODE_PRIVATE);
+                forceAssetRefresh = prefs.getInt("asset_lugat_rev", 0) < ASSET_LUGAT_REV;
             }
-            if (!forceQuranRefresh && dest.exists() && dest.length() > 4096) return;
+            if (!forceAssetRefresh && dest.exists() && dest.length() > 4096) return;
             File tmp = new File(libDir, fileName + ".tmp");
             try (InputStream in = getContext().getAssets().open("library/" + fileName);
                  OutputStream out = new FileOutputStream(tmp)) {
@@ -167,6 +177,12 @@ public class KutuphanemDbPlugin extends Plugin {
                         .getSharedPreferences("kutuphanem_db_meta", Context.MODE_PRIVATE)
                         .edit()
                         .putInt("asset_quran_rev", ASSET_QURAN_REV)
+                        .apply();
+                } else if ("lugat".equals(dbName)) {
+                    getContext()
+                        .getSharedPreferences("kutuphanem_db_meta", Context.MODE_PRIVATE)
+                        .edit()
+                        .putInt("asset_lugat_rev", ASSET_LUGAT_REV)
                         .apply();
                 }
             } catch (Exception ignored) {
@@ -1095,6 +1111,108 @@ public class KutuphanemDbPlugin extends Plugin {
                 if (conn != null) conn.disconnect();
             }
         });
+    }
+
+    @PluginMethod
+    public void scheduleSunnetReminders(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                Activity act = getActivity();
+                if (act != null) {
+                    ActivityCompat.requestPermissions(act, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 4401);
+                }
+            }
+            SunnetZikirReceiver.ensureChannel(ctx);
+            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) {
+                call.reject("AlarmManager kullanılamıyor.");
+                return;
+            }
+            // Cancel previously scheduled slot IDs (101..103, 200..215)
+            int[] knownIds = {101, 102, 103, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215};
+            for (int rid : knownIds) {
+                Intent cancelIntent = new Intent(ctx, SunnetZikirReceiver.class);
+                PendingIntent cancelPi = PendingIntent.getBroadcast(
+                    ctx,
+                    rid,
+                    cancelIntent,
+                    PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
+                );
+                if (cancelPi != null) {
+                    am.cancel(cancelPi);
+                    cancelPi.cancel();
+                }
+            }
+
+            JSArray items = call.getArray("reminders");
+            int scheduled = 0;
+            if (items != null) {
+                for (int i = 0; i < items.length(); i++) {
+                    JSONObject obj = items.optJSONObject(i);
+                    if (obj == null) continue;
+                    int id = obj.optInt("id", 200 + i);
+                    int hour = obj.optInt("hour", 8);
+                    int minute = obj.optInt("minute", 0);
+                    String title = obj.optString("title", "Sünnet & Zikir");
+                    String body = obj.optString("body", "Günlük zikir vakti.");
+
+                    java.util.Calendar cal = java.util.Calendar.getInstance();
+                    cal.set(java.util.Calendar.HOUR_OF_DAY, hour);
+                    cal.set(java.util.Calendar.MINUTE, minute);
+                    cal.set(java.util.Calendar.SECOND, 0);
+                    if (cal.getTimeInMillis() <= System.currentTimeMillis()) {
+                        cal.add(java.util.Calendar.DAY_OF_YEAR, 1);
+                    }
+
+                    Intent alarmIntent = new Intent(ctx, SunnetZikirReceiver.class);
+                    alarmIntent.putExtra(SunnetZikirReceiver.EXTRA_ID, id);
+                    alarmIntent.putExtra(SunnetZikirReceiver.EXTRA_TITLE, title);
+                    alarmIntent.putExtra(SunnetZikirReceiver.EXTRA_BODY, body);
+                    PendingIntent pi = PendingIntent.getBroadcast(
+                        ctx,
+                        id,
+                        alarmIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                    );
+                    am.setInexactRepeating(
+                        AlarmManager.RTC_WAKEUP,
+                        cal.getTimeInMillis(),
+                        AlarmManager.INTERVAL_DAY,
+                        pi
+                    );
+                    scheduled++;
+                }
+            }
+            JSObject res = new JSObject();
+            res.put("scheduled", scheduled);
+            call.resolve(res);
+        } catch (Exception e) {
+            call.reject("Hatırlatıcı zamanlama hatası: " + e.getMessage(), e);
+        }
+    }
+
+    @PluginMethod
+    public void sendTestSunnetReminder(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                Activity act = getActivity();
+                if (act != null) {
+                    ActivityCompat.requestPermissions(act, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 4401);
+                }
+            }
+            String title = call.getString("title", "🌿 Sünnet & Zikir");
+            String body = call.getString("body", "Sübhânallâhi ve bi-hamdihî — Hatırlatıcı bildiriminiz hazır!");
+            SunnetZikirReceiver.showNotification(ctx, 999, title, body);
+            JSObject res = new JSObject();
+            res.put("sent", true);
+            call.resolve(res);
+        } catch (Exception e) {
+            call.reject("Test bildirimi gönderilemedi: " + e.getMessage(), e);
+        }
     }
 
     @Override

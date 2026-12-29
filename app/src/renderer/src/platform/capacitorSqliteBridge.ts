@@ -93,6 +93,10 @@ interface KutuphanemDbNativePlugin {
   saveImageToGallery(options: { filename: string; base64Data: string }): Promise<{ saved: boolean; path: string }>
   getNativeAppInfo(): Promise<{ versionCode: number; versionName: string }>
   downloadAndInstallApk(options: { apkUrl: string }): Promise<{ launched: boolean; needsPermission?: boolean; message?: string }>
+  scheduleSunnetReminders?(options: {
+    reminders: { id: number; hour: number; minute: number; title: string; body: string }[]
+  }): Promise<{ scheduled: number }>
+  sendTestSunnetReminder?(options: { title: string; body: string }): Promise<{ sent: boolean }>
 }
 
 export interface NativeApkUpdateInfo {
@@ -288,6 +292,47 @@ export async function downloadNativeLibraryDb(
     return { downloaded: Boolean(res.downloaded), sizeMb: res.sizeMb ?? 0 }
   } finally {
     if (handle) await handle.remove().catch(() => undefined)
+  }
+}
+
+export const MOBILE_LUGAT_PACK_BASE_URL = 'https://github.com/mynode32/k-t-phane/releases/download/ota-latest'
+
+export async function hasMobileComprehensiveDictionary(): Promise<boolean> {
+  if (!isAndroidNativeApp()) return true
+  try {
+    const rows = await sqlAll<{ ok: number }>(
+      'lugat',
+      "SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name='arabic_dictionary' LIMIT 1"
+    )
+    return rows.length > 0
+  } catch {
+    return false
+  }
+}
+
+export async function scheduleNativeSunnetReminders(
+  reminders: { id: number; hour: number; minute: number; title: string; body: string }[]
+): Promise<{ supported: boolean; scheduled: number }> {
+  if (!isAndroidNativeApp() || typeof KutuphanemDb.scheduleSunnetReminders !== 'function') {
+    return { supported: false, scheduled: 0 }
+  }
+  try {
+    const res = await KutuphanemDb.scheduleSunnetReminders({ reminders })
+    return { supported: true, scheduled: res.scheduled ?? reminders.length }
+  } catch {
+    return { supported: false, scheduled: 0 }
+  }
+}
+
+export async function sendNativeTestSunnetReminder(title: string, body: string): Promise<boolean> {
+  if (!isAndroidNativeApp() || typeof KutuphanemDb.sendTestSunnetReminder !== 'function') {
+    return false
+  }
+  try {
+    const res = await KutuphanemDb.sendTestSunnetReminder({ title, body })
+    return Boolean(res.sent)
+  } catch {
+    return false
   }
 }
 
@@ -887,12 +932,333 @@ function createAndroidNativeApi(): KutuphanemApi {
     },
 
     searchDictionary: async (query) => {
-      const q = `%${query.trim()}%`
-      return sqlAll<DictionaryMatch>(
+      const raw = query.trim()
+      if (!raw) return []
+
+      const isAr = /[\u0600-\u06FF]/.test(raw)
+      const TEVAKKU_LABEL = 'Tevakku'
+
+      const dedupVocalizedKey = (wordAr: string): string =>
+        wordAr
+          .trim()
+          .replace(/[\u064B\u064C\u064D\u0652]/g, '')
+          .replace(/\u064E(?=[اآأإى])/g, '')
+          .replace(/\u064F(?=و)/g, '')
+          .replace(/\u0650(?=ي)/g, '')
+          .replace(/\u0640/g, '')
+
+      const mergeList = (a?: string | null, b?: string | null): string => {
+        const res: string[] = []
+        const seenLow = new Set<string>()
+        for (const src of [a, b]) {
+          if (!src) continue
+          for (const p of src.split(' · ')) {
+            const c = p.trim()
+            if (!c) continue
+            const l = c.toLocaleLowerCase('tr-TR')
+            if (!seenLow.has(l)) {
+              seenLow.add(l)
+              res.push(c)
+            }
+          }
+        }
+        return res.join(' · ')
+      }
+
+      const mergeRows = (rows: MobileArDictRow[]): MobileArDictRow[] => {
+        const byKey = new Map<string, MobileArDictRow>()
+        for (const r of rows) {
+          const k = dedupVocalizedKey(r.word_ar)
+          const existing = byKey.get(k)
+          if (!existing) {
+            byKey.set(k, { ...r })
+            continue
+          }
+          const prim = mergeList(existing.meanings_primary, r.meanings_primary)
+          const pSet = new Set(prim.split(' · ').map((s) => s.toLocaleLowerCase('tr-TR')))
+          const sec = mergeList(existing.meanings_secondary, r.meanings_secondary)
+            .split(' · ')
+            .filter((s) => s && !pSet.has(s.toLocaleLowerCase('tr-TR')))
+            .join(' · ')
+          existing.meanings_primary = prim
+          existing.meanings_secondary = sec || null
+          if (!existing.morphology_note && r.morphology_note) existing.morphology_note = r.morphology_note
+          if (!existing.example_ar && r.example_ar) {
+            existing.example_ar = r.example_ar
+            existing.example_tr = r.example_tr
+          }
+        }
+        return Array.from(byKey.values())
+      }
+
+      const normTevakku = (s: string): string =>
+        s
+          .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+          .replace(/[‎‏؜]/g, '')
+          .replace(/[إأآٱ]/g, 'ا')
+          .replace(/ى/g, 'ي')
+          .replace(/ؤ/g, 'و')
+          .replace(/ئ/g, 'ي')
+          .replace(/^[^\u0600-\u06FF]+|[^\u0600-\u06FF]+$/g, '')
+          .trim()
+
+      const expandKeys = (keys: string[]): string[] => {
+        const set = new Set<string>()
+        for (const k0 of keys) {
+          const k = normTevakku(k0)
+          if (!k) continue
+          set.add(k)
+          if (k.endsWith('ه') && k.length >= 2) set.add(`${k.slice(0, -1)}ة`)
+          if (k.endsWith('ة') && k.length >= 2) set.add(`${k.slice(0, -1)}ه`)
+        }
+        return Array.from(set)
+      }
+
+      const buildStems = (baseKey: string): string[] => {
+        const cands = new Set<string>([baseKey])
+        const prefixes = ['وال', 'فال', 'بال', 'كال', 'ولل', 'فلل', 'لل', 'ال', 'وي', 'في', 'وت', 'فت', 'و', 'ف', 'ب', 'ل', 'ك', 'س']
+        const verbPrefixes = ['ي', 'ت', 'ن', 'ا']
+        const suffixes = ['هم', 'هما', 'هن', 'كم', 'نا', 'ها', 'ه', 'ني', 'ي', 'ك', 'ون', 'ين', 'ات', 'ان', 'تان', 'تين', 'وا', 'تم', 'تن', 'ت', 'ة', 'ا']
+        for (const b of Array.from(cands)) {
+          for (const p of prefixes) {
+            if (b.startsWith(p) && b.length - p.length >= 2) cands.add(b.slice(p.length))
+          }
+        }
+        for (const b of Array.from(cands)) {
+          for (const s of suffixes) {
+            if (b.endsWith(s) && b.length - s.length >= 2) cands.add(b.slice(0, -s.length))
+          }
+        }
+        for (const b of Array.from(cands)) {
+          for (const vp of verbPrefixes) {
+            if (b.startsWith(vp) && b.length - vp.length >= 3) cands.add(b.slice(vp.length))
+          }
+        }
+        cands.delete(baseKey)
+        return Array.from(cands)
+      }
+
+      interface MobileArDictRow {
+        word_ar: string
+        meanings_primary: string
+        meanings_secondary: string | null
+        morphology_note: string | null
+        example_ar: string | null
+        example_tr: string | null
+      }
+
+      const mapRow = (r: MobileArDictRow): DictionaryMatch => {
+        const m: DictionaryMatch = {
+          headword_ar: r.word_ar,
+          meaning_tr: r.meanings_primary,
+          source: TEVAKKU_LABEL
+        }
+        if (r.meanings_secondary) m.meanings_secondary = r.meanings_secondary
+        if (r.morphology_note) m.morphology_note = r.morphology_note
+        if (r.example_ar) m.example_ar = r.example_ar
+        if (r.example_tr) m.example_tr = r.example_tr
+        return m
+      }
+
+      if (isAr) {
+        const searchSingleArabicToken = async (tok: string): Promise<DictionaryMatch[]> => {
+          const key = normTevakku(tok)
+          if (!key) return []
+          const out: DictionaryMatch[] = []
+          const seen = new Set<string>()
+          const push = (item: DictionaryMatch): void => {
+            const id = `${normTevakku(item.headword_ar)}::${item.meaning_tr.trim().toLowerCase()}`
+            if (!seen.has(id)) {
+              seen.add(id)
+              out.push(item)
+            }
+          }
+
+          // 1. Comprehensive arabic_dictionary (173K entries — Tevakku only when matched)
+          const directKeys = expandKeys([key])
+          if (directKeys.length > 0) {
+            try {
+              const ph = directKeys.map(() => '?').join(', ')
+              const rows = mergeRows(
+                await sqlAll<MobileArDictRow>(
+                  'lugat',
+                  `SELECT word_ar, meanings_primary, meanings_secondary, morphology_note, example_ar, example_tr
+                   FROM arabic_dictionary WHERE word_norm IN (${ph}) LIMIT 16`,
+                  directKeys
+                )
+              )
+              const cleanRawTok = tok.replace(/^[^\u0600-\u06FF]+|[^\u0600-\u06FF]+$/g, '').trim()
+              const exactVoc = rows.filter((r) => r.word_ar.trim() === cleanRawTok)
+              const otherVoc = rows.filter((r) => r.word_ar.trim() !== cleanRawTok)
+              for (const r of [...exactVoc, ...otherVoc]) push(mapRow(r))
+            } catch {
+              // arabic_dictionary table may not exist on older OTA-only devices before DB pack refresh
+            }
+          }
+
+          if (out.length > 0) return out.slice(0, 16)
+
+          // 2. Plural morphology note lookup in Tevakku
+          if (key.length >= 3) {
+            try {
+              const morphRows = mergeRows(
+                await sqlAll<MobileArDictRow>(
+                  'lugat',
+                  `SELECT word_ar, meanings_primary, meanings_secondary, morphology_note, example_ar, example_tr
+                   FROM arabic_dictionary WHERE morphology_norm LIKE ? LIMIT 8`,
+                  [`%${key}%`]
+                )
+              )
+              for (const r of morphRows) push(mapRow(r))
+            } catch {
+              // ignore
+            }
+          }
+          if (out.length > 0) return out.slice(0, 12)
+
+          // 3. Stem-stripped lookup in Tevakku (والكتاب -> كتاب, بالمسجد -> مسجد, يكتبون -> كتب)
+          const stems = expandKeys(buildStems(key)).slice(0, 20)
+          if (stems.length > 0) {
+            try {
+              const ph = stems.map(() => '?').join(', ')
+              const stemRows = mergeRows(
+                await sqlAll<MobileArDictRow>(
+                  'lugat',
+                  `SELECT word_ar, meanings_primary, meanings_secondary, morphology_note, example_ar, example_tr
+                   FROM arabic_dictionary WHERE word_norm IN (${ph}) LIMIT 14`,
+                  stems
+                )
+              )
+              for (const r of stemRows) push(mapRow(r))
+            } catch {
+              // ignore
+            }
+          }
+          if (out.length > 0) return out.slice(0, 14)
+
+          // 4. Fallback to legacy dictionary_entries & Quran ONLY when Tevakku had no hit
+          const charPattern = `%${key.split('').join('%')}%`
+          const dictRows = await sqlAll<DictionaryMatch>(
+            'lugat',
+            'SELECT headword_ar, meaning_tr, source FROM dictionary_entries WHERE headword_ar = ? OR headword_ar LIKE ? LIMIT 10',
+            [tok, charPattern]
+          )
+          for (const d of dictRows) {
+            if (normTevakku(d.headword_ar) === key) push(d)
+          }
+
+          const qtrRows = await sqlAll<{ text_ar: string; meaning_tr: string }>(
+            'lugat',
+            'SELECT text_ar, meaning_tr FROM word_translations_tr WHERE (text_ar = ? OR text_ar LIKE ?) AND meaning_tr IS NOT NULL LIMIT 16',
+            [tok, charPattern]
+          )
+          for (const qr of qtrRows) {
+            if (normTevakku(qr.text_ar) === key) {
+              push({ headword_ar: qr.text_ar, meaning_tr: qr.meaning_tr, source: "Kur'an (Açık Kuran)" })
+            }
+          }
+
+          // 5. Prefix fallback
+          if (out.length === 0 && key.length >= 2) {
+            try {
+              const prefRows = mergeRows(
+                await sqlAll<MobileArDictRow>(
+                  'lugat',
+                  `SELECT word_ar, meanings_primary, meanings_secondary, morphology_note, example_ar, example_tr
+                   FROM arabic_dictionary WHERE word_norm LIKE ? LIMIT 12`,
+                  [`${key}%`]
+                )
+              )
+              for (const r of prefRows) push(mapRow(r))
+            } catch {
+              // ignore
+            }
+            if (out.length === 0) {
+              for (const d of dictRows) push(d)
+              for (const qr of qtrRows.slice(0, 6)) {
+                push({ headword_ar: qr.text_ar, meaning_tr: qr.meaning_tr, source: "Kur'an (Açık Kuran)" })
+              }
+            }
+          }
+
+          return out.slice(0, 16)
+        }
+
+        const tokens = raw
+          .split(/\s+/)
+          .map((w) => w.replace(/^[^\u0600-\u06FF]+|[^\u0600-\u06FF]+$/g, '').trim())
+          .filter((w) => /[\u0621-\u064A\u0671]/.test(w))
+
+        if (tokens.length <= 1) {
+          return searchSingleArabicToken(raw)
+        }
+
+        const phraseMatches: DictionaryMatch[] = []
+        const seenTok = new Set<string>()
+        for (const t of tokens.slice(0, 20)) {
+          const nk = normTevakku(t)
+          if (!nk || seenTok.has(nk)) continue
+          seenTok.add(nk)
+          const res = await searchSingleArabicToken(t)
+          if (res[0]) {
+            const top = res[0]
+            const item: DictionaryMatch = {
+              headword_ar: top.headword_ar === t ? t : `${t} (${top.headword_ar})`,
+              meaning_tr: top.meaning_tr,
+              source: top.source
+            }
+            if (top.meanings_secondary) item.meanings_secondary = top.meanings_secondary
+            if (top.morphology_note) item.morphology_note = top.morphology_note
+            phraseMatches.push(item)
+          }
+        }
+        return phraseMatches
+      }
+
+      // Turkish -> Arabic search
+      const trResults: DictionaryMatch[] = []
+      const trLow = raw.toLocaleLowerCase('tr-TR')
+      const safeFts = raw
+        .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((t) => `"${t}"*`)
+        .join(' AND ')
+
+      if (safeFts) {
+        try {
+          const ftsRows = mergeRows(
+            await sqlAll<MobileArDictRow>(
+              'lugat',
+              `SELECT d.word_ar, d.meanings_primary, d.meanings_secondary, d.morphology_note, d.example_ar, d.example_tr
+               FROM arabic_dictionary_fts f
+               JOIN arabic_dictionary d ON d.id = f.rowid
+               WHERE arabic_dictionary_fts MATCH ?
+               ORDER BY CASE
+                 WHEN lower(d.meanings_primary) = ? THEN 0
+                 WHEN lower(d.meanings_primary) LIKE ? THEN 1
+                 ELSE 2
+               END
+               LIMIT 30`,
+              [safeFts, trLow, `%${trLow}%`]
+            )
+          )
+          for (const r of ftsRows) trResults.push(mapRow(r))
+        } catch {
+          // ignore if table not present yet
+        }
+      }
+
+      if (trResults.length > 0) return trResults
+
+      const q = `%${raw}%`
+      const legacy = await sqlAll<DictionaryMatch>(
         'lugat',
-        'SELECT headword_ar, meaning_tr, source FROM dictionary_entries WHERE headword_ar LIKE ? OR meaning_tr LIKE ? LIMIT 40',
+        'SELECT headword_ar, meaning_tr, source FROM dictionary_entries WHERE headword_ar LIKE ? OR meaning_tr LIKE ? LIMIT 25',
         [q, q]
       )
+      return legacy.slice(0, 30)
     },
 
     listMufredatEntries: () => sqlAll<MufredatEntry>('lugat', 'SELECT * FROM mufredat_entries ORDER BY title_tr'),
@@ -954,25 +1320,58 @@ function createAndroidNativeApi(): KutuphanemApi {
         if (norm.startsWith('و') && norm.length > 3) candidates.push(norm.slice(1))
 
         let found: DictionaryMatch | null = null
-        for (const cand of candidates) {
-          if (!cand) continue
-          const dict = await sqlAll<DictionaryMatch>(
+        const tevakkuNorm = word
+          .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+          .replace(/[إأآٱ]/g, 'ا')
+          .replace(/ى/g, 'ي')
+          .replace(/ؤ/g, 'و')
+          .replace(/ئ/g, 'ي')
+          .trim()
+        const arCands = [tevakkuNorm]
+        if (tevakkuNorm.startsWith('وال') && tevakkuNorm.length > 4) arCands.push(tevakkuNorm.slice(3))
+        if (tevakkuNorm.startsWith('بال') && tevakkuNorm.length > 4) arCands.push(tevakkuNorm.slice(3))
+        if (tevakkuNorm.startsWith('ال') && tevakkuNorm.length > 3) arCands.push(tevakkuNorm.slice(2))
+        if (tevakkuNorm.startsWith('و') && tevakkuNorm.length > 3) arCands.push(tevakkuNorm.slice(1))
+
+        try {
+          const ph = arCands.map(() => '?').join(', ')
+          const rich = await sqlAll<{ word_ar: string; meanings_primary: string }>(
             'lugat',
-            'SELECT headword_ar, meaning_tr, source FROM dictionary_entries WHERE headword_ar = ? OR headword_ar LIKE ? LIMIT 1',
-            [cand, `${cand}%`]
+            `SELECT word_ar, meanings_primary FROM arabic_dictionary WHERE word_norm IN (${ph}) LIMIT 1`,
+            arCands
           )
-          if (dict[0]) {
-            found = dict[0]
-            break
+          if (rich[0]) {
+            found = {
+              headword_ar: rich[0].word_ar,
+              meaning_tr: rich[0].meanings_primary,
+              source: 'Kapsamlı Arapça–Türkçe Sözlük (Tevakku)'
+            }
           }
-          const qtr = await sqlAll<{ text_ar: string; meaning_tr: string }>(
-            'lugat',
-            'SELECT text_ar, meaning_tr FROM word_translations_tr WHERE text_ar = ? OR text_ar LIKE ? LIMIT 1',
-            [cand, `%${cand}%`]
-          )
-          if (qtr[0]) {
-            found = { headword_ar: qtr[0].text_ar, meaning_tr: qtr[0].meaning_tr, source: "Kur'an Lügati" }
-            break
+        } catch {
+          // ignore if arabic_dictionary not present
+        }
+
+        if (!found) {
+          for (const cand of candidates) {
+            if (!cand) continue
+            const dict = await sqlAll<DictionaryMatch>(
+              'lugat',
+              'SELECT headword_ar, meaning_tr, source FROM dictionary_entries WHERE headword_ar = ? OR headword_ar LIKE ? LIMIT 1',
+              [cand, `${cand}%`]
+            )
+            if (dict[0]) {
+              found = dict[0]
+              break
+            }
+            const qtr = await sqlAll<{ text_ar: string; meaning_tr: string }>(
+              'lugat',
+              'SELECT text_ar, meaning_tr FROM word_translations_tr WHERE text_ar = ? OR text_ar LIKE ? LIMIT 1',
+              [cand, `%${cand}%`]
+            )
+            if (qtr[0]) {
+              found = { headword_ar: qtr[0].text_ar, meaning_tr: qtr[0].meaning_tr, source: "Kur'an Lügati" }
+              break
+            }
           }
         }
 

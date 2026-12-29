@@ -88,7 +88,7 @@ export function TafsirScreen({ selected, goTo, onAyahChange, onSummarize, onSear
   return (
     <div className="tafsir-screen max-w-5xl mx-auto">
       {/* Unified Elegant Header: Navigation & Tools in Harmony */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-3.5">
+      <div className="reader-topbar flex flex-wrap items-center justify-between gap-2.5">
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
           <button
             type="button"
@@ -135,14 +135,14 @@ export function TafsirScreen({ selected, goTo, onAyahChange, onSummarize, onSear
         </div>
 
         {/* Study Tools Pill Bar */}
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <div className="reader-topbar__group text-xs">
           <button
             type="button"
             onClick={() => setAudioOpen((open) => !open)}
-            className={`rounded-lg border px-3 py-1.5 font-medium transition cursor-pointer ${
+            className={`reader-pill border transition cursor-pointer ${
               audioOpen
                 ? 'border-rubric-600 bg-rubric-50 text-rubric-700 font-semibold'
-                : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100'
+                : 'border-stone-200/80 bg-white text-stone-700 hover:bg-stone-100'
             }`}
           >
             {audioOpen ? 'Tilaveti Gizle' : 'Sesli Tilavet'}
@@ -151,10 +151,10 @@ export function TafsirScreen({ selected, goTo, onAyahChange, onSummarize, onSear
           <button
             type="button"
             onClick={() => setCompareMealsOpen((open) => !open)}
-            className={`rounded-lg border px-3 py-1.5 font-medium transition cursor-pointer ${
+            className={`reader-pill border transition cursor-pointer ${
               compareMealsOpen
                 ? 'border-rubric-600 bg-rubric-50 text-rubric-700 font-semibold'
-                : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100'
+                : 'border-stone-200/80 bg-white text-stone-700 hover:bg-stone-100'
             }`}
           >
             {compareMealsOpen ? 'Çoklu Meali Gizle' : 'Meal Karşılaştır'}
@@ -163,10 +163,10 @@ export function TafsirScreen({ selected, goTo, onAyahChange, onSummarize, onSear
           <button
             type="button"
             onClick={() => setDictionaryOpen((open) => !open)}
-            className={`rounded-lg border px-3 py-1.5 font-medium transition cursor-pointer ${
+            className={`reader-pill border transition cursor-pointer ${
               dictionaryOpen
                 ? 'border-rubric-600 bg-rubric-50 text-rubric-700 font-semibold'
-                : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100'
+                : 'border-stone-200/80 bg-white text-stone-700 hover:bg-stone-100'
             }`}
           >
             {dictionaryOpen ? 'Sözlüğü Gizle' : 'Sözlükte Ara'}
