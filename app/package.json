@@ -111,6 +111,6 @@
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
     "vite": "^7.3.6",
-    "vitest": "^5.0.2"
+    "vitest": "^5.1.2"
   }
 }
