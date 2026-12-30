@@ -19,8 +19,11 @@ import {
   getMealsForAyah,
   getReadingProgress,
   getSiraEventSections,
+  getAyahTafsirCounts,
   getSurahHadiths,
   getTafsirsForAyah,
+  getTafsirsForSurah,
+  getTafsirsForSurahPage,
   getTopicComparison,
   globalSearch,
   getSetting,
@@ -244,6 +247,80 @@ describe('queries', () => {
     expect(getTafsirsForAyah(dbs, 2, 15)).toMatchObject([{ text: 'Münafıklar hakkında birleşik rivayet' }])
     expect(getTafsirsForAyah(dbs, 2, 16)).toEqual([])
     expect(getTafsirsForAyah(dbs, 2, 7)).toEqual([])
+  })
+
+  it('returns all tafsir entries of a surah in ayah order for a single tafsir source', () => {
+    dbs.catalog.exec(
+      `INSERT INTO sources (id, title, author, language, type) VALUES ('taberi', 'Taberî Tefsiri', 'İmam Taberî', 'tr', 'tefsir')`
+    )
+    dbs.tefsir.exec(
+      `INSERT INTO tafsir_entries (source_id, surah, ayah_from, ayah_to, text) VALUES
+       ('ibnkathir', 1, 2, 2, 'Hamd ve Rahmet tefsiri'),
+       ('taberi', 1, 1, 1, 'Taberi besmele'),
+       ('taberi', 1, 2, 2, 'Taberi hamd')`
+    )
+
+    const ibnkathirFatiha = getTafsirsForSurah(dbs, 1, 'ibnkathir')
+    expect(ibnkathirFatiha).toHaveLength(2)
+    expect(ibnkathirFatiha.map((r) => [r.ayah_from, r.ayah_to, r.text])).toEqual([
+      [1, 1, 'Besmele tefsiri'],
+      [2, 2, 'Hamd ve Rahmet tefsiri']
+    ])
+
+    const taberiFatiha = getTafsirsForSurah(dbs, 1, 'taberi')
+    expect(taberiFatiha).toHaveLength(2)
+    expect(taberiFatiha[0]).toMatchObject({ source_id: 'taberi', title: 'Taberî Tefsiri', text: 'Taberi besmele' })
+    expect(getTafsirsForSurah(dbs, 1, '')).toEqual([])
+
+    // SQL pagination & search + per-ayah coverage counts
+    const page1 = getTafsirsForSurahPage(dbs, 1, 'taberi', { limit: 1, offset: 0 })
+    expect(page1.entries).toHaveLength(1)
+    expect(page1.totalCount).toBe(2)
+    expect(page1.hasMore).toBe(true)
+    expect(page1.ayahRanges).toEqual([
+      { ayah_from: 1, ayah_to: 1 },
+      { ayah_from: 2, ayah_to: 2 }
+    ])
+    const page2 = getTafsirsForSurahPage(dbs, 1, 'taberi', { limit: 1, offset: 1 })
+    expect(page2.entries[0]?.text).toBe('Taberi hamd')
+    expect(page2.hasMore).toBe(false)
+
+    const searched = getTafsirsForSurahPage(dbs, 1, 'taberi', { search: 'hamd' })
+    expect(searched.entries).toHaveLength(1)
+    expect(searched.entries[0]?.ayah_from).toBe(2)
+
+    // Turkish locale normalization (İbrahim === ibrahim), Arabic diacritics, and literal '%' wildcard safety
+    dbs.tefsir.exec(
+      `INSERT INTO tafsir_entries (source_id, surah, ayah_from, ayah_to, text) VALUES
+       ('taberi', 2, 1, 1, 'Hz. İbrahim aleyhisselam ve رَحْمَةُ الله hakkında açıklama'),
+       ('taberi', 2, 2, 2, 'Diğer bir ayet metni')`
+    )
+    const upperTr = getTafsirsForSurahPage(dbs, 2, 'taberi', { search: 'İbrahim' })
+    const lowerTr = getTafsirsForSurahPage(dbs, 2, 'taberi', { search: 'ibrahim' })
+    expect(upperTr.totalCount).toBe(1)
+    expect(lowerTr.totalCount).toBe(1)
+    expect(lowerTr.entries[0]?.ayah_from).toBe(1)
+
+    const literalPct = getTafsirsForSurahPage(dbs, 2, 'taberi', { search: '%' })
+    expect(literalPct.totalCount).toBe(0)
+
+    const arabicNorm = getTafsirsForSurahPage(dbs, 2, 'taberi', { search: 'رحمة' })
+    expect(arabicNorm.totalCount).toBe(1)
+
+    const counts = getAyahTafsirCounts(dbs, 1, 1)
+    expect(counts).toEqual({ total: 2, trCount: 1, arCount: 1 })
+    const filteredCounts = getAyahTafsirCounts(dbs, 1, 1, ['taberi'])
+    expect(filteredCounts).toEqual({ total: 1, trCount: 1, arCount: 0 })
+
+    // Structured meal combined ranges without mutating pure meal text
+    dbs.quran.exec(
+      `INSERT INTO meal_combined_ranges (source_id, surah, ayah, ayah_from, ayah_to) VALUES ('diyanet', 1, 1, 1, 2)`
+    )
+    const mealsWithRange = getMealsForAyah(dbs, 1, 1)
+    const diyMeal = mealsWithRange.find((m) => m.source_id === 'diyanet')
+    expect(diyMeal?.text).toBe('Diyanet meal metni')
+    expect(diyMeal?.combined_from).toBe(1)
+    expect(diyMeal?.combined_to).toBe(2)
   })
 
   it('finds ayahs via normalized full-text search regardless of diacritics', () => {

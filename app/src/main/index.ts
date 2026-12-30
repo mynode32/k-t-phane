@@ -46,7 +46,10 @@ import {
   getReadingProgress,
   getSetting,
   getSiraEventSections,
+  getAyahTafsirCounts,
   getTafsirsForAyah,
+  getTafsirsForSurah,
+  getTafsirsForSurahPage,
   getTafsirHeadingsForAyah,
   getTopicComparison,
   globalSearch,
@@ -212,6 +215,17 @@ app.whenReady().then(() => {
   ipcMain.handle('quran:get-topic-ayahs', (_e, topicId: string) => getAyahsForQuranTopic(dbs, topicId))
   ipcMain.handle('tefsir:get-for-ayah', (_e, surah: number, ayah: number, sourceIds?: string[]) =>
     getTafsirsForAyah(dbs, surah, ayah, sourceIds)
+  )
+  ipcMain.handle('tefsir:get-ayah-counts', (_e, surah: number, ayah: number, allowedSourceIds?: string[]) =>
+    getAyahTafsirCounts(dbs, surah, ayah, allowedSourceIds)
+  )
+  ipcMain.handle('tefsir:get-for-surah', (_e, surah: number, sourceId: string) =>
+    getTafsirsForSurah(dbs, surah, sourceId)
+  )
+  ipcMain.handle(
+    'tefsir:get-for-surah-page',
+    (_e, surah: number, sourceId: string, options?: { limit?: number; offset?: number; search?: string }) =>
+      getTafsirsForSurahPage(dbs, surah, sourceId, options)
   )
   ipcMain.handle('tefsir:get-headings-for-ayah', (_e, surah: number, ayah: number, sourceIds: string[]) =>
     getTafsirHeadingsForAyah(dbs, surah, ayah, sourceIds)

@@ -65,16 +65,32 @@ export interface MealEntry {
   origin_url: string
   license_note: string
   text: string
+  combined_from?: number | null
+  combined_to?: number | null
 }
 
 export function getMealsForAyah(dbs: Databases, surah: number, ayah: number): MealEntry[] {
-  return dbs.quran
-    .prepare(
-      `SELECT m.source_id, s.title, s.translator, s.origin_url, s.license_note, m.text
-       FROM meal_entries m JOIN meal_sources s ON s.id = m.source_id
-       WHERE m.surah = ? AND m.ayah = ? ORDER BY s.ordering, s.title`
-    )
-    .all(surah, ayah) as MealEntry[]
+  try {
+    return dbs.quran
+      .prepare(
+        `SELECT m.source_id, s.title, s.translator, s.origin_url, s.license_note, m.text,
+                r.ayah_from AS combined_from, r.ayah_to AS combined_to
+         FROM meal_entries m
+         JOIN meal_sources s ON s.id = m.source_id
+         LEFT JOIN meal_combined_ranges r
+           ON r.source_id = m.source_id AND r.surah = m.surah AND r.ayah = m.ayah
+         WHERE m.surah = ? AND m.ayah = ? ORDER BY s.ordering, s.title`
+      )
+      .all(surah, ayah) as MealEntry[]
+  } catch {
+    return dbs.quran
+      .prepare(
+        `SELECT m.source_id, s.title, s.translator, s.origin_url, s.license_note, m.text
+         FROM meal_entries m JOIN meal_sources s ON s.id = m.source_id
+         WHERE m.surah = ? AND m.ayah = ? ORDER BY s.ordering, s.title`
+      )
+      .all(surah, ayah) as MealEntry[]
+  }
 }
 
 export interface TafsirEntry {
@@ -287,6 +303,160 @@ export function getTafsirHeadingsForAyah(dbs: Databases, surah: number, ayah: nu
        AND t.source_id IN (${placeholders})
      ORDER BY s.language,s.title`
   ).all(surah, ayah, ...sourceIds) as TafsirEntry[]
+}
+
+export interface SurahTafsirPageOptions {
+  limit?: number
+  offset?: number
+  search?: string
+}
+
+export interface SurahTafsirPageResult {
+  entries: TafsirEntry[]
+  totalCount: number
+  hasMore: boolean
+  ayahRanges: Array<{ ayah_from: number; ayah_to: number }>
+}
+
+export interface AyahTafsirCounts {
+  total: number
+  trCount: number
+  arCount: number
+}
+
+export function getAyahTafsirCounts(
+  dbs: Databases,
+  surah: number,
+  ayah: number,
+  allowedSourceIds?: string[]
+): AyahTafsirCounts {
+  if (allowedSourceIds && allowedSourceIds.length === 0) {
+    return { total: 0, trCount: 0, arCount: 0 }
+  }
+  const sourceFilter = allowedSourceIds
+    ? `AND t.source_id IN (${allowedSourceIds.map(() => '?').join(',')})`
+    : ''
+  const row = dbs.tefsir
+    .prepare(
+      `SELECT COUNT(DISTINCT t.source_id) AS total,
+              COUNT(DISTINCT CASE WHEN s.language = 'tr' THEN t.source_id END) AS tr_count,
+              COUNT(DISTINCT CASE WHEN COALESCE(s.language, 'ar') != 'tr' THEN t.source_id END) AS ar_count
+       FROM tafsir_entries t
+       LEFT JOIN catalog.sources s ON s.id = t.source_id
+       WHERE t.surah = ? AND ? BETWEEN t.ayah_from AND t.ayah_to ${sourceFilter}`
+    )
+    .get(surah, ayah, ...(allowedSourceIds ?? [])) as
+    | { total?: number; tr_count?: number; ar_count?: number }
+    | undefined
+  return {
+    total: Number(row?.total ?? 0),
+    trCount: Number(row?.tr_count ?? 0),
+    arCount: Number(row?.ar_count ?? 0)
+  }
+}
+
+export function getTafsirsForSurah(dbs: Databases, surah: number, sourceId: string): TafsirEntry[] {
+  if (!sourceId || !sourceId.trim()) return []
+  return dbs.tefsir
+    .prepare(
+      `SELECT t.source_id AS source_id, COALESCE(s.title, t.source_id) AS title, s.author AS author, t.text AS text,
+              COALESCE(s.language, 'ar') AS language, s.origin_url AS origin_url, s.license AS license,
+              t.ayah_from AS ayah_from, t.ayah_to AS ayah_to,
+              (SELECT tg.name FROM catalog.source_tags st
+               JOIN catalog.tags tg ON tg.id = st.tag_id
+               WHERE st.source_id = s.id AND tg.group_name = 'mezhep'
+               LIMIT 1) AS mezhep
+       FROM tafsir_entries t
+       LEFT JOIN catalog.sources s ON s.id = t.source_id
+       WHERE t.surah = ? AND t.source_id = ?
+       ORDER BY t.ayah_from ASC, t.ayah_to ASC`
+    )
+    .all(surah, sourceId) as TafsirEntry[]
+}
+
+export function getTafsirsForSurahPage(
+  dbs: Databases,
+  surah: number,
+  sourceId: string,
+  options?: SurahTafsirPageOptions
+): SurahTafsirPageResult {
+  if (!sourceId || !sourceId.trim()) {
+    return { entries: [], totalCount: 0, hasMore: false, ayahRanges: [] }
+  }
+  const limit = Math.max(1, Math.min(300, Number(options?.limit ?? 25)))
+  const offset = Math.max(0, Number(options?.offset ?? 0))
+  const search = options?.search?.trim() ?? ''
+
+  const ayahRanges = dbs.tefsir
+    .prepare(
+      `SELECT t.ayah_from AS ayah_from, t.ayah_to AS ayah_to
+       FROM tafsir_entries t
+       WHERE t.surah = ? AND t.source_id = ?
+       ORDER BY t.ayah_from ASC, t.ayah_to ASC`
+    )
+    .all(surah, sourceId) as Array<{ ayah_from: number; ayah_to: number }>
+
+  if (search) {
+    // Turkish locale-aware case-folding + Arabic diacritic normalization + literal '%'/'_' matching
+    // Also matches the ayah's Arabic text and Turkish meal so search quality matches full-surah mode.
+    const qTr = search.toLocaleLowerCase('tr-TR')
+    const qAr = normalizeArabic(search).toLocaleLowerCase('tr-TR')
+    const allEntries = getTafsirsForSurah(dbs, surah, sourceId)
+    const ayahMap = new Map<number, { text_uthmani: string; translation_tr?: string | null }>()
+    try {
+      for (const ay of getAyahs(dbs, surah)) {
+        ayahMap.set(ay.ayah, ay)
+      }
+    } catch {
+      // ignore if quran DB unavailable in isolated unit test
+    }
+
+    const matched = allEntries.filter((entry) => {
+      if (entry.text.toLocaleLowerCase('tr-TR').includes(qTr)) return true
+      if (qAr && normalizeArabic(entry.text).toLocaleLowerCase('tr-TR').includes(qAr)) return true
+      for (let n = entry.ayah_from; n <= entry.ayah_to; n++) {
+        const ay = ayahMap.get(n)
+        if (!ay) continue
+        if (ay.translation_tr?.toLocaleLowerCase('tr-TR').includes(qTr)) return true
+        if (qAr && normalizeArabic(ay.text_uthmani).toLocaleLowerCase('tr-TR').includes(qAr)) return true
+      }
+      return false
+    })
+
+    const totalCount = matched.length
+    const entries = matched.slice(offset, offset + limit)
+    return {
+      entries,
+      totalCount,
+      hasMore: offset + entries.length < totalCount,
+      ayahRanges
+    }
+  }
+
+  const totalCount = ayahRanges.length
+  const entries = dbs.tefsir
+    .prepare(
+      `SELECT t.source_id AS source_id, COALESCE(s.title, t.source_id) AS title, s.author AS author, t.text AS text,
+              COALESCE(s.language, 'ar') AS language, s.origin_url AS origin_url, s.license AS license,
+              t.ayah_from AS ayah_from, t.ayah_to AS ayah_to,
+              (SELECT tg.name FROM catalog.source_tags st
+               JOIN catalog.tags tg ON tg.id = st.tag_id
+               WHERE st.source_id = s.id AND tg.group_name = 'mezhep'
+               LIMIT 1) AS mezhep
+       FROM tafsir_entries t
+       LEFT JOIN catalog.sources s ON s.id = t.source_id
+       WHERE t.surah = ? AND t.source_id = ?
+       ORDER BY t.ayah_from ASC, t.ayah_to ASC
+       LIMIT ? OFFSET ?`
+    )
+    .all(surah, sourceId, limit, offset) as TafsirEntry[]
+
+  return {
+    entries,
+    totalCount,
+    hasMore: offset + entries.length < totalCount,
+    ayahRanges
+  }
 }
 
 export interface TafsirSearchResult {

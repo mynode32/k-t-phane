@@ -91,15 +91,15 @@ describe('TafsirCompare', () => {
     expect(text.className).not.toContain('max-w-prose')
   })
 
-  it('reads one tafsir at a time and changes its in-app page', async () => {
-    const firstPage = 'ilk sayfa '
-    const secondPage = 'ikinci sayfa'
+  it('reads one tafsir at a time in scroll-free book pages and changes page by button and keyboard', async () => {
+    const firstPage = 'ilk sayfa cümlesi. '
+    const secondPage = 'ikinci sayfa metni'
     stubApi({
       listTafsirSources: vi.fn().mockResolvedValue([
         { id: 'tabari', title: 'Taberî', author: 'Taberî', language: 'ar', mezhep: null }
       ]),
       getTafsirsForAyah: vi.fn().mockResolvedValue([
-        { source_id: 'tabari', title: 'Taberî', author: 'Taberî', text: `${firstPage.repeat(250)}\n\n${secondPage}`, mezhep: null, language: 'ar' }
+        { source_id: 'tabari', title: 'Taberî', author: 'Taberî', text: `${firstPage.repeat(32)}\n\n${secondPage}`, mezhep: null, language: 'ar' }
       ]),
       ...settingsStore({ 'tefsir:selected-sources': JSON.stringify(['tabari']) })
     })
@@ -111,6 +111,10 @@ describe('TafsirCompare', () => {
     fireEvent.click(nextBtn)
     await waitFor(() => expect(screen.getByText(/Sayfa 2 \/ 2/)).toBeInTheDocument(), { timeout: 8000 })
     expect(await screen.findByText(secondPage, {}, { timeout: 8000 })).toBeInTheDocument()
+
+    // Keyboard ArrowLeft returns smoothly to Page 1
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    await waitFor(() => expect(screen.getByText(/Sayfa 1 \/ 2/)).toBeInTheDocument())
   })
 
   it('persists the tafsir selection across ayahs via settings', async () => {

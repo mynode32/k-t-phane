@@ -52,13 +52,16 @@ def load_meal(path: Path) -> dict:
         data["origin_url"] = data.get("source", "")
     if "license_note" not in data:
         data["license_note"] = data.get("license", "Usage terms supplied by the source")
-    if data["id"] == "diyanet" and not any(
-        marker in data["license_note"].casefold() for marker in ("doğrulanmalı", "belirtilmedi", "yeniden dağıtım")
-    ):
-        data["license_note"] = (
-            "Kaynak atıf bilgisi veriyor; yeniden dağıtım lisansı açıkça belirtilmemiş. "
-            "Kişisel kullanım; uygulamayı dağıtmadan önce izin doğrulanmalı."
-        )
+    if data["id"] == "diyanet":
+        if "eski" not in data.get("title", "").casefold():
+            data["title"] = "Kur’an-ı Kerim Meali (Eski Diyanet Baskısı)"
+        if not any(
+            marker in data["license_note"].casefold() for marker in ("doğrulanmalı", "belirtilmedi", "yeniden dağıtım")
+        ):
+            data["license_note"] = (
+                "Eski Diyanet İşleri Başkanlığı meali baskısı (güncel 2011+ Diyanet baskısından farklı gruplamalar içerebilir). "
+                "Kişisel kullanım; uygulamayı dağıtmadan önce izin doğrulanmalı."
+            )
     if "title" not in data:
         data["title"] = f"{data.get('translator', data['id'])} - Meal"
     if "ordering" not in data:
@@ -80,6 +83,80 @@ def load_meal(path: Path) -> dict:
     return data
 
 
+KURAN_YOLU_COMBINED_ANCHORS: list[tuple[int, int, list[int]]] = [
+    (50, 2, [3]),
+    (51, 10, [11, 12]),
+    (52, 19, [20]),
+]
+
+
+def ensure_meal_combined_ranges_table(conn) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS meal_combined_ranges (
+          source_id TEXT NOT NULL,
+          surah INTEGER NOT NULL,
+          ayah INTEGER NOT NULL,
+          ayah_from INTEGER NOT NULL,
+          ayah_to INTEGER NOT NULL,
+          PRIMARY KEY (source_id, surah, ayah)
+        )
+        """
+    )
+
+
+def populate_meal_combined_ranges(conn, source_id: str) -> int:
+    ensure_meal_combined_ranges_table(conn)
+    conn.execute("DELETE FROM meal_combined_ranges WHERE source_id = ?", (source_id,))
+
+    # Fill authentic Kur'an Yolu combined-verse follower rows using pristine anchor text (no editorial prefix in text)
+    if source_id == "kuran-yolu":
+        for surah, anchor, followers in KURAN_YOLU_COMBINED_ANCHORS:
+            row = conn.execute(
+                "SELECT text FROM meal_entries WHERE source_id = ? AND surah = ? AND ayah = ?",
+                (source_id, surah, anchor),
+            ).fetchone()
+            if not row or not row[0]:
+                continue
+            pristine = str(row[0]).strip()
+            for follower in followers:
+                exists = conn.execute(
+                    "SELECT 1 FROM meal_entries WHERE source_id = ? AND surah = ? AND ayah = ?",
+                    (source_id, surah, follower),
+                ).fetchone()
+                if not exists:
+                    conn.execute(
+                        "INSERT INTO meal_entries (source_id, surah, ayah, text) VALUES (?, ?, ?, ?)",
+                        (source_id, surah, follower, pristine),
+                    )
+
+    # Detect every consecutive run of identical meal text within the same surah
+    rows = conn.execute(
+        "SELECT surah, ayah, text FROM meal_entries WHERE source_id = ? ORDER BY surah ASC, ayah ASC",
+        (source_id,),
+    ).fetchall()
+    ranges_to_insert: list[tuple[str, int, int, int, int]] = []
+    i = 0
+    while i < len(rows):
+        surah, ayah_start, text = rows[i]
+        j = i
+        while j + 1 < len(rows) and rows[j + 1][0] == surah and rows[j + 1][1] == rows[j][1] + 1 and rows[j + 1][2] == text:
+            j += 1
+        if j > i:
+            ayah_end = rows[j][1]
+            for k in range(i, j + 1):
+                ranges_to_insert.append((source_id, surah, rows[k][1], ayah_start, ayah_end))
+        i = j + 1
+
+    if ranges_to_insert:
+        conn.executemany(
+            """INSERT OR REPLACE INTO meal_combined_ranges (source_id, surah, ayah, ayah_from, ayah_to)
+               VALUES (?, ?, ?, ?, ?)""",
+            ranges_to_insert,
+        )
+    return len(ranges_to_insert)
+
+
 def import_meal(conn, data: dict) -> int:
     source_id = data["id"]
     conn.execute("DELETE FROM meal_entries WHERE source_id = ?", (source_id,))
@@ -93,7 +170,8 @@ def import_meal(conn, data: dict) -> int:
         "INSERT INTO meal_entries (source_id, surah, ayah, text) VALUES (?, ?, ?, ?)",
         [(source_id, int(v["surah"]), int(v["ayah"]), str(v["text"]).strip()) for v in data["verses"] if str(v["text"]).strip()],
     )
-    return sum(1 for v in data["verses"] if str(v["text"]).strip())
+    populate_meal_combined_ranges(conn, source_id)
+    return conn.execute("SELECT COUNT(*) FROM meal_entries WHERE source_id = ?", (source_id,)).fetchone()[0]
 
 
 def main() -> None:

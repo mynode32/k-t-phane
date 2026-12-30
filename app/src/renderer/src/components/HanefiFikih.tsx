@@ -484,33 +484,38 @@ export function HanefiFikih({
         </div>
       )}
 
-      {/* Interactive Arabic Word / Sentence Lookup Card */}
+      {/* Interactive Arabic Word / Sentence Lookup Card (Compact opaque popover) */}
       {lookupResult && (
-        <div className="rounded-2xl border-2 border-amber-400/90 dark:border-amber-700 bg-amber-50/95 dark:bg-stone-900/95 p-4 shadow-md">
-          <div className="flex items-start justify-between gap-3 border-b border-amber-200 dark:border-stone-700 pb-2 mb-2.5">
-            <div>
-              <span className="inline-block rounded bg-amber-200 dark:bg-amber-950 text-amber-950 dark:text-amber-200 text-[10px] font-bold px-2 py-0.5 mb-1">
-                Hanefî Fıkıh İbaresi & Kelime Tahlili
+        <div
+          role="dialog"
+          aria-label="Hanefî Fıkıh Kelime Tahlili"
+          className="fixed bottom-20 left-3 right-3 md:bottom-5 md:left-auto md:right-5 z-[65] md:w-[min(460px,92vw)] max-h-[58vh] overflow-y-auto rounded-2xl border-2 border-rubric-600/55 p-4 shadow-2xl font-sans"
+          style={{ backgroundColor: 'var(--popover-bg)' }}
+        >
+          <div className="flex items-start justify-between gap-3 border-b border-stone-200 pb-2 mb-2.5">
+            <div className="min-w-0">
+              <span className="inline-block rounded border border-gold-200 bg-gold-100 text-gold-700 text-[10px] font-bold px-2 py-0.5 mb-1">
+                Hanefî Fıkıh İbaresi &amp; Kelime Tahlili
               </span>
-              <p dir="rtl" lang="ar" className="font-arabic text-xl font-bold text-stone-950 dark:text-stone-100">
+              <p dir="rtl" lang="ar" className="font-arabic text-xl font-bold text-stone-900">
                 {lookupResult.textAr}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setLookupResult(null)}
-              className="rounded-lg border border-amber-300 dark:border-stone-700 bg-white dark:bg-stone-800 px-2.5 py-1 text-xs font-bold text-stone-600 dark:text-stone-300 hover:text-stone-950"
+              className="shrink-0 rounded-lg border border-stone-300 bg-stone-50 px-2.5 py-1 text-xs font-bold text-stone-700 hover:bg-stone-100 hover:text-stone-950 cursor-pointer"
             >
               Kapat
             </button>
           </div>
           {lookupResult.loading ? (
-            <p className="text-xs text-stone-600 dark:text-stone-400 py-1">⏳ Türkçe manası ve ıstılah karşılığı getiriliyor…</p>
+            <p className="text-xs text-stone-500 py-1">Türkçe manası ve ıstılah karşılığı getiriliyor…</p>
           ) : (
             <div className="space-y-2 text-xs">
               {lookupResult.phraseRes?.translation_tr && (
-                <div className="rounded-xl border border-emerald-400/80 dark:border-emerald-800 bg-emerald-50/90 dark:bg-emerald-950/40 p-3">
-                  <p className="text-sm font-semibold text-stone-900 dark:text-stone-100 leading-relaxed">
+                <div className="rounded-xl border border-rubric-200 bg-rubric-50 p-3">
+                  <p className="text-sm font-semibold text-stone-900 leading-relaxed">
                     {lookupResult.phraseRes.translation_tr}
                   </p>
                 </div>
@@ -520,10 +525,10 @@ export function HanefiFikih({
                   {lookupResult.phraseRes.word_by_word.map((wb, i) => (
                     <span
                       key={i}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 px-2.5 py-1"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-stone-200 bg-stone-50 px-2.5 py-1"
                     >
-                      <strong className="font-arabic text-base text-rubric-800 dark:text-amber-300">{wb.word_ar}</strong>
-                      <span className="text-stone-700 dark:text-stone-200">{wb.meaning_tr}</span>
+                      <strong className="font-arabic text-base text-rubric-700">{wb.word_ar}</strong>
+                      <span className="text-stone-800">{wb.meaning_tr}</span>
                     </span>
                   ))}
                 </div>
@@ -534,12 +539,12 @@ export function HanefiFikih({
                     {lookupResult.dictMatches.slice(0, 6).map((dm, i) => (
                       <span
                         key={i}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 px-2.5 py-1"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-stone-200 bg-stone-50 px-2.5 py-1"
                       >
-                        <strong className="font-arabic text-base text-rubric-800 dark:text-amber-300">
+                        <strong className="font-arabic text-base text-rubric-700">
                           {dm.headword_ar}
                         </strong>
-                        <span className="text-stone-700 dark:text-stone-200">{dm.meaning_tr}</span>
+                        <span className="text-stone-800">{dm.meaning_tr}</span>
                       </span>
                     ))}
                   </div>

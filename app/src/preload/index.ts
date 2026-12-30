@@ -4,6 +4,7 @@ import type {
   AsbabAlNuzulEntry,
   Ayah,
   AyahHadithCrossLink,
+  AyahTafsirCounts,
   MealEntry,
   MealSourceOption,
   QuranTopic,
@@ -41,6 +42,8 @@ import type {
   SurahBookMention,
   SurahHadithBundle,
   SurahLexiconBundle,
+  SurahTafsirPageOptions,
+  SurahTafsirPageResult,
   TafsirEntry,
   TafsirSearchResult,
   TafsirSourceOption,
@@ -73,6 +76,16 @@ const api = {
     ipcRenderer.invoke('quran:get-topic-ayahs', topicId),
   getTafsirsForAyah: (surah: number, ayah: number, sourceIds?: string[]): Promise<TafsirEntry[]> =>
     ipcRenderer.invoke('tefsir:get-for-ayah', surah, ayah, sourceIds),
+  getAyahTafsirCounts: (surah: number, ayah: number, allowedSourceIds?: string[]): Promise<AyahTafsirCounts> =>
+    ipcRenderer.invoke('tefsir:get-ayah-counts', surah, ayah, allowedSourceIds),
+  getTafsirsForSurah: (surah: number, sourceId: string): Promise<TafsirEntry[]> =>
+    ipcRenderer.invoke('tefsir:get-for-surah', surah, sourceId),
+  getTafsirsForSurahPage: (
+    surah: number,
+    sourceId: string,
+    options?: SurahTafsirPageOptions
+  ): Promise<SurahTafsirPageResult> =>
+    ipcRenderer.invoke('tefsir:get-for-surah-page', surah, sourceId, options),
   getTafsirHeadingsForAyah: (surah: number, ayah: number, sourceIds: string[]): Promise<TafsirEntry[]> =>
     ipcRenderer.invoke('tefsir:get-headings-for-ayah', surah, ayah, sourceIds),
   listTafsirSources: (): Promise<TafsirSourceOption[]> => ipcRenderer.invoke('tefsir:list-sources'),

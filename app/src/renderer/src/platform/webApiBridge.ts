@@ -213,6 +213,11 @@ export function createWebApiBase(): KutuphanemApi {
     listQuranTopics: () => callRpc('listQuranTopics'),
     getAyahsForQuranTopic: (topicId) => callRpc('getAyahsForQuranTopic', [topicId]),
     getTafsirsForAyah: (surah, ayah, sourceIds) => callRpc('getTafsirsForAyah', [surah, ayah, sourceIds]),
+    getAyahTafsirCounts: (surah, ayah, allowedSourceIds) =>
+      callRpc('getAyahTafsirCounts', [surah, ayah, allowedSourceIds]),
+    getTafsirsForSurah: (surah, sourceId) => callRpc('getTafsirsForSurah', [surah, sourceId]),
+    getTafsirsForSurahPage: (surah, sourceId, options) =>
+      callRpc('getTafsirsForSurahPage', [surah, sourceId, options]),
     getTafsirHeadingsForAyah: (surah, ayah, sourceIds) =>
       callRpc('getTafsirHeadingsForAyah', [surah, ayah, sourceIds]),
     listTafsirSources: () => callRpc('listTafsirSources'),

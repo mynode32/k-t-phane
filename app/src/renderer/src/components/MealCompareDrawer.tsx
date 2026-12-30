@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { MealEntry } from '../../../main/db/queries'
+import { ScholarlyGuidanceBadge } from './ScholarlyGuidanceBadge'
 
 interface MealCompareDrawerProps {
   surah: number
@@ -246,6 +247,16 @@ export function MealCompareDrawer({
                         {copiedSourceId === meal.source_id ? '✓' : ''}
                       </button>
                     </div>
+                  </div>
+
+                  {/* Scholarly Guidance & Combined-Ayah Range Badges */}
+                  <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                    {meal.combined_from && meal.combined_to && meal.combined_to > meal.combined_from ? (
+                      <span className="rounded-full border border-gold-200 bg-gold-100 px-2 py-0.5 text-[10px] font-semibold text-gold-700">
+                        {meal.combined_from}–{meal.combined_to}. âyetler ortak meali
+                      </span>
+                    ) : null}
+                    <ScholarlyGuidanceBadge sourceId={meal.source_id} showClassicNotes={false} />
                   </div>
 
                   {/* Meal Text */}

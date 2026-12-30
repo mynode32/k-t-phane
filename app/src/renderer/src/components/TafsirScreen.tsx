@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Ayah, Surah, AsbabAlNuzulEntry } from '../../../main/db/queries'
 import { TafsirCompare } from './TafsirCompare'
 import type { TafsirGoTo } from './TafsirCompare'
+import { SurahTafsirReader, type SurahReturnPoint } from './SurahTafsirReader'
 import { WordDictionary } from './WordDictionary'
 import { WordInfoPanel, type ActiveWord } from './WordInfoPanel'
 import { AudioReciterPlayer } from './AudioReciterPlayer'
@@ -17,6 +18,9 @@ interface TafsirScreenProps {
 }
 
 export function TafsirScreen({ selected, goTo, onAyahChange, onSummarize, onSearchRoot }: TafsirScreenProps): React.JSX.Element {
+  const [viewMode, setViewMode] = useState<'ayah' | 'surah'>('ayah')
+  const [surahReturnPoint, setSurahReturnPoint] = useState<SurahReturnPoint | null>(null)
+  const [activeRestorePoint, setActiveRestorePoint] = useState<SurahReturnPoint | null>(null)
   const [surahs, setSurahs] = useState<Surah[]>([])
   const [ayahs, setAyahs] = useState<Ayah[]>([])
   const [activeWord, setActiveWord] = useState<ActiveWord | null>(null)
@@ -26,6 +30,11 @@ export function TafsirScreen({ selected, goTo, onAyahChange, onSummarize, onSear
   const [asbab, setAsbab] = useState<AsbabAlNuzulEntry | null>(null)
 
   const [asbabOpen, setAsbabOpen] = useState(false)
+
+  // If a search/cross-link jumps to a specific ayah + tafsir, open Ayah mode
+  useEffect(() => {
+    if (goTo) setViewMode('ayah')
+  }, [goTo?.token])
 
   // No ayet chosen yet anywhere in the app -- default to the first ayah so
   // the picker and the sections below always have something to show.
@@ -84,11 +93,130 @@ export function TafsirScreen({ selected, goTo, onAyahChange, onSummarize, onSear
   const currentAyah = selected ? ayahs.find((a) => a.ayah === selected.ayah) : undefined
   const isFirstAyah = selected?.surah === 1 && selected.ayah === 1
   const isLastAyah = selected ? surahs.length > 0 && !surahs.find((s) => s.number === selected.surah + 1) && !!currentSurah && selected.ayah >= currentSurah.ayah_count : true
+  const currentSurahNumber = selected?.surah ?? 1
+  const hasPrevSurah = currentSurahNumber > 1
+  const hasNextSurah = surahs.some((s) => s.number === currentSurahNumber + 1)
 
   return (
     <div className="tafsir-screen max-w-5xl mx-auto">
+      {/* Mode Switcher: Ayah Multi-Tafsir vs Full-Surah Single Tafsir */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="tablist"
+          aria-label="Tefsir okuma modu"
+          className="inline-flex rounded-xl border border-stone-200 bg-stone-100/80 p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === 'ayah'}
+            onClick={() => setViewMode('ayah')}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              viewMode === 'ayah'
+                ? 'bg-rubric-700 text-white shadow-2xs'
+                : 'text-stone-700 hover:bg-stone-200/70'
+            }`}
+          >
+            Âyet Bazlı (Çoklu Tefsir)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === 'surah'}
+            onClick={() => {
+              if (surahReturnPoint) {
+                onAyahChange(surahReturnPoint.surah, surahReturnPoint.ayah)
+                setActiveRestorePoint({ ...surahReturnPoint, token: Date.now() })
+              }
+              setViewMode('surah')
+            }}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              viewMode === 'surah'
+                ? 'bg-rubric-700 text-white shadow-2xs'
+                : 'text-stone-700 hover:bg-stone-200/70'
+            }`}
+          >
+            Sûre Boyu (Tek Tefsir)
+          </button>
+        </div>
+        <span className="hidden sm:inline text-[11px] text-stone-500">
+          {viewMode === 'surah'
+            ? 'Tek bir tefsirden seçtiğin sûrenin tüm âyetlerini baştan sona oku'
+            : 'Tek bir âyet için onlarca tefsiri yan yana incele'}
+        </span>
+      </div>
+
+      {/* Seamless Return-to-Paragraph Banner when coming from Sûre Boyu mode */}
+      {viewMode === 'ayah' && surahReturnPoint && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rubric-200 bg-rubric-50 px-3.5 py-2 text-xs">
+          <span className="text-stone-700">
+            <strong className="text-rubric-700">Sûre Boyu Okumadan</strong> geldin:{' '}
+            <strong>
+              {surahs.find((s) => s.number === surahReturnPoint.surah)?.name_tr ?? `${surahReturnPoint.surah}. Sûre`}{' '}
+              {surahReturnPoint.ayah}. Âyet
+            </strong>
+            {surahReturnPoint.sourceTitle ? ` · ${surahReturnPoint.sourceTitle}` : ''}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                onAyahChange(surahReturnPoint.surah, surahReturnPoint.ayah)
+                setActiveRestorePoint({ ...surahReturnPoint, token: Date.now() })
+                setViewMode('surah')
+              }}
+              className="rounded-lg bg-rubric-700 px-3 py-1 text-xs font-semibold text-white hover:bg-rubric-800 transition cursor-pointer"
+            >
+              ← Kaldığım Paragrafa Dön
+            </button>
+            <button
+              type="button"
+              onClick={() => setSurahReturnPoint(null)}
+              aria-label="Geri dönüş çubuğunu kapat"
+              className="rounded-lg border border-stone-200 px-2 py-1 text-xs text-stone-500 hover:text-stone-900 cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Unified Elegant Header: Navigation & Tools in Harmony */}
       <div className="reader-topbar flex flex-wrap items-center justify-between gap-2.5">
+        {viewMode === 'surah' ? (
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
+            <button
+              type="button"
+              disabled={!hasPrevSurah}
+              onClick={() => onAyahChange(currentSurahNumber - 1, 1)}
+              className="order-2 sm:order-1 whitespace-nowrap rounded-lg border border-stone-300 bg-stone-50 px-2.5 py-1.5 text-xs font-medium uppercase tracking-wide text-rubric-700 hover:bg-stone-100 disabled:opacity-30 transition shadow-2xs cursor-pointer"
+            >
+              ◀ Önceki sûre
+            </button>
+            <div className="order-1 col-span-2 flex items-center gap-1.5 sm:order-2 sm:col-span-1">
+              <select
+                aria-label="Sure seç"
+                value={currentSurahNumber}
+                onChange={(e) => onAyahChange(Number(e.target.value), 1)}
+                className="min-w-0 flex-1 sm:flex-initial rounded-lg border border-stone-300 bg-stone-50 px-2.5 py-1.5 text-xs font-semibold text-stone-800 shadow-2xs"
+              >
+                {surahs.map((s) => (
+                  <option key={s.number} value={s.number}>
+                    {s.number}. {s.name_tr}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button
+              type="button"
+              disabled={!hasNextSurah}
+              onClick={() => onAyahChange(currentSurahNumber + 1, 1)}
+              className="order-3 whitespace-nowrap rounded-lg border border-stone-300 bg-stone-50 px-2.5 py-1.5 text-xs font-medium uppercase tracking-wide text-rubric-700 hover:bg-stone-100 disabled:opacity-30 transition shadow-2xs cursor-pointer"
+            >
+              Sonraki sûre ▶
+            </button>
+          </div>
+        ) : (
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
           <button
             type="button"
@@ -133,32 +261,37 @@ export function TafsirScreen({ selected, goTo, onAyahChange, onSummarize, onSear
             Sonraki ayet ▶
           </button>
         </div>
+        )}
 
         {/* Study Tools Pill Bar */}
         <div className="reader-topbar__group text-xs">
-          <button
-            type="button"
-            onClick={() => setAudioOpen((open) => !open)}
-            className={`reader-pill border transition cursor-pointer ${
-              audioOpen
-                ? 'border-rubric-600 bg-rubric-50 text-rubric-700 font-semibold'
-                : 'border-stone-200/80 bg-white text-stone-700 hover:bg-stone-100'
-            }`}
-          >
-            {audioOpen ? 'Tilaveti Gizle' : 'Sesli Tilavet'}
-          </button>
+          {viewMode === 'ayah' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setAudioOpen((open) => !open)}
+                className={`reader-pill border transition cursor-pointer ${
+                  audioOpen
+                    ? 'border-rubric-600 bg-rubric-50 text-rubric-700 font-semibold'
+                    : 'border-stone-200/80 bg-white text-stone-700 hover:bg-stone-100'
+                }`}
+              >
+                {audioOpen ? 'Tilaveti Gizle' : 'Sesli Tilavet'}
+              </button>
 
-          <button
-            type="button"
-            onClick={() => setCompareMealsOpen((open) => !open)}
-            className={`reader-pill border transition cursor-pointer ${
-              compareMealsOpen
-                ? 'border-rubric-600 bg-rubric-50 text-rubric-700 font-semibold'
-                : 'border-stone-200/80 bg-white text-stone-700 hover:bg-stone-100'
-            }`}
-          >
-            {compareMealsOpen ? 'Çoklu Meali Gizle' : 'Meal Karşılaştır'}
-          </button>
+              <button
+                type="button"
+                onClick={() => setCompareMealsOpen((open) => !open)}
+                className={`reader-pill border transition cursor-pointer ${
+                  compareMealsOpen
+                    ? 'border-rubric-600 bg-rubric-50 text-rubric-700 font-semibold'
+                    : 'border-stone-200/80 bg-white text-stone-700 hover:bg-stone-100'
+                }`}
+              >
+                {compareMealsOpen ? 'Çoklu Meali Gizle' : 'Meal Karşılaştır'}
+              </button>
+            </>
+          )}
 
           <button
             type="button"
@@ -175,6 +308,47 @@ export function TafsirScreen({ selected, goTo, onAyahChange, onSummarize, onSear
       </div>
 
       {dictionaryOpen ? <div className="mb-5"><WordDictionary /></div> : null}
+
+      {viewMode === 'surah' ? (
+        <>
+          {activeWord ? (
+            <div className="mb-4 rounded-xl border border-gold-600/30 bg-mushaf-100/80 px-4 py-2.5 text-left">
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className="text-[11px] font-semibold text-stone-500">Kelime Tahlili</span>
+                <button
+                  type="button"
+                  onClick={() => setActiveWord(null)}
+                  className="text-xs font-semibold text-stone-500 hover:text-stone-900 cursor-pointer"
+                >
+                  Kapat ✕
+                </button>
+              </div>
+              <WordInfoPanel word={activeWord} onSearchRoot={onSearchRoot} />
+            </div>
+          ) : null}
+          <SurahTafsirReader
+            surah={currentSurah}
+            surahNumber={currentSurahNumber}
+            ayahs={ayahs}
+            restorePoint={activeRestorePoint}
+            onSurahChange={(n) => {
+              setSurahReturnPoint(null)
+              setActiveRestorePoint(null)
+              onAyahChange(n, 1)
+            }}
+            onCompareAyah={(s, a, sourceId, sourceTitle) => {
+              setSurahReturnPoint({ surah: s, ayah: a, sourceId, sourceTitle, token: Date.now() })
+              onAyahChange(s, a)
+              setViewMode('ayah')
+            }}
+            onWordClick={clickWord}
+            onSummarize={onSummarize}
+            hasPrevSurah={hasPrevSurah}
+            hasNextSurah={hasNextSurah}
+          />
+        </>
+      ) : (
+        <>
 
       {/* Main Focus: The Holy Verse with Respect and Calm */}
       {currentAyah ? (
@@ -280,6 +454,8 @@ export function TafsirScreen({ selected, goTo, onAyahChange, onSummarize, onSear
       ) : null}
 
       <TafsirCompare selected={selected} goTo={goTo} ayahText={currentAyah?.text_uthmani} onSummarize={onSummarize} />
+        </>
+      )}
     </div>
   )
 }

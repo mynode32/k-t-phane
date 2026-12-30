@@ -647,45 +647,50 @@ export function HadithReader({ goTo, onGoToAyah, onSummarize }: HadithReaderProp
   function renderActiveWordCard(): React.JSX.Element | null {
     if (!activeWord) return null
     return (
-      <div className="sticky top-2 z-20 mb-5 rounded-2xl border-2 border-amber-400/90 dark:border-amber-700/80 bg-amber-50/95 dark:bg-stone-900/95 p-4 shadow-xl backdrop-blur-md font-sans">
-        <div className="flex items-start justify-between gap-3 border-b border-amber-200 dark:border-stone-700 pb-2.5 mb-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span dir="rtl" lang="ar" className="font-arabic text-2xl font-bold text-stone-950 dark:text-stone-100 leading-relaxed">
+      <div
+        role="dialog"
+        aria-label="Kelime Manası ve Lügat"
+        className="fixed bottom-20 left-3 right-3 md:bottom-5 md:left-auto md:right-5 z-[65] md:w-[min(460px,92vw)] max-h-[58vh] overflow-y-auto rounded-2xl border-2 border-rubric-600/55 p-4 shadow-2xl font-sans"
+        style={{ backgroundColor: 'var(--popover-bg)' }}
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-stone-200 pb-2.5 mb-3">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span dir="rtl" lang="ar" className="font-arabic text-2xl font-bold text-stone-900 leading-relaxed">
               {activeWord.word.length > 140 ? activeWord.word.slice(0, 140) + '…' : activeWord.word}
             </span>
             {!activeWord.isPhrase && activeWord.cleaned && activeWord.cleaned !== activeWord.word ? (
               <span className="text-xs text-stone-500 font-arabic">({activeWord.cleaned})</span>
             ) : null}
-            <span className="rounded-md bg-amber-200 dark:bg-amber-950 text-amber-950 dark:text-amber-200 text-[10px] font-bold px-2.5 py-0.5 border border-amber-400/60">
-              {activeWord.isPhrase ? 'Cümle / İfade Meali & Kelime Lügati' : 'Kelime Manası & Istılah Lügati'}
+            <span className="rounded-md border border-gold-200 bg-gold-100 text-gold-700 text-[10px] font-bold px-2 py-0.5">
+              {activeWord.isPhrase ? 'Cümle / İfade Meali & Lügat' : 'Kelime Manası & Lügat'}
             </span>
           </div>
           <button
             type="button"
             onClick={() => setActiveWord(null)}
-            className="shrink-0 rounded-lg border border-amber-300 dark:border-stone-700 bg-white/80 dark:bg-stone-800 px-2.5 py-1 text-stone-600 dark:text-stone-300 hover:text-stone-950 text-xs font-bold transition"
+            className="shrink-0 rounded-lg border border-stone-300 bg-stone-50 px-2.5 py-1 text-stone-700 hover:bg-stone-100 hover:text-stone-950 text-xs font-bold transition cursor-pointer"
           >
             Kapat
           </button>
         </div>
 
         {activeWord.loading ? (
-          <p className="text-xs text-stone-600 dark:text-stone-400 py-2 font-medium">
-            ⏳ Arapça ifade ve kelime lügati çözümleniyor…
+          <p className="text-xs text-stone-500 py-2 font-medium">
+            Arapça ifade ve kelime lügati çözümleniyor…
           </p>
         ) : (
           <div className="space-y-3 text-xs">
             {activeWord.phraseTranslation?.translation_tr ? (
-              <div className="rounded-xl border border-emerald-400/80 dark:border-emerald-800 bg-emerald-50/90 dark:bg-emerald-950/50 p-3.5 shadow-2xs">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="font-bold text-emerald-950 dark:text-emerald-300 text-[11px] uppercase tracking-wider">
-                    {activeWord.isPhrase ? 'Seçilen Cümlenin / İfadenin Meali:' : 'Türkçe Manası:'}
+              <div className="rounded-xl border border-rubric-200 bg-rubric-50 p-3 shadow-2xs">
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="font-bold text-rubric-700 text-[11px] uppercase tracking-wider">
+                    {activeWord.isPhrase ? 'Seçilen İfadenin Meali:' : 'Türkçe Manası:'}
                   </span>
-                  <span className="text-[10px] text-emerald-800 dark:text-emerald-400 font-medium">
+                  <span className="text-[10px] text-stone-500 font-medium truncate">
                     {activeWord.phraseTranslation.source}
                   </span>
                 </div>
-                <p className="text-stone-900 dark:text-stone-100 text-sm sm:text-base font-semibold leading-relaxed">
+                <p className="text-stone-900 text-sm font-semibold leading-relaxed">
                   {activeWord.phraseTranslation.translation_tr}
                 </p>
               </div>
@@ -693,21 +698,21 @@ export function HadithReader({ goTo, onGoToAyah, onSummarize }: HadithReaderProp
 
             {activeWord.phraseTranslation && activeWord.phraseTranslation.word_by_word.length > 1 ? (
               <div className="space-y-1.5">
-                <p className="font-bold text-stone-700 dark:text-stone-300 text-[11px] uppercase tracking-wide">
+                <p className="font-bold text-stone-700 text-[11px] uppercase tracking-wide">
                   Kelime Kelime Manaları ({activeWord.phraseTranslation.word_by_word.length} kelime):
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-44 overflow-y-auto pr-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-40 overflow-y-auto pr-1">
                   {activeWord.phraseTranslation.word_by_word.map((wb, wIdx) => (
                     <button
                       key={wIdx}
                       type="button"
                       onClick={() => void handleArabicSelection(wb.word_ar)}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-stone-200 dark:border-stone-700 bg-white/90 dark:bg-stone-800 px-3 py-2 text-left hover:border-amber-400 transition shadow-2xs"
+                      className="flex items-center justify-between gap-2 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-left hover:border-rubric-600/50 transition cursor-pointer"
                     >
-                      <span dir="rtl" lang="ar" className="font-arabic text-lg font-bold text-rubric-800 dark:text-amber-300 shrink-0">
+                      <span dir="rtl" lang="ar" className="font-arabic text-lg font-bold text-rubric-700 shrink-0">
                         {wb.word_ar}
                       </span>
-                      <span className="text-stone-800 dark:text-stone-200 text-xs font-medium line-clamp-2 text-right">
+                      <span className="text-stone-800 text-xs font-medium line-clamp-2 text-right">
                         {wb.meaning_tr}
                       </span>
                     </button>
@@ -718,15 +723,15 @@ export function HadithReader({ goTo, onGoToAyah, onSummarize }: HadithReaderProp
 
             {activeWord.meanings.length > 0 ? (
               <div className="space-y-1.5">
-                <p className="font-bold text-stone-700 dark:text-stone-300 text-[11px] uppercase tracking-wide">
-                  Lügat & Istılah Kayıtları:
+                <p className="font-bold text-stone-700 text-[11px] uppercase tracking-wide">
+                  Lügat &amp; Istılah Kayıtları:
                 </p>
-                <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
                   {activeWord.meanings.slice(0, 4).map((m, mIdx) => (
-                    <div key={mIdx} className="rounded-lg bg-white/90 dark:bg-stone-800 p-2.5 border border-stone-200 dark:border-stone-700 shadow-2xs">
-                      <span className="font-arabic text-base font-bold text-rubric-800 dark:text-amber-300 mr-2">{m.headword_ar}:</span>
-                      <span className="font-semibold text-stone-850 dark:text-stone-100">{m.meaning_tr}</span>
-                      <span className="ml-2 text-[10px] text-stone-400 font-sans">({m.source})</span>
+                    <div key={mIdx} className="rounded-lg bg-stone-50 p-2.5 border border-stone-200">
+                      <span className="font-arabic text-base font-bold text-rubric-700 mr-2">{m.headword_ar}:</span>
+                      <span className="font-semibold text-stone-900">{m.meaning_tr}</span>
+                      <span className="ml-2 text-[10px] text-stone-500 font-sans">({m.source})</span>
                     </div>
                   ))}
                 </div>
@@ -736,17 +741,17 @@ export function HadithReader({ goTo, onGoToAyah, onSummarize }: HadithReaderProp
             ) : null}
 
             {(activeWord.mufredat || (activeWord.phraseTranslation?.mufredat_notes && activeWord.phraseTranslation.mufredat_notes.length > 0)) && (
-              <div className="rounded-xl border border-amber-300/80 bg-white dark:bg-stone-950 p-3 shadow-2xs space-y-2">
-                <p className="font-bold text-amber-950 dark:text-amber-300 text-[11px]">
-                  Râgıb el-İsfahânî — Müfredâtü Elfâzi'l-Kur'ân:
+              <div className="rounded-xl border border-gold-200 bg-stone-50 p-3 space-y-1.5">
+                <p className="font-bold text-gold-700 text-[11px]">
+                  Râgıb el-İsfahânî — Müfredâtü Elfâzi&apos;l-Kur&apos;ân:
                 </p>
                 {activeWord.mufredat ? (
-                  <p className="text-stone-800 dark:text-stone-200 leading-relaxed text-xs">
+                  <p className="text-stone-800 leading-relaxed text-xs">
                     {activeWord.mufredat.definition_tr}
                   </p>
                 ) : (
                   activeWord.phraseTranslation?.mufredat_notes.slice(0, 2).map((mn, idx) => (
-                    <p key={idx} className="text-stone-800 dark:text-stone-200 leading-relaxed text-xs">
+                    <p key={idx} className="text-stone-800 leading-relaxed text-xs">
                       <strong className="font-arabic text-sm">{mn.word_ar} ({mn.root})</strong> — {mn.title_tr}: {mn.definition_tr}
                     </p>
                   ))

@@ -429,16 +429,32 @@ function createAndroidNativeApi(): KutuphanemApi {
         [page]
       ),
 
-    getMealsForAyah: (surah, ayah) =>
-      sqlAll<MealEntry>(
-        'quran',
-        `SELECT m.source_id, ms.title, ms.translator, ms.origin_url, ms.license_note, m.text
-         FROM meal_entries m
-         JOIN meal_sources ms ON ms.id = m.source_id
-         WHERE m.surah = ? AND m.ayah = ?
-         ORDER BY ms.ordering, ms.title`,
-        [surah, ayah]
-      ),
+    getMealsForAyah: async (surah, ayah) => {
+      try {
+        return await sqlAll<MealEntry>(
+          'quran',
+          `SELECT m.source_id, ms.title, ms.translator, ms.origin_url, ms.license_note, m.text,
+                  r.ayah_from AS combined_from, r.ayah_to AS combined_to
+           FROM meal_entries m
+           JOIN meal_sources ms ON ms.id = m.source_id
+           LEFT JOIN meal_combined_ranges r
+             ON r.source_id = m.source_id AND r.surah = m.surah AND r.ayah = m.ayah
+           WHERE m.surah = ? AND m.ayah = ?
+           ORDER BY ms.ordering, ms.title`,
+          [surah, ayah]
+        )
+      } catch {
+        return sqlAll<MealEntry>(
+          'quran',
+          `SELECT m.source_id, ms.title, ms.translator, ms.origin_url, ms.license_note, m.text
+           FROM meal_entries m
+           JOIN meal_sources ms ON ms.id = m.source_id
+           WHERE m.surah = ? AND m.ayah = ?
+           ORDER BY ms.ordering, ms.title`,
+          [surah, ayah]
+        )
+      }
+    },
 
     listMealSources: () =>
       sqlAll<MealSourceOption>('quran', 'SELECT id, title, translator FROM meal_sources ORDER BY ordering, title'),
@@ -561,6 +577,110 @@ function createAndroidNativeApi(): KutuphanemApi {
          WHERE t.surah = ? AND t.ayah_from <= ? AND t.ayah_to >= ? AND t.source_id IN (${ph})`,
         [surah, ayah, ayah, ...sourceIds]
       )
+    },
+
+    getAyahTafsirCounts: async (surah, ayah, allowedSourceIds) => {
+      if (allowedSourceIds && allowedSourceIds.length === 0) {
+        return { total: 0, trCount: 0, arCount: 0 }
+      }
+      const sourceFilter = allowedSourceIds
+        ? `AND t.source_id IN (${allowedSourceIds.map(() => '?').join(', ')})`
+        : ''
+      const rows = await sqlAll<{ total: number; tr_count: number; ar_count: number }>(
+        'tefsir',
+        `SELECT COUNT(DISTINCT t.source_id) AS total,
+                COUNT(DISTINCT CASE WHEN s.language = 'tr' THEN t.source_id END) AS tr_count,
+                COUNT(DISTINCT CASE WHEN COALESCE(s.language, 'ar') != 'tr' THEN t.source_id END) AS ar_count
+         FROM tafsir_entries t LEFT JOIN catalog.sources s ON s.id = t.source_id
+         WHERE t.surah = ? AND t.ayah_from <= ? AND t.ayah_to >= ? ${sourceFilter}`,
+        [surah, ayah, ayah, ...(allowedSourceIds ?? [])]
+      )
+      const r = rows[0]
+      return {
+        total: Number(r?.total ?? 0),
+        trCount: Number(r?.tr_count ?? 0),
+        arCount: Number(r?.ar_count ?? 0)
+      }
+    },
+
+    getTafsirsForSurah: (surah, sourceId) => {
+      if (!sourceId || !sourceId.trim()) return Promise.resolve([])
+      return sqlAll<TafsirEntry>(
+        'tefsir',
+        `SELECT t.source_id, COALESCE(s.title, t.source_id) AS title, s.author, COALESCE(s.language, 'ar') AS language, s.origin_url, s.license, t.surah, t.ayah_from, t.ayah_to, t.text
+         FROM tafsir_entries t LEFT JOIN catalog.sources s ON s.id = t.source_id
+         WHERE t.surah = ? AND t.source_id = ?
+         ORDER BY t.ayah_from ASC, t.ayah_to ASC`,
+        [surah, sourceId]
+      )
+    },
+
+    getTafsirsForSurahPage: async (surah, sourceId, options) => {
+      if (!sourceId || !sourceId.trim()) {
+        return { entries: [], totalCount: 0, hasMore: false, ayahRanges: [] }
+      }
+      const limit = Math.max(1, Math.min(300, Number(options?.limit ?? 25)))
+      const offset = Math.max(0, Number(options?.offset ?? 0))
+      const search = options?.search?.trim() ?? ''
+
+      const ayahRanges = await sqlAll<{ ayah_from: number; ayah_to: number }>(
+        'tefsir',
+        `SELECT t.ayah_from, t.ayah_to FROM tafsir_entries t
+         WHERE t.surah = ? AND t.source_id = ?
+         ORDER BY t.ayah_from ASC, t.ayah_to ASC`,
+        [surah, sourceId]
+      )
+
+      if (search) {
+        // Match desktop behavior identically: Turkish locale case-folding + Arabic diacritic normalization + literal %/_
+        const qTr = search.toLocaleLowerCase('tr-TR')
+        const qAr = normalizeArabic(search).toLocaleLowerCase('tr-TR')
+        const [allEntries, surahAyahs] = await Promise.all([
+          sqlAll<TafsirEntry>(
+            'tefsir',
+            `SELECT t.source_id, COALESCE(s.title, t.source_id) AS title, s.author, COALESCE(s.language, 'ar') AS language, s.origin_url, s.license, t.surah, t.ayah_from, t.ayah_to, t.text
+             FROM tafsir_entries t LEFT JOIN catalog.sources s ON s.id = t.source_id
+             WHERE t.surah = ? AND t.source_id = ?
+             ORDER BY t.ayah_from ASC, t.ayah_to ASC`,
+            [surah, sourceId]
+          ),
+          sqlAll<{ ayah: number; text_uthmani: string; translation_tr?: string | null }>(
+            'quran',
+            `SELECT a.ayah, a.text_uthmani, me.text AS translation_tr
+             FROM ayahs a
+             LEFT JOIN meal_entries me ON me.source_id = 'diyanet' AND me.surah = a.surah AND me.ayah = a.ayah
+             WHERE a.surah = ?`,
+            [surah]
+          ).catch(() => [])
+        ])
+        const ayahMap = new Map(surahAyahs.map((a) => [a.ayah, a]))
+        const matched = allEntries.filter((entry) => {
+          if (entry.text.toLocaleLowerCase('tr-TR').includes(qTr)) return true
+          if (qAr && normalizeArabic(entry.text).toLocaleLowerCase('tr-TR').includes(qAr)) return true
+          for (let n = entry.ayah_from; n <= entry.ayah_to; n++) {
+            const ay = ayahMap.get(n)
+            if (!ay) continue
+            if (ay.translation_tr?.toLocaleLowerCase('tr-TR').includes(qTr)) return true
+            if (qAr && normalizeArabic(ay.text_uthmani).toLocaleLowerCase('tr-TR').includes(qAr)) return true
+          }
+          return false
+        })
+        const totalCount = matched.length
+        const entries = matched.slice(offset, offset + limit)
+        return { entries, totalCount, hasMore: offset + entries.length < totalCount, ayahRanges }
+      }
+
+      const totalCount = ayahRanges.length
+      const entries = await sqlAll<TafsirEntry>(
+        'tefsir',
+        `SELECT t.source_id, COALESCE(s.title, t.source_id) AS title, s.author, COALESCE(s.language, 'ar') AS language, s.origin_url, s.license, t.surah, t.ayah_from, t.ayah_to, t.text
+         FROM tafsir_entries t LEFT JOIN catalog.sources s ON s.id = t.source_id
+         WHERE t.surah = ? AND t.source_id = ?
+         ORDER BY t.ayah_from ASC, t.ayah_to ASC
+         LIMIT ? OFFSET ?`,
+        [surah, sourceId, limit, offset]
+      )
+      return { entries, totalCount, hasMore: offset + entries.length < totalCount, ayahRanges }
     },
 
     searchTafsirs: async (query) => {

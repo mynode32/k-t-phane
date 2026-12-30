@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { MealEntry, MealSourceOption, TafsirEntry, TafsirSourceOption } from '../../../main/db/queries'
+import type { AyahTafsirCounts, MealEntry, MealSourceOption, TafsirEntry, TafsirSourceOption } from '../../../main/db/queries'
 import { SourcePicker, type PickerItem } from './SourcePicker'
 import { NotesBookmark } from './NotesBookmark'
 import { normalizeArabic } from '../../../main/db/arabicNormalize'
@@ -7,6 +7,9 @@ import { hasEditionArtifacts, stripEditionArtifacts } from '../editionText'
 import { computeNoveltyParagraphs } from '../utils/surahStudyEngine'
 import { formatIsnadTafsir } from '../utils/isnadCitation'
 import { OPEN_CORE_ONLY_SETTING_KEY, isOpenCoreTafsirId } from '../utils/sourceLicenses'
+import { getScholarlyGuidance, isClassicalSunniSource } from '../data/scholarlyGuidance'
+import { ScholarlyGuidanceBadge } from './ScholarlyGuidanceBadge'
+import { COMPARE_PAGE_CHARS, splitTextIntoBookPages } from '../utils/bookPagination'
 
 const SCHOOL_PRESETS: { id: string; label: string; patterns: string[] }[] = [
   {
@@ -44,7 +47,6 @@ interface TafsirCompareProps {
 const TAFSIR_SELECTION_KEY = 'tefsir:selected-sources'
 const MEAL_SELECTION_KEY = 'meal:selected-sources'
 const CLEAN_EDITION_KEY = 'tefsir:hide-edition-marks'
-const READER_PAGE_SIZE = 2200
 const AI_SOURCE_CHAR_LIMIT = 6000
 const AI_TOTAL_CHAR_LIMIT = 20000
 const DEFAULT_TAFSIR_IDS = [
@@ -59,18 +61,13 @@ const DEFAULT_TAFSIR_IDS = [
 ]
 const DEFAULT_TAFSIR_LIMIT = 4
 
-/**
- * Imported tafsirs do not carry the page numbers of a particular printed
- * edition.  Keep paragraphs intact where possible and make stable, readable
- * in-app pages instead of putting a whole commentary in one long column.
- */
-function splitIntoReaderPages(text: string): string[] {
+function splitIntoComparePages(text: string): string[] {
   const paragraphs = text.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean)
   const pages: string[] = []
   let page = ''
 
   for (const paragraph of paragraphs.length > 0 ? paragraphs : [text]) {
-    if (page && page.length + paragraph.length + 2 > READER_PAGE_SIZE) {
+    if (page && page.length + paragraph.length + 2 > COMPARE_PAGE_CHARS) {
       pages.push(page)
       page = paragraph
     } else {
@@ -116,6 +113,43 @@ export function parseTafsirBakRedirect(text: string): number | null {
   if (!match) return null
   const targetAyah = Number(match[1])
   return Number.isFinite(targetAyah) && targetAyah > 0 ? targetAyah : null
+}
+
+export interface BakChainResolution {
+  status: 'resolved' | 'cycle' | 'max_depth' | 'missing'
+  chain: number[]
+  targetEntry?: TafsirEntry
+}
+
+export async function resolveTafsirBakChain(
+  startAyah: number,
+  firstTargetAyah: number,
+  fetchTarget: (ayah: number) => Promise<TafsirEntry | null>,
+  maxHops = 6
+): Promise<BakChainResolution> {
+  const visited = new Set<number>([startAyah])
+  const chain: number[] = [startAyah]
+  let currentTarget = firstTargetAyah
+
+  for (let hop = 0; hop < maxHops; hop++) {
+    if (visited.has(currentTarget)) {
+      chain.push(currentTarget)
+      return { status: 'cycle', chain }
+    }
+    visited.add(currentTarget)
+    chain.push(currentTarget)
+    const entry = await fetchTarget(currentTarget)
+    if (!entry || !entry.text) {
+      return { status: 'missing', chain }
+    }
+    const nextRedirect = parseTafsirBakRedirect(entry.text)
+    if (nextRedirect === null) {
+      return { status: 'resolved', chain, targetEntry: entry }
+    }
+    currentTarget = nextRedirect
+  }
+
+  return { status: 'max_depth', chain }
 }
 
 function buildStructuredSummaryPrompt(selected: { surah: number; ayah: number }, ayahText: string | undefined, tafsirs: TafsirEntry[], meals: MealEntry[]): string {
@@ -185,7 +219,17 @@ function MealComparison({ meals }: { meals: MealEntry[] }): React.JSX.Element | 
       <div className="space-y-4">
         {meals.map((meal) => (
           <article key={meal.source_id} className="border-t border-stone-200/70 pt-3 first:border-t-0 first:pt-0">
-            <h3 className="text-xs font-bold text-rubric-700">{meal.title}</h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-xs font-bold text-rubric-700">{meal.title}</h3>
+              {meal.combined_from && meal.combined_to && meal.combined_to > meal.combined_from ? (
+                <span className="rounded-full border border-gold-200 bg-gold-100 px-2 py-0.5 text-[10px] font-semibold text-gold-700">
+                  {meal.combined_from}–{meal.combined_to}. âyetler ortak meali
+                </span>
+              ) : null}
+            </div>
+            <div className="mt-1.5">
+              <ScholarlyGuidanceBadge sourceId={meal.source_id} showClassicNotes={false} />
+            </div>
             <p className="mt-1 whitespace-pre-line text-sm leading-6 text-stone-800">{meal.text}</p>
             <details className="mt-1.5 text-xs text-stone-500">
               <summary className="cursor-pointer font-medium hover:text-rubric-700">Meal kaynağı ve çevirmen</summary>
@@ -261,7 +305,10 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
   const [loadError, setLoadError] = useState<string | null>(null)
   const [hideEditionMarks, setHideEditionMarks] = useState(true)
   const [syncColumns, setSyncColumns] = useState(false)
+  const [openCoreOnly, setOpenCoreOnly] = useState(false)
+  const [ayahCounts, setAyahCounts] = useState<AyahTafsirCounts | null>(null)
   const requestSequence = useRef(0)
+  const readerCardRef = useRef<HTMLElement | null>(null)
   const cloudConfigured = Boolean(
     cloudConfig?.baseUrl.trim() && cloudConfig.apiKey.trim() && cloudConfig.model.trim()
   )
@@ -297,11 +344,12 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
       window.api.getSetting('ai:cloud-model'),
       window.api.getSetting(OPEN_CORE_ONLY_SETTING_KEY)
     ]).then(([rawTafsirSources, rawMealSources, savedTafsirIds, savedMealIds, baseUrl, apiKey, model, openCoreRaw]) => {
-      const openCoreOnly = openCoreRaw === 'true'
-      const tafsirSources = openCoreOnly
+      const isOpenCore = openCoreRaw === 'true'
+      setOpenCoreOnly(isOpenCore)
+      const tafsirSources = isOpenCore
         ? rawTafsirSources.filter((s) => isOpenCoreTafsirId(s.id))
         : rawTafsirSources
-      const mealSources = openCoreOnly ? [] : rawMealSources
+      const mealSources = isOpenCore ? [] : rawMealSources
       setAllTafsirSources(tafsirSources)
       setAllMealSources(mealSources)
       const savedTafsirs = parseIdSet(savedTafsirIds)
@@ -309,12 +357,12 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
       const initialTafsirs =
         savedTafsirIds === null
           ? defaultTafsirs
-          : openCoreOnly
+          : isOpenCore
             ? Array.from(savedTafsirs).filter((id) => isOpenCoreTafsirId(id))
             : Array.from(savedTafsirs)
       setSelectedTafsirIds(new Set(initialTafsirs))
       if (savedTafsirIds === null) void window.api.setSetting(TAFSIR_SELECTION_KEY, JSON.stringify(initialTafsirs))
-      const initialMeals = openCoreOnly || savedMealIds === null ? [] : Array.from(parseIdSet(savedMealIds))
+      const initialMeals = isOpenCore || savedMealIds === null ? [] : Array.from(parseIdSet(savedMealIds))
       setSelectedMealIds(new Set(initialMeals))
       if (savedMealIds === null) void window.api.setSetting(MEAL_SELECTION_KEY, JSON.stringify(initialMeals))
       setCloudConfig({ baseUrl: baseUrl ?? '', apiKey: apiKey ?? '', model: model ?? '' })
@@ -393,9 +441,13 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
     window.api.setSetting(MEAL_SELECTION_KEY, JSON.stringify(mealIds))
   }
 
-  function savePreset(name: 'arabic' | 'turkish' | 'all'): void {
+  function savePreset(name: 'arabic' | 'turkish' | 'all' | 'sunni_classic'): void {
     const ids = allTafsirSources
-      .filter((source) => name === 'all' || source.language === (name === 'arabic' ? 'ar' : 'tr'))
+      .filter((source) => {
+        if (name === 'all') return true
+        if (name === 'sunni_classic') return isClassicalSunniSource(source.id)
+        return source.language === (name === 'arabic' ? 'ar' : 'tr')
+      })
       .map((source) => source.id)
     setSelectedTafsirIds(new Set(ids))
     window.api.setSetting(TAFSIR_SELECTION_KEY, JSON.stringify(ids))
@@ -466,13 +518,17 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
       : window.api.getTafsirHeadingsForAyah
       ? window.api.getTafsirHeadingsForAyah(selected.surah, selected.ayah, Array.from(selectedTafsirIds))
       : Promise.resolve([])
+    const activeCatalogIds = openCoreOnly ? allTafsirSources.map((s) => s.id) : undefined
     Promise.all([
       fetchTafsirs,
-      window.api.getMealsForAyah?.(selected.surah, selected.ayah) ?? Promise.resolve([])
-    ]).then(([entries, mealEntries]) => {
+      window.api.getMealsForAyah?.(selected.surah, selected.ayah) ?? Promise.resolve([]),
+      window.api.getAyahTafsirCounts?.(selected.surah, selected.ayah, activeCatalogIds).catch(() => null) ??
+        Promise.resolve(null)
+    ]).then(([entries, mealEntries, counts]) => {
       if (sequence !== requestSequence.current) return
       setTafsirs(entries)
       setMeals(mealEntries)
+      setAyahCounts(counts)
       setLoadedDataKey(currentDataKey)
     }).catch((error: unknown) => {
       if (sequence !== requestSequence.current) return
@@ -512,16 +568,35 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
 
   const tafsirPickerItems: PickerItem[] = useMemo(
     () =>
-      allTafsirSources.map((s) => ({
-        id: s.id,
-        label: s.title,
-        sublabel: [s.author, s.mezhep].filter(Boolean).join(' — ') || undefined,
-        group: s.language === 'tr' ? 'Türkçe Tefsirler' : 'Arapça Tefsirler'
-      })),
+      allTafsirSources.map((s) => {
+        const g = getScholarlyGuidance(s.id)
+        const noticePrefix =
+          g?.tier === 'non_sunni'
+            ? `⚠️ ${g.shortTag}`
+            : g?.tier === 'caution_contemporary'
+              ? `ℹ️ ${g.shortTag}`
+              : null
+        return {
+          id: s.id,
+          label: s.title,
+          sublabel: [noticePrefix, s.author, s.mezhep].filter(Boolean).join(' — ') || undefined,
+          group: s.language === 'tr' ? 'Türkçe Tefsirler' : 'Arapça Tefsirler'
+        }
+      }),
     [allTafsirSources]
   )
   const mealPickerItems: PickerItem[] = useMemo(
-    () => allMealSources.map((s) => ({ id: s.id, label: s.translator, sublabel: s.title, group: 'Mealler' })),
+    () =>
+      allMealSources.map((s) => {
+        const g = getScholarlyGuidance(s.id)
+        const noticeTag = g && g.tier !== 'sunni_classic' ? `ℹ️ ${g.shortTag} — ` : ''
+        return {
+          id: s.id,
+          label: s.translator,
+          sublabel: `${noticeTag}${s.title}`,
+          group: 'Mealler'
+        }
+      }),
     [allMealSources]
   )
 
@@ -538,11 +613,11 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
   })
   const readerEntry = filteredVisible.find((entry) => entry.source_id === readerSourceId) ?? filteredVisible[0]
   const readerPages = useMemo(
-    () => (readerEntry ? splitIntoReaderPages(displayText(readerEntry.text)) : []),
-    [readerEntry?.text, hideEditionMarks]
+    () => (readerEntry ? splitTextIntoBookPages(displayText(readerEntry.text), readerEntry.language) : []),
+    [readerEntry?.text, readerEntry?.language, hideEditionMarks]
   )
   const comparePages = useMemo(
-    () => new Map((tafsirs ?? []).map((entry) => [entry.source_id, splitIntoReaderPages(displayText(entry.text))])),
+    () => new Map((tafsirs ?? []).map((entry) => [entry.source_id, splitIntoComparePages(displayText(entry.text))])),
     [tafsirs, hideEditionMarks]
   )
   const noveltyMap = useMemo(() => {
@@ -554,12 +629,47 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
   }, [diffMode, filteredVisible])
   const safeReaderPage = Math.min(readerPage, Math.max(readerPages.length - 1, 0))
 
+  function turnReaderPage(nextPage: number): void {
+    const clamped = Math.max(0, Math.min(readerPages.length - 1, nextPage))
+    setReaderPage(clamped)
+    if (readerCardRef.current && typeof readerCardRef.current.scrollIntoView === 'function') {
+      readerCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    }
+  }
+
+  // Keyboard ArrowLeft / ArrowRight book page-turn in single-tafsir reader mode
+  useEffect(() => {
+    if (readingMode !== 'reader' || readerPages.length <= 1) return
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.ctrlKey || event.altKey || event.metaKey) return
+      const target = event.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return
+      }
+      if (event.key === 'ArrowRight' && safeReaderPage < readerPages.length - 1) {
+        event.preventDefault()
+        turnReaderPage(safeReaderPage + 1)
+      } else if (event.key === 'ArrowLeft' && safeReaderPage > 0) {
+        event.preventDefault()
+        turnReaderPage(safeReaderPage - 1)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [readingMode, safeReaderPage, readerPages.length])
+
   function findReaderPage(term: string): void {
     if (!term.trim() || !readerEntry?.text) return
     const index = matchingReaderPage(readerPages, term)
     if (index >= 0) {
-      setReaderPage(index)
-      setFindStatus(`Aranan ifade ${index + 1}. bölümde.`)
+      turnReaderPage(index)
+      setFindStatus(`Aranan ifade ${index + 1}. sayfada.`)
     } else {
       setFindStatus('Bu tefsir metninde ifade bulunamadı.')
     }
@@ -569,15 +679,15 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
     if (!goTo || !readerEntry?.text || readerEntry.source_id !== goTo.sourceId ||
       selected?.surah !== goTo.surah || selected?.ayah !== goTo.ayah) return
     setReaderFind(goTo.term)
-    const pages = splitIntoReaderPages(displayText(readerEntry.text))
+    const pages = splitTextIntoBookPages(displayText(readerEntry.text), readerEntry.language)
     const index = matchingReaderPage(pages, goTo.term)
     if (index >= 0) {
       setReaderPage(index)
-      setFindStatus(`Arama sonucu ${index + 1}. bölümde açıldı.`)
+      setFindStatus(`Arama sonucu ${index + 1}. sayfada açıldı.`)
     } else {
       setFindStatus('Kaynak açıldı; aranan ifade bu metinde birebir bulunamadı.')
     }
-  }, [goTo?.token, readerEntry?.source_id, readerEntry?.text, selected?.surah, selected?.ayah])
+  }, [goTo?.token, readerEntry?.source_id, readerEntry?.text, readerEntry?.language, selected?.surah, selected?.ayah])
 
   useEffect(() => {
     if (!selected || !readerEntry || loadedDataKey !== currentDataKey || readingMode !== 'reader' || readerEntry.text) return
@@ -607,25 +717,45 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
   }, [selected?.surah, selected?.ayah, selectedTafsirKey, loadedDataKey, currentDataKey, readingMode, Boolean(query.trim()), tafsirs])
 
   // Auto-resolve Turkish tafsir cross-references like "76 Âyetin tefsiri için bak:77"
+  // Supports multi-hop chains (e.g., 97 -> 98 -> 99) with cycle protection & exact ayah attribution.
   useEffect(() => {
     if (!selected || !tafsirs || loadedDataKey !== currentDataKey) return
     const pending = tafsirs
       .map((entry) => ({ entry, targetAyah: parseTafsirBakRedirect(entry.text) }))
-      .filter((item): item is { entry: TafsirEntry; targetAyah: number } =>
-        item.targetAyah !== null && item.targetAyah !== selected.ayah
-      )
+      .filter((item): item is { entry: TafsirEntry; targetAyah: number } => item.targetAyah !== null)
     if (pending.length === 0) return
     let active = true
     Promise.all(
       pending.map(async ({ entry, targetAyah }) => {
         try {
-          const resolved = await window.api.getTafsirsForAyah(selected.surah, targetAyah, [entry.source_id])
-          const target = resolved.find((r) => r.source_id === entry.source_id && r.text && !parseTafsirBakRedirect(r.text))
-          if (!target) return null
-          return {
-            sourceId: entry.source_id,
-            text: `[Bu âyetin tefsiri aynı sûrenin ${targetAyah}. âyetiyle birlikte yapılmıştır — ${selected.surah}:${targetAyah} tefsiri otomatik getirildi]\n\n${target.text}`
+          const result = await resolveTafsirBakChain(selected.ayah, targetAyah, async (ayahNo) => {
+            const rows = await window.api.getTafsirsForAyah(selected.surah, ayahNo, [entry.source_id])
+            return rows.find((r) => r.source_id === entry.source_id) ?? null
+          })
+          if (result.status === 'resolved' && result.targetEntry) {
+            const finalAyah = result.chain[result.chain.length - 1]
+            const chainNote =
+              result.chain.length > 2
+                ? ` (${result.chain.join(' → ')})`
+                : ''
+            return {
+              sourceId: entry.source_id,
+              text: `[Bu âyetin tefsiri aynı sûrenin ${finalAyah}. âyetiyle birlikte yapılmıştır${chainNote} — ${selected.surah}:${finalAyah} metni otomatik getirildi]\n\n${result.targetEntry.text}`
+            }
           }
+          if (result.status === 'cycle') {
+            return {
+              sourceId: entry.source_id,
+              text: `[Kaynak yönlendirme döngüsü tespit edildi (${result.chain.join(' → ')}) — bu âyette bağımsız tefsir metni bulunmuyor]\n\n${entry.text}`
+            }
+          }
+          if (result.status === 'max_depth') {
+            return {
+              sourceId: entry.source_id,
+              text: `[Yönlendirme zinciri 6 adım sınırını aştı (${result.chain.join(' → ')}) — hedef metin otomatik açılamadı]\n\n${entry.text}`
+            }
+          }
+          return null
         } catch {
           return null
         }
@@ -708,6 +838,38 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
           </div>
         </div>
 
+        {/* Real Per-Ayah Source Coverage Counter (Selected vs Matched clearly separated) */}
+        {ayahCounts && ayahCounts.total > 0 && (() => {
+          const matchedSelected = visible.length
+          const unmatchedSelected = Math.max(0, selectedTafsirIds.size - matchedSelected)
+          return (
+            <div
+              aria-label="Âyet kaynak kapsamı"
+              className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-xs text-stone-600"
+            >
+              <span className="font-semibold text-stone-800">
+                Bu âyette {ayahCounts.total} tefsir mevcut
+              </span>
+              <span className="text-stone-400" aria-hidden="true">·</span>
+              <span>
+                {ayahCounts.trCount} Türkçe / {ayahCounts.arCount} Arapça
+              </span>
+              <span className="text-stone-400" aria-hidden="true">·</span>
+              <span className="font-semibold text-rubric-700">
+                {selectedTafsirIds.size} seçili
+                {selectedTafsirIds.size > 0 && ` (${matchedSelected} eşleşti`}
+                {unmatchedSelected > 0 && ` · ${unmatchedSelected} kaynakta kayıt yok`}
+                {selectedTafsirIds.size > 0 && ')'}
+              </span>
+              {allTafsirSources.length > ayahCounts.total && (
+                <span className="text-stone-400">
+                  (katalog: {allTafsirSources.length})
+                </span>
+              )}
+            </div>
+          )
+        })()}
+
         {/* Unified Source & Profile Picker Panel */}
         {sourceDrawerOpen ? (
           <div className="space-y-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-white/95 dark:bg-stone-900/90 p-3">
@@ -719,6 +881,13 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
                 className="rounded-full border border-gold-600/50 bg-mushaf-100 dark:bg-stone-800 px-2.5 py-1 text-[11px] font-semibold text-stone-900 dark:text-stone-100 hover:bg-gold-600/20 transition cursor-pointer"
               >
                 Favori 4&apos;lü
+              </button>
+              <button
+                type="button"
+                onClick={() => savePreset('sunni_classic')}
+                className="rounded-full border border-emerald-600/45 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-500/20 transition cursor-pointer"
+              >
+                Sadece Klasik Ehl-i Sünnet
               </button>
               <button
                 type="button"
@@ -939,120 +1108,206 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
         // viewport-width breakpoint here would cram two narrow, hard-to-read
         // columns into it instead of reacting to the pane's own width.
         readingMode === 'reader' && readerEntry ? (
-          <article className="reader-paper reader-paper--tafsir rounded-2xl border border-stone-200/90 bg-white/80 shadow-2xs overflow-hidden backdrop-blur-xs">
-            <div className="tafsir-reader__toolbar flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 bg-stone-50/70 px-4 py-3">
-              <select
-                aria-label="Okunacak tefsiri seç"
-                value={readerEntry.source_id}
-                onChange={(e) => setReaderSourceId(e.target.value)}
-                className="min-w-52 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-800 shadow-2xs"
-              >
-                {filteredVisible.map((entry) => (
-                  <option key={entry.source_id} value={entry.source_id}>
-                    {entry.title}{entry.author ? ` — ${entry.author}` : ''}
-                  </option>
-                ))}
-              </select>
-              {readerEntry.origin_url ? <a className="text-xs text-rubric-700 underline" href={readerEntry.origin_url}>Dijital kaynağı aç</a> : null}
-              {readerEntry.language === 'tr' ? null : (
-                <button
-                  type="button"
-                  onClick={() => translateToTurkish(readerEntry)}
-                  disabled={translatingId !== null}
-                  className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-rubric-700 hover:bg-stone-100 shadow-2xs transition disabled:opacity-40"
+          <article
+            ref={readerCardRef}
+            className="reader-paper reader-paper--tafsir rounded-2xl border border-stone-200 shadow-2xs overflow-visible"
+          >
+            {/* Compact Top Toolbar: Source Picker + AI Translate + Page Indicator */}
+            <div className="tafsir-reader__toolbar flex flex-wrap items-center justify-between gap-2.5 border-b border-stone-200 bg-stone-50 px-4 py-2.5 rounded-t-2xl">
+              <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+                <select
+                  aria-label="Okunacak tefsiri seç"
+                  value={readerEntry.source_id}
+                  onChange={(e) => setReaderSourceId(e.target.value)}
+                  className="min-w-48 max-w-full rounded-lg border border-stone-300 bg-stone-50 px-2.5 py-1.5 text-xs font-semibold text-stone-900 shadow-2xs"
                 >
-                  {translatingId === readerEntry.source_id
-                    ? 'Çevriliyor…'
-                    : cloudConfigured
-                      ? 'EVREN ile Türkçeye Çevir'
-                      : 'Türkçeye Çevir (yapay zekâ)'}
-                </button>
-              )}
-              <div className="flex items-center gap-2 text-xs text-stone-600">
-                <button
-                  type="button"
-                  aria-label="Önceki tefsir sayfası"
-                  disabled={safeReaderPage === 0}
-                  onClick={() => setReaderPage((page) => Math.max(0, page - 1))}
-                  className="rounded-md border border-stone-300 bg-white px-2.5 py-1 font-semibold text-rubric-700 hover:bg-stone-100 shadow-2xs transition disabled:pointer-events-none disabled:opacity-30"
-                >
-                  ◀ Önceki
-                </button>
-                <label className="flex items-center gap-1 font-medium">
-                  Sayfa
-                  <select
-                    aria-label="Tefsir sayfası seç"
-                    value={safeReaderPage}
-                    onChange={(e) => setReaderPage(Number(e.target.value))}
-                    className="rounded-md border border-stone-300 bg-white px-1.5 py-1 text-xs shadow-2xs"
+                  {filteredVisible.map((entry) => (
+                    <option key={entry.source_id} value={entry.source_id}>
+                      {entry.title}{entry.author ? ` — ${entry.author}` : ''}
+                    </option>
+                  ))}
+                </select>
+                {readerEntry.origin_url ? (
+                  <a className="text-xs text-rubric-700 underline shrink-0" href={readerEntry.origin_url}>
+                    Dijital kaynak
+                  </a>
+                ) : null}
+                {readerEntry.language === 'tr' ? null : (
+                  <button
+                    type="button"
+                    onClick={() => translateToTurkish(readerEntry)}
+                    disabled={translatingId !== null}
+                    className="rounded-lg border border-stone-300 bg-stone-50 px-2.5 py-1.5 text-xs font-medium text-rubric-700 hover:bg-stone-100 shadow-2xs transition disabled:opacity-40 cursor-pointer shrink-0"
                   >
-                    {readerPages.map((_, index) => <option key={index} value={index}>{index + 1}</option>)}
-                  </select>
-                  / {readerPages.length}
-                </label>
-                <button
-                  type="button"
-                  aria-label="Sonraki tefsir sayfası"
-                  disabled={safeReaderPage >= readerPages.length - 1}
-                  onClick={() => setReaderPage((page) => Math.min(readerPages.length - 1, page + 1))}
-                  className="rounded-md border border-stone-300 bg-white px-2.5 py-1 font-semibold text-rubric-700 hover:bg-stone-100 shadow-2xs transition disabled:pointer-events-none disabled:opacity-30"
-                >
-                  Sonraki ▶
-                </button>
+                    {translatingId === readerEntry.source_id
+                      ? 'Çevriliyor…'
+                      : cloudConfigured
+                        ? 'EVREN ile Türkçeye Çevir'
+                        : 'Türkçeye Çevir (yapay zekâ)'}
+                  </button>
+                )}
               </div>
+
+              <span className="rounded-full border border-rubric-200 bg-rubric-50 px-2.5 py-0.5 text-[11px] font-bold text-rubric-700 shrink-0">
+                Sayfa {safeReaderPage + 1} / {readerPages.length}
+              </span>
             </div>
-            <div className="tafsir-reader__body min-h-[20rem] sm:min-h-[26rem] px-3 py-5 sm:px-8 sm:py-8">
-              <p className="mb-5 text-xs font-semibold tracking-wider text-rubric-700 uppercase">
-                {readerEntry.language === 'tr' ? <span className="mr-1.5 rounded-sm bg-rubric-700 px-1 py-0.5 text-[10px] text-mushaf-100 normal-case">TR</span> : null}
-                {readerEntry.language === 'tr' ? 'Türkçe tefsir' : 'Arapça tefsir'} · {readerEntry.title}
-              </p>
-              <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-stone-200 pb-4">
-                <input
-                  aria-label="Bu tefsirde ara"
-                  value={readerFind}
-                  onChange={(event) => setReaderFind(event.target.value)}
-                  onKeyDown={(event) => { if (event.key === 'Enter') findReaderPage(readerFind) }}
-                  placeholder="Bu tefsirde ifade bul…"
-                  className="min-w-44 flex-1 rounded border border-stone-300 bg-white px-3 py-1.5 text-sm"
-                />
-                <button type="button" onClick={() => findReaderPage(readerFind)} className="rounded border border-stone-300 px-3 py-1.5 text-xs text-rubric-700">Bul</button>
-                {findStatus ? <span role="status" className="w-full text-xs text-stone-600">{findStatus}</span> : null}
+
+            {/* Book Page Body — Sized to fit one screen comfortably without vertical scrolling */}
+            <div className="tafsir-reader__body min-h-[18rem] sm:min-h-[22rem] px-4 py-4 sm:px-8 sm:py-6">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold tracking-wider text-rubric-700 uppercase">
+                  {readerEntry.language === 'tr' ? (
+                    <span className="mr-1.5 rounded-sm bg-rubric-700 px-1 py-0.5 text-[10px] text-mushaf-100 normal-case">
+                      TR
+                    </span>
+                  ) : null}
+                  {readerEntry.language === 'tr' ? 'Türkçe tefsir' : 'Arapça tefsir'} · {readerEntry.title}
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    aria-label="Bu tefsirde ara"
+                    value={readerFind}
+                    onChange={(event) => setReaderFind(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') findReaderPage(readerFind)
+                    }}
+                    placeholder="Bu tefsirde bul…"
+                    className="w-36 sm:w-48 rounded-lg border border-stone-300 bg-stone-50 px-2.5 py-1 text-xs text-stone-900 placeholder:text-stone-400 focus:border-rubric-600 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => findReaderPage(readerFind)}
+                    className="rounded-lg border border-stone-300 bg-stone-50 px-2.5 py-1 text-xs font-semibold text-rubric-700 hover:bg-stone-100 transition cursor-pointer"
+                  >
+                    Bul
+                  </button>
+                </div>
+              </div>
+              {findStatus ? (
+                <p role="status" className="mb-3 text-xs text-stone-600">
+                  {findStatus}
+                </p>
+              ) : null}
+              <div className="mb-3">
+                <ScholarlyGuidanceBadge sourceId={readerEntry.source_id} showInlineNotice={true} />
               </div>
               {translations[readerEntry.source_id] !== undefined ? (
-                <div className="mb-5 rounded-sm border border-amber-500/60 bg-amber-50/80 dark:bg-stone-900 px-3.5 py-2.5">
+                <div className="mb-4 rounded-xl border border-gold-200 bg-stone-50 px-3.5 py-2.5">
                   <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-rubric-700">
                       Taslak Çeviri (Yapay Zekâ) · Türkçe karşılık
                     </p>
-                    <span className="rounded bg-amber-200/80 px-2 py-0.5 text-[10px] font-bold text-amber-950">
+                    <span className="rounded bg-gold-100 px-2 py-0.5 text-[10px] font-bold text-gold-700">
                       TASLAK METİN — KAYNAK DEĞİLDİR
                     </span>
                   </div>
-                  <p className="whitespace-pre-line text-sm leading-6 text-stone-800 dark:text-stone-200">{translations[readerEntry.source_id] || '…'}</p>
-                  <p className="mt-1.5 text-[11px] font-medium text-red-700 dark:text-red-400">Yapay zekâ taslak çevirisi, kaynak değil — doğrulamadan güvenmeyin.</p>
+                  <p className="whitespace-pre-line text-sm leading-6 text-stone-800">
+                    {translations[readerEntry.source_id] || '…'}
+                  </p>
+                  <p className="mt-1.5 text-[11px] font-medium text-red-700">
+                    Yapay zekâ taslak çevirisi, kaynak değil — doğrulamadan güvenmeyin.
+                  </p>
                 </div>
               ) : null}
-              {translateErrors[readerEntry.source_id] ? <p className="mb-3 text-xs text-red-700">Hata: {translateErrors[readerEntry.source_id]}</p> : null}
+              {translateErrors[readerEntry.source_id] ? (
+                <p className="mb-3 text-xs text-red-700">Hata: {translateErrors[readerEntry.source_id]}</p>
+              ) : null}
               {loadingReaderSource === readerEntry.source_id && !readerEntry.text ? (
-                <p role="status" className="text-sm text-stone-500">Seçilen tefsir yükleniyor…</p>
+                <p role="status" className="text-sm text-stone-500">
+                  Seçilen tefsir yükleniyor…
+                </p>
               ) : readerEntry.language === 'tr' ? (
-                <p className="whitespace-pre-line text-[1rem] leading-8 text-stone-800">{highlightReaderMatch(readerPages[safeReaderPage] ?? '', readerFind)}</p>
+                <p className="whitespace-pre-line font-serif text-[1rem] leading-[1.95] text-stone-900">
+                  {highlightReaderMatch(readerPages[safeReaderPage] ?? '', readerFind)}
+                </p>
               ) : (
                 <p
                   dir="rtl"
-                  className="whitespace-pre-line text-right font-arabic leading-[2.15] text-stone-800"
+                  lang="ar"
+                  className="whitespace-pre-line text-right font-arabic leading-[2.2] text-stone-900"
                   style={{ fontSize: 'var(--arabic-prose)' }}
                 >
                   {highlightReaderMatch(readerPages[safeReaderPage] ?? '', readerFind)}
                 </p>
               )}
             </div>
-            <div className="flex justify-between border-t border-stone-300 px-4 py-3 text-xs text-stone-500">
-              <button type="button" onClick={() => void copyCitation(readerEntry)} className="hover:text-rubric-700">Kaynağı kopyala</button>
+
+            {/* Always-Visible Sticky Page-Turn Bar (Zero scrolling needed to turn page!) */}
+            <div
+              className="sticky bottom-0 z-20 border-t border-stone-200 px-4 py-3 shadow-sm"
+              style={{ backgroundColor: 'var(--popover-bg)' }}
+            >
+              {readerPages.length > 1 && (
+                <div className="mb-2.5 h-1 w-full overflow-hidden rounded-full bg-stone-200">
+                  <div
+                    className="h-full rounded-full bg-rubric-600 transition-all duration-200"
+                    style={{ width: `${Math.round(((safeReaderPage + 1) / readerPages.length) * 100)}%` }}
+                  />
+                </div>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  aria-label="Önceki tefsir sayfası"
+                  disabled={safeReaderPage === 0}
+                  onClick={() => turnReaderPage(safeReaderPage - 1)}
+                  className="min-h-[40px] rounded-xl border border-stone-300 bg-stone-50 px-4 py-2 text-xs sm:text-sm font-bold text-stone-800 hover:bg-stone-100 shadow-2xs transition disabled:pointer-events-none disabled:opacity-30 cursor-pointer"
+                >
+                  ◀ Önceki Sayfa
+                </button>
+
+                <div className="flex items-center gap-2 text-xs text-stone-600">
+                  <label className="flex items-center gap-1.5 font-semibold text-stone-800">
+                    Sayfa
+                    <select
+                      aria-label="Tefsir sayfası seç"
+                      value={safeReaderPage}
+                      onChange={(e) => turnReaderPage(Number(e.target.value))}
+                      className="rounded-lg border border-stone-300 bg-stone-50 px-2 py-1 text-xs font-bold text-stone-900 shadow-2xs"
+                    >
+                      {readerPages.map((_, index) => (
+                        <option key={index} value={index}>
+                          {index + 1}
+                        </option>
+                      ))}
+                    </select>
+                    / {readerPages.length}
+                  </label>
+                  {readerPages.length > 1 && (
+                    <span className="hidden sm:inline text-[11px] text-stone-400" title="Klavye ok tuşlarıyla da sayfa çevirebilirsin">
+                      (← / →)
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  aria-label="Sonraki tefsir sayfası"
+                  disabled={safeReaderPage >= readerPages.length - 1}
+                  onClick={() => turnReaderPage(safeReaderPage + 1)}
+                  className={`min-h-[40px] rounded-xl px-4 py-2 text-xs sm:text-sm font-bold shadow-2xs transition disabled:pointer-events-none disabled:opacity-30 cursor-pointer ${
+                    safeReaderPage < readerPages.length - 1
+                      ? 'bg-rubric-700 text-white hover:bg-rubric-800'
+                      : 'border border-stone-300 bg-stone-50 text-stone-500'
+                  }`}
+                >
+                  Sonraki Sayfa ▶
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 px-4 py-2.5 text-xs text-stone-500">
+              <button
+                type="button"
+                onClick={() => void copyCitation(readerEntry)}
+                className="hover:text-rubric-700 cursor-pointer"
+              >
+                {copiedSourceId === readerEntry.source_id ? 'Künye Kopyalandı ✓' : 'Kaynağı kopyala'}
+              </button>
               {hideEditionMarks && hasEditionArtifacts(readerEntry.text) ? (
                 <span className="text-[11px] text-stone-400">Edisyon işaretleri gizlendi</span>
               ) : null}
-              <span>Sayfa {safeReaderPage + 1} / {readerPages.length}</span>
             </div>
             <TafsirSourceDetails entry={readerEntry} />
             <div className="px-4 pb-3">
@@ -1100,6 +1355,9 @@ export function TafsirCompare({ selected, ayahText, onSummarize, goTo }: TafsirC
                         : 'Türkçeye Çevir (yapay zekâ)'}
                   </button>
                 )}
+              </div>
+              <div className="mb-3">
+                <ScholarlyGuidanceBadge sourceId={t.source_id} showInlineNotice={true} />
               </div>
               <div className={translations[t.source_id] !== undefined ? 'grid gap-5 lg:grid-cols-2' : ''}>
                 {translations[t.source_id] !== undefined ? (

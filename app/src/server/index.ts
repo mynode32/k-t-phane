@@ -31,8 +31,11 @@ import {
   getSurahBookMentions,
   getSurahHadiths,
   getSurahLexiconAndGrammar,
+  getAyahTafsirCounts,
   getTafsirHeadingsForAyah,
   getTafsirsForAyah,
+  getTafsirsForSurah,
+  getTafsirsForSurahPage,
   getTopicComparison,
   getWirdForDay,
   getWordInfo,
@@ -221,6 +224,15 @@ const rpcHandlers: Record<string, RpcHandler> = {
   getAyahsForQuranTopic: (topicId: string) => getAyahsForQuranTopic(dbs, topicId),
   getTafsirsForAyah: (surah: number, ayah: number, sourceIds?: string[]) =>
     getTafsirsForAyah(dbs, surah, ayah, sourceIds),
+  getAyahTafsirCounts: (surah: number, ayah: number, allowedSourceIds?: string[]) =>
+    getAyahTafsirCounts(dbs, surah, ayah, allowedSourceIds),
+  getTafsirsForSurah: (surah: number, sourceId: string) =>
+    getTafsirsForSurah(dbs, surah, sourceId),
+  getTafsirsForSurahPage: (
+    surah: number,
+    sourceId: string,
+    options?: { limit?: number; offset?: number; search?: string }
+  ) => getTafsirsForSurahPage(dbs, surah, sourceId, options),
   getTafsirHeadingsForAyah: (surah: number, ayah: number, sourceIds: string[]) =>
     getTafsirHeadingsForAyah(dbs, surah, ayah, sourceIds),
   listTafsirSources: () => listTafsirSources(dbs),

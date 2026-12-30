@@ -19,6 +19,32 @@ export const LAST_SEEN_VERSION_KEY = 'kutuphanem:last-seen-version'
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '0.3.2',
+    date: '30 Aralık 2026',
+    headline: 'Tefsirde tek tefsirden sûre okuma, kitap sayfası modu ve ekol rehberi eklendi',
+    highlights: [
+      {
+        tag: 'Yeni',
+        title: 'Sûre Boyu Tek Tefsir & Kitap Sayfası',
+        desc: 'Tek bir müfessirden tüm sûreyi kaydırmadan sayfa sayfa okuyabilir, ok tuşlarıyla çevirebilirsin.',
+        actionSection: 'tefsir',
+        actionLabel: 'Tefsir’i Aç →',
+      },
+      {
+        tag: 'Yeni',
+        title: 'İlmî Ekol & Kaynak Rehberi',
+        desc: 'Tefsir ve meallerde Ehl-i Sünnet dışı veya dikkat gerektiren kaynaklar gerekçesiyle işaretlendi.',
+        actionSection: 'tefsir',
+        actionLabel: 'İncele →',
+      },
+      {
+        tag: 'Düzeltme',
+        title: 'Kelime Kartı & Metin Düzeltmeleri',
+        desc: 'Hadis/kitap kelime penceresi sadeleştirildi, tefsir yönlendirmeleri ve arama doğruluğu iyileştirildi.',
+      },
+    ],
+  },
+  {
     version: '0.3.1',
     date: '29 Aralık 2026',
     headline: 'Yeni Sünnet & Zikir bölümü ve kapsamlı Arapça–Türkçe sözlük eklendi',
